@@ -1,0 +1,199 @@
+{"repo": "psf/black", "sha": "88e78334afa2ff046e8689dc8a8e848dd87792b6", "query": "Fix crash on standalone comment in lambda default arguments", "gold": ["src/black/nodes.py"]}
+{"repo": "psf/black", "sha": "01c29bd5fded1d6f17ebd4e6f2b7e3999c153bf8", "query": "Fix If guard explosion in case statement", "gold": ["src/black/linegen.py", "src/black/mode.py"]}
+{"repo": "psf/black", "sha": "13721d97280b08a906544d04727deb925f19b55f", "query": "Clarify error message when no target Python version is specified", "gold": ["src/black/mode.py"]}
+{"repo": "psf/black", "sha": "1f8cbba26d0615cd6982c6d9bbb06f4c22b0324b", "query": "A few more small CI tweaks", "gold": ["scripts/diff_shades_gha_helper.py"]}
+{"repo": "psf/black", "sha": "148efe4056f4a0b1531aa53206d8763f9deed6f0", "query": "Warn when target version exceeds runtime Python version", "gold": ["src/black/__init__.py"]}
+{"repo": "psf/black", "sha": "8b9d3e36e8b9d8b4ed652f6f35c88ace8aebd123", "query": "add winloop support and remove deprecated functionality from uvloop", "gold": ["src/black/concurrency.py", "src/blackd/__init__.py"]}
+{"repo": "psf/black", "sha": "0a2560b981364dde4c8cf8ce9d164c40669a8611", "query": "Harden Black action version parsing", "gold": ["action/main.py"]}
+{"repo": "psf/black", "sha": "c014b22a2d5e0632587b47b81151658bddfa0b88", "query": "Remove unused internal code", "gold": ["src/black/mode.py", "src/black/nodes.py", "src/black/parsing.py"]}
+{"repo": "psf/black", "sha": "4937fe6cf241139ddbfc16b0bdbb5b422798909d", "query": "Fix some shenanigans with the cache file and IPython", "gold": ["src/black/handle_ipynb_magics.py", "src/black/mode.py"]}
+{"repo": "psf/black", "sha": "69973fd6950985fbeb1090d96da717dc4d8380b0", "query": "Harden blackd browser-facing request handling", "gold": ["src/blackd/__init__.py", "src/blackd/middlewares.py"]}
+{"repo": "psf/black", "sha": "e8a08ac0e211ec17c6bf042288940e392caf5d46", "query": "Code Cleanup: removed dead code identified by Skylos", "gold": ["src/blib2to3/pgen2/pgen.py", "src/blib2to3/pgen2/token.py", "src/blib2to3/pytree.py"]}
+{"repo": "psf/black", "sha": "6e84c2b6d39698debf3b9002bd8644bab5e4d345", "query": "Use \"Version X.Y.Z\" headings in changelog for stable permalink anchors", "gold": ["scripts/check_pre_commit_rev_in_example.py", "scripts/check_version_in_basics_example.py", "scripts/release.py"]}
+{"repo": "psf/black", "sha": "0eddb3d6412608832c82668c8629d8b65676099a", "query": "Improve formatting of `@overload`-decorated function groups in stub files, especially those with docstrings", "gold": ["src/black/lines.py", "src/black/mode.py"]}
+{"repo": "psf/black", "sha": "825c249fd2f7972c2fbf605dc4ea60e4ffae3b22", "query": "Prevent string merger from creating unsplittable long lines", "gold": ["src/black/trans.py"]}
+{"repo": "psf/black", "sha": "fc33c25068f7833c359a57569410e21b71d390dd", "query": "Fix crash when f-string follows # fmt: off inside brackets", "gold": ["src/black/linegen.py"]}
+{"repo": "psf/black", "sha": "bdf96a4764e85d0139e39f454e4d33935eacc0fe", "query": "In stub files, enforce a blank line between a function and a decorated class definition", "gold": ["src/black/lines.py", "src/black/mode.py"]}
+{"repo": "psf/black", "sha": "c7fc2438cbd8ef66f2b9899e6b5094a8c89af63c", "query": "Improve parse error readability", "gold": ["src/black/parsing.py"]}
+{"repo": "psf/black", "sha": "9fd9ea2835973981e3f5dc5b8eb76f2ded46aa61", "query": "Fix blackd error handling: split SourceASTParseError from ASTSafetyError", "gold": ["src/black/__init__.py", "src/black/parsing.py", "src/blackd/__init__.py"]}
+{"repo": "psf/black", "sha": "aef52e00c618f8203548fa6d1512eb49bf60f411", "query": "Improve fmt:skip handling in nested expressions with checks", "gold": ["src/black/comments.py"]}
+{"repo": "psf/black", "sha": "2b13ea76fa69d4923381df65deb1a5c896ca27ad", "query": "Preserve multiline headers with fmt skip", "gold": ["src/black/comments.py"]}
+{"repo": "psf/black", "sha": "5809338fd5f92d50e80c2ad312292ae6d428a480", "query": "Preserve inline comments inside annotation subscripts", "gold": ["src/black/linegen.py"]}
+{"repo": "psf/black", "sha": "c970a49702488739add6c728122deb3a99900803", "query": "Preserve comments before fmt: skip lines", "gold": ["src/black/comments.py"]}
+{"repo": "psf/black", "sha": "70e0956f1f23308d8bb69f2ca35259c34129c870", "query": "Respect NO_COLOR by disabling ANSI output", "gold": ["src/black/output.py", "src/black/report.py"]}
+{"repo": "psf/black", "sha": "d2f014ca5da6a1bf903cac45b7aa19dbda9fd864", "query": "Don't break before a comparator when the RHS bracket explodes", "gold": ["src/black/linegen.py", "src/black/mode.py", "src/black/trans.py"]}
+{"repo": "psf/black", "sha": "13e97b44997539a16a2454d9483a746b586253e0", "query": "Fix case guard splitting at small line lengths", "gold": ["src/black/linegen.py"]}
+{"repo": "psf/black", "sha": "650983f7b32b15feeb0fa30c0ed1a8b6e2a9b28f", "query": "Fix docstring indentation with leading tabs", "gold": ["src/black/strings.py"]}
+{"repo": "psf/black", "sha": "7e8ef6bc1d2d803b01ee6cde752f7f8c5dca8260", "query": "Fix crash on standalone comments in comprehensions and lambdas", "gold": ["src/black/brackets.py", "src/black/linegen.py"]}
+{"repo": "psf/black", "sha": "d246367ab471cd56298407858661d475c33b3e36", "query": "resolve CWD before lru_cache key in find_project_root", "gold": ["src/black/files.py"]}
+{"repo": "psf/black", "sha": "67ffc34df80a57fce8c2fb56dec079d4acba2437", "query": "fix quadratic backtracking in unicode escape normalization", "gold": ["src/black/strings.py"]}
+{"repo": "psf/black", "sha": "ce1897a8f20d0f64844dd666d07f4003500d0e09", "query": "fix quadratic backtracking in debug f-string quote detection", "gold": ["src/black/trans.py"]}
+{"repo": "psf/black", "sha": "cb8cddd35d9bccef548e8a5aadac2c2d16a04d3b", "query": "fix quadratic fmt: skip/off handling in normalize_fmt_off", "gold": ["src/black/comments.py"]}
+{"repo": "psf/black", "sha": "6c136f979c14956eeddb4a20c3f2653bce7e9505", "query": "no spurious target-version warning when runtime version is included", "gold": ["src/black/__init__.py"]}
+{"repo": "psf/black", "sha": "f665703258bfa1916f8a6c1cbab0bc384b90cbac", "query": "Add blank lines after docstring-only functions in stub files outside overload groups", "gold": ["src/black/lines.py", "src/black/mode.py"]}
+{"repo": "psf/black", "sha": "beb438cd6355aaa1a5cb4e9f980d87484744b68e", "query": "Add validation for --line-ranges values", "gold": ["src/black/ranges.py"]}
+{"repo": "psf/black", "sha": "6a1c07745ad28cd835d8fb6995ead6011abefbbb", "query": "Fix crash on `# fmt: skip` after an opening bracket with a standalone comment", "gold": ["src/black/comments.py"]}
+{"repo": "psf/black", "sha": "e34bb1bef70e83410c2816dfd07485ec026959aa", "query": "avoid re-walking nested brackets in max_delimiter_priority_in_atom", "gold": ["src/black/brackets.py"]}
+{"repo": "psf/black", "sha": "3a98448daec6a81c625307f7b26d38d3ec64a899", "query": "avoid re-naking the whole merged string in _merge_one_string_group", "gold": ["src/black/trans.py"]}
+{"repo": "psf/black", "sha": "00cd1e4a6b306679dca12730873fa49fb9c06343", "query": "Fix unnecessary parentheses in indexed assignment RHS", "gold": ["src/black/linegen.py", "src/black/lines.py", "src/black/mode.py"]}
+{"repo": "psf/black", "sha": "d32101360027916aaa0875e5e5280e889fd7300b", "query": "avoid quadratic opening-bracket scan in is_one_sequence_between", "gold": ["src/black/nodes.py"]}
+{"repo": "psf/black", "sha": "0676fe9ebe80d7051b3ef6c3803d96f6e441b094", "query": "Parenthesize singleton tuples in yield expressions", "gold": ["src/black/linegen.py", "src/black/mode.py"]}
+{"repo": "psf/black", "sha": "f50ab10f393ac9b22b14c7cbfd60acf0d173c754", "query": "Keep parens around lambda iterables in comprehensions (preview)", "gold": ["src/black/linegen.py"]}
+{"repo": "psf/black", "sha": "b74b23013fe6d0f7e0cee430a472ac70c5ba1334", "query": "avoid rebuilding sibling maps on every node mutation", "gold": ["src/blib2to3/pytree.py"]}
+{"repo": "psf/black", "sha": "505bbfc909a0479befa113b39a611891e3fde5f9", "query": "avoid quadratic child-list rescan when wrapping nodes in parens", "gold": ["src/black/linegen.py", "src/black/nodes.py"]}
+{"repo": "psf/black", "sha": "177744ee918f70d7c7da86407959a84e31682902", "query": "avoid quadratic named-escape scan when splitting long strings", "gold": ["src/black/trans.py"]}
+{"repo": "psf/black", "sha": "a51a0be79ca241ee97be920639d88f36eb1fc0bd", "query": "Fix fmt off block before with statement", "gold": ["src/black/comments.py", "src/black/linegen.py"]}
+{"repo": "psf/black", "sha": "bf83d5f10563ed454b57fd88de63c6e8062453c0", "query": "avoid quadratic token-lookahead scan in the parser's TokenProxy", "gold": ["src/blib2to3/pgen2/driver.py"]}
+{"repo": "psf/black", "sha": "46c2abc37cd74a974cf9820ab07c98274d2a267e", "query": "avoid quadratic multiline-string context scan in is_line_short_enough", "gold": ["src/black/lines.py"]}
+{"repo": "psf/black", "sha": "7cd074962f9534ab8558db959faec81acb14bcdd", "query": "avoid full children-list and sibling-map rebuild in Node.replace", "gold": ["src/blib2to3/pytree.py"]}
+{"repo": "psf/black", "sha": "8140f6e47ed15762ec0bf0d03ee03869fa655ce2", "query": "avoid quadratic suite scan per fmt: skip in compound-statement check", "gold": ["src/black/comments.py"]}
+{"repo": "psf/black", "sha": "c4c9a93111309459a3f0e1e268160f7ef2159077", "query": "avoid quadratic child rescan in append_leaves", "gold": ["src/black/lines.py"]}
+{"repo": "honojs/hono", "sha": "076823220335b2ef88360a5619c9e7fee3f568d2", "query": "preserve route schema in ApplyGlobalResponse", "gold": ["src/client/types.ts"]}
+{"repo": "honojs/hono", "sha": "80a9837904c346f264b57dbfd22822a46cc24b08", "query": "specify the return type of `tryDecodeURI`", "gold": ["src/utils/url.ts"]}
+{"repo": "honojs/hono", "sha": "0f499152ee20daf4f394d1f0ef5cc700ce7e2735", "query": "return `string | undefined` from param when path type is any", "gold": ["src/request.ts"]}
+{"repo": "honojs/hono", "sha": "8c4d7f3d2feea19c726bcaf3b7d01b62215eae8b", "query": "validate token format in decode and decodeHeader functions", "gold": ["src/utils/jwt/jwt.ts"]}
+{"repo": "honojs/hono", "sha": "b8cff189051d408c8c4cf57d24ca82ec8712e73d", "query": "Fix \"Invalid state: Controller is already closed\"", "gold": ["src/jsx/streaming.ts"]}
+{"repo": "honojs/hono", "sha": "50869562980628b2984f73e064bb80691e5286bc", "query": "replace regex split to mitigate ReDoS", "gold": ["src/utils/accept.ts"]}
+{"repo": "honojs/hono", "sha": "8217d9ece6f4d302e446b8dc353d1b3cbf51d92e", "query": "align link hoisting and dedupe with React 19", "gold": ["src/jsx/dom/intrinsic-element/components.ts", "src/jsx/intrinsic-element/common.ts", "src/jsx/intrinsic-element/components.ts"]}
+{"repo": "honojs/hono", "sha": "53b66aeac5a503860af902013a1f89ba49ec9641", "query": "avoid callback handler deprecation on NODEJS_24_X", "gold": ["src/adapter/lambda-edge/handler.ts"]}
+{"repo": "honojs/hono", "sha": "488ea6ab3e601d89fc57438db7275734af14a3b3", "query": "Normalize input extension to lowercase before MIME check", "gold": ["src/utils/mime.ts"]}
+{"repo": "honojs/hono", "sha": "0c0bf8d789949d69d4e5bea244c468d2c7d9986b", "query": "escape regex metacharacters in bearer auth prefix option", "gold": ["src/middleware/bearer-auth/index.ts"]}
+{"repo": "honojs/hono", "sha": "8bd9dddce20eefe94da7ef9602afc603a8df0f91", "query": "remove `parseBody` from bodyCache to prevent TypeError", "gold": ["src/request.ts"]}
+{"repo": "honojs/hono", "sha": "be85106d45e74ec5720fd5fc848970daaf1978c8", "query": "pass SSG_CONTEXT to forGetInfoURLRequest", "gold": ["src/helper/ssg/ssg.ts"]}
+{"repo": "honojs/hono", "sha": "50e26118cb7a802469f566e4e5a6b8a18cb95e07", "query": "make `fire ` fallback behavior consistent with `handle `", "gold": ["src/adapter/service-worker/index.ts"]}
+{"repo": "honojs/hono", "sha": "66fe9feec2bf0dc7bb2b8bcdcb5a380d527e8ae2", "query": "reflect request origin when credentials is true with wildcard", "gold": ["src/middleware/cors/index.ts"]}
+{"repo": "honojs/hono", "sha": "75b4308496d64aed39e96fc105db233bde3d29b3", "query": "apply select value after children are rendered", "gold": ["src/jsx/dom/render.ts"]}
+{"repo": "honojs/hono", "sha": "0bce36bf368ca4c1749285aeed537cba36b551bf", "query": "convert strong ETag to weak ETag when compressing", "gold": ["src/middleware/compress/index.ts"]}
+{"repo": "honojs/hono", "sha": "f82aba8e8ea45d56199e751cee6ea7c067bcd176", "query": "add classNameSlug option to createCssContext", "gold": ["src/helper/css/common.ts", "src/helper/css/index.ts", "src/jsx/dom/css.ts"]}
+{"repo": "honojs/hono", "sha": "1aa32fb91e7bc1366811d80ebcce61ec0d0c68cb", "query": "infer response type from last handler in app.on 9- and 10-handler overloads", "gold": ["src/types.ts"]}
+{"repo": "honojs/hono", "sha": "fa2c74fe5c3ce996d025d9d97bf5670c207bb82e", "query": "handle invalid header names in request processing", "gold": ["src/adapter/aws-lambda/handler.ts"]}
+{"repo": "honojs/hono", "sha": "18fe604c8cefc2628240651b1af219692e1918c1", "query": "support single-line PEM keys", "gold": ["src/utils/jwt/jws.ts"]}
+{"repo": "honojs/hono", "sha": "027e3dfca9d58bbd6b2e11adef724d26bb4f4123", "query": "handle Content-Type with charset parameter", "gold": ["src/middleware/method-override/index.ts"]}
+{"repo": "honojs/hono", "sha": "bfba97ca7ea3d4541a3419f1749e5a1a3e8f1727", "query": "normalize SVG attributes on the <svg> root element", "gold": ["src/jsx/base.ts"]}
+{"repo": "honojs/hono", "sha": "8f027e5574e91e3c7f263a728656e3888559e51a", "query": "add `atom+xml` and `rss+xml` to `defaultExtensionMap`", "gold": ["src/helper/ssg/ssg.ts"]}
+{"repo": "honojs/hono", "sha": "76d5589e9b0569f4e74ec37e8dd6979455f70dfa", "query": "make origin optional in CORSOptions", "gold": ["src/middleware/cors/index.ts"]}
+{"repo": "honojs/hono", "sha": "52aaaf9714b06303ce5caa655b1d80675be687e9", "query": "propagate middleware response types to app.on overloads", "gold": ["src/types.ts"]}
+{"repo": "honojs/hono", "sha": "26f8c33f23e6151873d165107f2dbcadf1204d15", "query": "make options parameter optional in all adapters", "gold": ["src/adapter/bun/serve-static.ts", "src/adapter/cloudflare-workers/serve-static.ts", "src/adapter/deno/serve-static.ts"]}
+{"repo": "honojs/hono", "sha": "ff7522fdccef4a55f6aa326ece705c0cd7cd8031", "query": "return the first cookie when there are multiple cookies with the same name", "gold": ["src/utils/cookie.ts"]}
+{"repo": "honojs/hono", "sha": "48a7ccbc0eca7df63e4f4aca6d94d9fbe68fa0d8", "query": "make bearerAuth generic for typed context in verifyToken", "gold": ["src/middleware/bearer-auth/index.ts"]}
+{"repo": "honojs/hono", "sha": "e59db594fbd22dd29e398846f9fb1e0447efefda", "query": "key cache entries by configured vary headers", "gold": ["src/middleware/cache/index.ts"]}
+{"repo": "honojs/hono", "sha": "e2f252a8745eb25f06485b8d43e8410bf027c8ef", "query": "upgrade `@hono/node-server` to v2 and fix abort handling", "gold": ["src/utils/stream.ts"]}
+{"repo": "honojs/hono", "sha": "dcabbece347817ef7193439c39d28546b8ac3a85", "query": "preserve the base path of the mounted route app", "gold": ["src/hono-base.ts"]}
+{"repo": "honojs/hono", "sha": "eb2d0c238adbcee5933d0f8c15f1a65a88f50565", "query": "widen jsx and jsxFn children to Child", "gold": ["src/jsx/base.ts"]}
+{"repo": "honojs/hono", "sha": "a192df0844724aeaf5cbc6f1ea2f8425d3f8a86a", "query": "specify charset parameter per MIME type instead of mechanical detection", "gold": ["src/utils/mime.ts"]}
+{"repo": "honojs/hono", "sha": "f0ed2465913f2a89ebdf65cc54d6254915fc3ff6", "query": "respect Accept-Encoding when encoding option is set", "gold": ["src/middleware/compress/index.ts"]}
+{"repo": "honojs/hono", "sha": "7e0555d14c72d4204347ac9afaae32ba5c013ab9", "query": "echo negotiated WebSocket subprotocol in upgrade response", "gold": ["src/adapter/deno/websocket.ts"]}
+{"repo": "honojs/hono", "sha": "6bc0dff277684ee50ace6dc87a7ad73a9c131c99", "query": "add msgpack as a compressible content type", "gold": ["src/utils/compress.ts"]}
+{"repo": "honojs/hono", "sha": "82dad6297c90c33c41bf48b4530509a21588ad06", "query": "normalize all backslashes in file paths, not just the first", "gold": ["src/utils/filepath.ts"]}
+{"repo": "honojs/hono", "sha": "c84c5d2d46ca6a78c316529491d42ab7bb956368", "query": "export the Context class publicly", "gold": ["src/index.ts"]}
+{"repo": "honojs/hono", "sha": "c968177d9c11ddc7c7cca57c384497f11a6d60ae", "query": "add contentTypeFilter option and `COMPRESSIBLE_CONTENT_TYPE_REGEX` re-export", "gold": ["src/middleware/compress/index.ts"]}
+{"repo": "honojs/hono", "sha": "bcd290a64c0b392fd06d2bd1f256c5dc9835e4a4", "query": "do not compress a single 0 group to `::`", "gold": ["src/utils/ipaddr.ts"]}
+{"repo": "honojs/hono", "sha": "413d3cbd0e364608e122f5501d0c60ed3d2c2963", "query": "mention verifyToken in missing-options error message", "gold": ["src/middleware/bearer-auth/index.ts"]}
+{"repo": "honojs/hono", "sha": "8e2cccc2fb3899519e43c774d0626cebaf79fe5a", "query": "Test/improve tests on languages middleware", "gold": ["src/middleware/language/language.ts"]}
+{"repo": "honojs/hono", "sha": "d22ff9c6fec1b256bd72a3bcf95d73f2fd798f18", "query": "expand \"::\" to eight zero groups", "gold": ["src/utils/ipaddr.ts"]}
+{"repo": "honojs/hono", "sha": "5ef800ee4500bbf5f270bba9d2b743eb3ddb64b6", "query": "Test/add test for middleware timing", "gold": ["src/middleware/timing/timing.ts"]}
+{"repo": "honojs/hono", "sha": "c78932d745cdf6284ae131a156479ac930da0262", "query": "render the unspecified address binary as \"::\"", "gold": ["src/utils/ipaddr.ts"]}
+{"repo": "honojs/hono", "sha": "e50df01453e71b071c3e6136b161b160b9fdf916", "query": "satisfy Deno lib types for Content-Length body encoding", "gold": ["src/adapter/lambda-edge/handler.ts"]}
+{"repo": "honojs/hono", "sha": "6735fea78db8ca72e8606001f57b10ee6a96b349", "query": "cast awaitedFallback through unknown to fix Deno type check", "gold": ["src/jsx/components.ts"]}
+{"repo": "honojs/hono", "sha": "03a9416a13a681028011e23841ba89d1dd6c9a62", "query": "treat empty string content as found", "gold": ["src/middleware/serve-static/index.ts"]}
+{"repo": "honojs/hono", "sha": "b20d4225c9aa9e615717ca74e437852cc9fd5b94", "query": "normalize Content-Type media type for case-insensitive matching", "gold": ["src/utils/body.ts", "src/utils/buffer.ts", "src/validator/validator.ts"]}
+{"repo": "honojs/hono", "sha": "82b321b5b0e7a57cdaab45f2f90671ec0737795b", "query": "avoid circular dependency between body.ts and request.ts", "gold": ["src/utils/body.ts"]}
+{"repo": "junegunn/fzf", "sha": "2db14b4308487b9eec452e7e8421dbe445efde3b", "query": "Enhance --bench output with formatted times, match count, and selectivity", "gold": ["src/core.go"]}
+{"repo": "junegunn/fzf", "sha": "8452c78cc8af7fa5071a2aefc6bd32c5c191d3e7", "query": "Return Result by value from MatchItem", "gold": ["src/core.go", "src/pattern.go"]}
+{"repo": "junegunn/fzf", "sha": "3e751c4e8716d0943b507f56e7ab446decff3924", "query": "Add direct algo fast path in matchChunk", "gold": ["src/pattern.go", "src/result.go"]}
+{"repo": "junegunn/fzf", "sha": "b4e585779a2c809664970cd8d97446bb7fa7baa0", "query": "Fix nth attr merge order to respect precedence hierarchy", "gold": ["src/result.go", "src/terminal.go", "src/tui/tui.go"]}
+{"repo": "junegunn/fzf", "sha": "d57ed157ad5d4abfbf4ac597069d0468d95cffb6", "query": "Remove tmppath pledge on OpenBSD", "gold": ["src/protector/protector_openbsd.go"]}
+{"repo": "junegunn/fzf", "sha": "e7300fe3004d68b526dc81694759962faffbf19b", "query": "Fix tab width when --frozen-left is used", "gold": ["src/terminal.go"]}
+{"repo": "junegunn/fzf", "sha": "0b08f0dea076bcc66a2ffe7006e7392d30500f53", "query": "Fix preview follow/scroll with long wrapped lines", "gold": ["src/terminal.go"]}
+{"repo": "junegunn/fzf", "sha": "d32458084014331cb04d2033cf3306daa107f9e2", "query": "Fix AWK tokenizer not treating a new line character as whitespace", "gold": ["src/tokenizer.go"]}
+{"repo": "junegunn/fzf", "sha": "280a011f02cf10033f164fe039c07fbf9e25e606", "query": "With a non-default --delimiter, --{accept,with}-nth should not remove trailing whitespaces", "gold": ["src/tokenizer.go"]}
+{"repo": "junegunn/fzf", "sha": "0c6ead6e9809b4eadfdc4840c758d8c3e9a012ac", "query": "Replace procFun map with fixed-size array for faster algo dispatch", "gold": ["src/pattern.go"]}
+{"repo": "junegunn/fzf", "sha": "92dc40ea821eda76eb7e5b302338628b5335aa18", "query": "Print ingestion time in --bench output", "gold": ["src/core.go"]}
+{"repo": "junegunn/fzf", "sha": "92bfe68c741913cb663e19386269bc28119e0961", "query": "Use a shared work queue instead of static partitioning in matcher", "gold": ["src/constants.go", "src/matcher.go"]}
+{"repo": "junegunn/fzf", "sha": "2f27a3ede2f5063459809454ccf691dc876e5337", "query": "Replace Result cache with bitmap cache for reduced memory usage", "gold": ["src/cache.go", "src/constants.go", "src/pattern.go"]}
+{"repo": "junegunn/fzf", "sha": "b59f27ef5aba64e20d4415538fa2f460977a0cba", "query": "Fix --with-shell not handling quoted arguments correctly", "gold": ["src/util/util_unix.go"]}
+{"repo": "junegunn/fzf", "sha": "7a811f0cb81a2f41dcb23c8e7147f709830ca6eb", "query": "Fix --no-sort jumpiness by merging results in index order", "gold": ["src/merger.go"]}
+{"repo": "junegunn/fzf", "sha": "9f422851fe771d8a9196f82a6a9927d2026b51af", "query": "Add field-based tracking across reloads (--track=NTH)", "gold": ["src/options.go", "src/terminal.go"]}
+{"repo": "junegunn/fzf", "sha": "8dbb3b352d5241551517c1e70a554d040e7ac84a", "query": "Do not restart matcher during reload-sync with the intermediate list", "gold": ["src/core.go"]}
+{"repo": "junegunn/fzf", "sha": "e6b9a086997b13447ccc092ce607e06fa16ff998", "query": "Defer list rendering until pending event actions are processed", "gold": ["src/terminal.go"]}
+{"repo": "junegunn/fzf", "sha": "b5f72215803d5b3d03484ac95a7767d2c7c2ef8c", "query": "Replace --track=NTH with --id-nth for cross-reload item identity", "gold": ["src/options.go", "src/terminal.go"]}
+{"repo": "junegunn/fzf", "sha": "17f2aa1a1f2ea363f8b71285e2c3e9e92e8f3854", "query": "Reorder info line: N/M (X) (S%) +S +T*", "gold": ["src/terminal.go"]}
+{"repo": "junegunn/fzf", "sha": "48c4913392b411b128220640c43105701ae845e6", "query": "'reload' should not preserve multi-selection", "gold": ["src/terminal.go"]}
+{"repo": "junegunn/fzf", "sha": "fc60406684074dfd68b23eca5b02f8919f6ed51c", "query": "Add \"unix\" and \"fattr\" promises", "gold": ["src/protector/protector_openbsd.go"]}
+{"repo": "junegunn/fzf", "sha": "6f33df755ed8ace0fe078827ba12298af73c72cc", "query": "Use IgnoreDuplicateDirs to prevent duplicate directory traversal", "gold": ["src/reader.go"]}
+{"repo": "junegunn/fzf", "sha": "f0a2f5ef145e9ea30596d52c7b7a814f6babf8fb", "query": "Skip symlinks targeting ancestors of walker root to prevent resource exhaustion", "gold": ["src/reader.go"]}
+{"repo": "junegunn/fzf", "sha": "b638ff46fb958c7a731cf8302d5fc72b5021bbe0", "query": "Include match positions in GET / HTTP response", "gold": ["src/terminal.go"]}
+{"repo": "junegunn/fzf", "sha": "95f186f36451c3d5cebd30649df64c390c77b62d", "query": "Fix preview scrollbar not rendered after toggle-preview", "gold": ["src/terminal.go"]}
+{"repo": "junegunn/fzf", "sha": "61530040709f5dbf0960668312d189b07dac615f", "query": "Always check hasPreviewWindow before processing preview mouse events", "gold": ["src/terminal.go"]}
+{"repo": "junegunn/fzf", "sha": "14e3995a06e6a92a48d982c45f48595be1199002", "query": "Fix nthTransformer parts slice preallocation", "gold": ["src/options.go"]}
+{"repo": "junegunn/fzf", "sha": "1acf980e95f59a755750a3e25b8973d9e732a9b0", "query": "move server declaration to go func to allocate it in stack", "gold": ["src/server.go"]}
+{"repo": "junegunn/fzf", "sha": "12be5e7b8320948a9b61c5735cf8bef92304471f", "query": "Skip adaptive height validation when --tmux overrides --height", "gold": ["src/options.go"]}
+{"repo": "junegunn/fzf", "sha": "fff7eda9d76209e7e07f87ad3a116952297492a2", "query": "Terminate child processes on Windows", "gold": ["src/util/util_windows.go"]}
+{"repo": "junegunn/fzf", "sha": "d1cea64a0ef38c84d2c315dbeed232ea75caa48e", "query": "Allow adaptive height with negative value", "gold": ["src/options.go"]}
+{"repo": "junegunn/fzf", "sha": "0eb2ae9f8bd57fed6242d76d2273df4a1be31cc8", "query": "Fix gutter display in --style=minimal", "gold": ["src/options.go"]}
+{"repo": "junegunn/fzf", "sha": "bd4a18d0a919791316609071612b3e2670676a8f", "query": "Replace sort.Sort(ByOrder(...)) with slices.SortFunc", "gold": ["src/result.go", "src/terminal.go"]}
+{"repo": "junegunn/fzf", "sha": "8b664899876d5c1863a8c209905f312eeb75561f", "query": "Clean up non-ascii characters", "gold": ["src/ansi.go"]}
+{"repo": "junegunn/fzf", "sha": "01567b4f06bc359c77d599bbca6ad91029006b08", "query": "Fix inline header/footer border color when falling back to line", "gold": ["src/terminal.go"]}
+{"repo": "junegunn/fzf", "sha": "251b08b8314fe851dc48a47cf3d6ed4ea80e0ae5", "query": "Fix misleading comment on printHeader nil-window guard", "gold": ["src/terminal.go"]}
+{"repo": "junegunn/fzf", "sha": "d247284bc377f1b36b97d0e8246eda43c147b27e", "query": "Set inline separator caps per side", "gold": ["src/tui/light.go", "src/tui/tcell.go"]}
+{"repo": "junegunn/fzf", "sha": "dd7a081b93eb641f524fe328d74acee65f1d88a5", "query": "Let inline sections take precedence over --header-first", "gold": ["src/options.go", "src/terminal.go"]}
+{"repo": "junegunn/fzf", "sha": "1986d101e041a2a70139fc1369a786929a9f17e4", "query": "Redraw when change-header changes line count", "gold": ["src/terminal.go"]}
+{"repo": "junegunn/fzf", "sha": "7782da6c00ebc8f9df77da9816165323cc6d218c", "query": "Add dashed border style", "gold": ["src/options.go", "src/terminal.go", "src/tui/tui.go"]}
+{"repo": "junegunn/fzf", "sha": "56be41218c0bd457e3411f5d1f83892fd85d6f00", "query": "Redraw when change-footer changes line count", "gold": ["src/terminal.go"]}
+{"repo": "junegunn/fzf", "sha": "f7835825617bd38eb50349bd89fa2f39569c3068", "query": "Rename internal variables to match user-facing names", "gold": ["src/options.go", "src/terminal.go", "src/tui/tui.go"]}
+{"repo": "junegunn/fzf", "sha": "b4a86a9c8a688159131a27b6ec9dbce72ec11573", "query": "Preserve wrap state across change-preview-window", "gold": ["src/terminal.go"]}
+{"repo": "junegunn/fzf", "sha": "263eb4732fc6268f9fb35cffb634903ea8e2a26b", "query": "Strip UTF-8-encoded C1 control characters from rendered items", "gold": ["src/tui/light.go"]}
+{"repo": "junegunn/fzf", "sha": "e0d081906fd7a31b656b1d022042abcd1dcc0927", "query": "Reward non-word match at word boundary", "gold": ["src/algo/algo.go"]}
+{"repo": "junegunn/fzf", "sha": "67319aed0bfc732ad194fd0291f11ce260822b5a", "query": "Fix rendering glitch with preview window on the left + footer", "gold": ["src/terminal.go"]}
+{"repo": "junegunn/fzf", "sha": "de1fca99d53f843469d64e52ccf5ca1d9a83db1f", "query": "Export FZF_CURRENT_ITEM to child processes", "gold": ["src/terminal.go"]}
+{"repo": "junegunn/fzf", "sha": "ccedd064ca56921a4235219516b3d834f60e7b91", "query": "Fix integer overflow in FuzzyMatchV2 guard on 32-bit builds", "gold": ["src/algo/algo.go"]}
+{"repo": "junegunn/fzf", "sha": "4b23aa45a89c7524ee49177c04c0ebbf9fdb1f0e", "query": "Skip FZF_CURRENT_ITEM export when item contains NUL", "gold": ["src/terminal.go"]}
+{"repo": "google/gson", "sha": "552b4135c87f8d52bfd9ffcee6e7098e37f7a217", "query": "Avoid a potential CheckReturnValue issue.", "gold": ["gson/src/main/java/com/google/gson/GsonBuilder.java"]}
+{"repo": "google/gson", "sha": "1fa9b7a0a994b006b3be00e2df9de778e71e6807", "query": "Validate that strings being parsed as integers consist of ASCII characters", "gold": ["gson/src/main/java/com/google/gson/stream/JsonReader.java"]}
+{"repo": "google/gson", "sha": "f4d371d29c04066dbe7fdb31f642831f9c7f40cd", "query": "Fix duplicate key detection when first value is null", "gold": ["gson/src/main/java/com/google/gson/internal/bind/MapTypeAdapterFactory.java"]}
+{"repo": "google/gson", "sha": "0189b727761f31596d1a27b7c60b42478dc9f331", "query": "Remove `Serializable` from internal `Type` implementation classes.", "gold": ["gson/src/main/java/com/google/gson/internal/GsonTypes.java"]}
+{"repo": "google/gson", "sha": "53d703ee76ca3e951fa4a727307c1f28dbcaf3aa", "query": "Update outdated comment regarding serializable types", "gold": ["gson/src/main/java/com/google/gson/internal/GsonTypes.java"]}
+{"repo": "google/gson", "sha": "6bf8bf6cbf4d4f5f72f69262be890a5a5e28259d", "query": "Include location info in NumberFormatException from JsonReader", "gold": ["gson/src/main/java/com/google/gson/stream/JsonReader.java"]}
+{"repo": "google/gson", "sha": "004e7a4949e08b430e3c8996998ee5a17ff9423a", "query": "peekNumber rejects some numerals like 2^64 + \"0\"", "gold": ["gson/src/main/java/com/google/gson/stream/JsonReader.java"]}
+{"repo": "google/gson", "sha": "e4f54f78c93dae0507fcac5be81253974bc9042d", "query": "Throw JsonSyntaxException instead of NPE for a null AtomicLongArray element", "gold": ["gson/src/main/java/com/google/gson/internal/bind/TypeAdapters.java"]}
+{"repo": "google/gson", "sha": "866bc38923123f4ad8025c3c363511deb4380edf", "query": "Use LinkedHashMap as the default Map.", "gold": ["gson/src/main/java/com/google/gson/internal/ConstructorConstructor.java", "gson/src/main/java/com/google/gson/internal/bind/ObjectTypeAdapter.java"]}
+{"repo": "google/gson", "sha": "b4e198040ae522b7442df7a7dc1095e3e822ba3d", "query": "Improve `JsonObject` null handling documentation", "gold": ["gson/src/main/java/com/google/gson/JsonObject.java"]}
+{"repo": "google/gson", "sha": "961517decce0aa907c285c19d8b93d5c746ecdcb", "query": "Fix URI type adapter to preserve identity for non-ASCII URIs", "gold": ["gson/src/main/java/com/google/gson/internal/bind/TypeAdapters.java"]}
+{"repo": "google/gson", "sha": "5e277e42786ab6441b7dd6b1a8c34d545d132307", "query": "Fix JsonPrimitive.hashCode to honor the equals/hashCode contract", "gold": ["gson/src/main/java/com/google/gson/JsonPrimitive.java"]}
+{"repo": "google/gson", "sha": "b9c70acc46c0b950bba2571406b94d00bca4d208", "query": "Reject non-ASCII digits in JsonTreeReader.nextInt/nextLong", "gold": ["gson/src/main/java/com/google/gson/internal/bind/JsonTreeReader.java", "gson/src/main/java/com/google/gson/stream/JsonReader.java"]}
+{"repo": "google/gson", "sha": "138377c6b6c724dc1e0579f7c62337f85d9ee836", "query": "Include location in NumberFormatException thrown by JsonTreeReader", "gold": ["gson/src/main/java/com/google/gson/internal/bind/JsonTreeReader.java"]}
+{"repo": "google/gson", "sha": "4b46b6ce6c175d0742a6f9f813219053fb5e36c3", "query": "Make `LazilyParsedNumber` implement `Comparable`.", "gold": ["gson/src/main/java/com/google/gson/internal/LazilyParsedNumber.java"]}
+{"repo": "google/gson", "sha": "169bb7a34b30611996d893b7c6a779180109cf78", "query": "Only deserialize `InetAddress` from numeric IP addresses.", "gold": ["gson/src/main/java/com/google/gson/internal/bind/TypeAdapters.java"]}
+{"repo": "google/gson", "sha": "9d5d6a8f457f3e60f2e84bf39b904c9a774d2365", "query": "Update code and docs for minimum Android API level 24", "gold": ["gson/src/main/java/com/google/gson/internal/NonNullElementWrapperList.java", "gson/src/main/java/com/google/gson/internal/bind/TypeAdapters.java"]}
+{"repo": "google/gson", "sha": "dae37cf0fe12235b76fb09f01118a0a8c8823f42", "query": "Fix some adapter exceptions not including JSON document location", "gold": ["gson/src/main/java/com/google/gson/internal/bind/MapTypeAdapterFactory.java", "gson/src/main/java/com/google/gson/internal/bind/TypeAdapters.java"]}
+{"repo": "google/gson", "sha": "a3b9f1f7377d7ce308221b44eacd5571701174fb", "query": "Use `switch` statements instead of if-chains.", "gold": ["gson/src/main/java/com/google/gson/stream/JsonReader.java"]}
+{"repo": "google/gson", "sha": "61f2c646066e959f65cb99a826a2a759be42dbdd", "query": "Add JsonReader.getCharacterOffset to track stream position", "gold": ["gson/src/main/java/com/google/gson/internal/bind/JsonTreeReader.java", "gson/src/main/java/com/google/gson/stream/JsonReader.java"]}
+{"repo": "google/gson", "sha": "b3f4ca20087f9066de4c340522ff84e0558e1ad1", "query": "Update JSON path after promoteNameToValue", "gold": ["gson/src/main/java/com/google/gson/internal/bind/JsonTreeReader.java", "gson/src/main/java/com/google/gson/stream/JsonReader.java"]}
+{"repo": "google/gson", "sha": "8b4b55051489132190cb8d1c61eb9dc7f5381295", "query": "reject unpaired surrogates in strict JSON", "gold": ["gson/src/main/java/com/google/gson/stream/JsonReader.java"]}
+{"repo": "google/gson", "sha": "ed99017a3b7ff41a08b96f3b972e7599743abe99", "query": "Remove redundant `recordPromotedName` calls", "gold": ["gson/src/main/java/com/google/gson/stream/JsonReader.java"]}
+{"repo": "google/gson", "sha": "455ca70ab72bac69ccdb87d960ee0dc9f29b48c9", "query": "Skip accessibility check once it is known to have passed", "gold": ["gson/src/main/java/com/google/gson/internal/bind/ReflectiveTypeAdapterFactory.java"]}
+{"repo": "google/gson", "sha": "15ca7360379cf3c1502b59981569050489f2d73e", "query": "Improve readability by using Double and Long hashCode functions instead of inlining", "gold": ["gson/src/main/java/com/google/gson/JsonPrimitive.java"]}
+{"repo": "google/gson", "sha": "115bcc7e1136f50eb89c9f7ae579e340fd27d117", "query": "Avoid quadratic removeIf in JsonArray list views", "gold": ["gson/src/main/java/com/google/gson/internal/NonNullElementWrapperList.java"]}
+{"repo": "google/gson", "sha": "698ba9ebfdbf629ca4ccc393d9cecd69c1e7115f", "query": "use the runtime type for a wildcard element type", "gold": ["gson/src/main/java/com/google/gson/internal/bind/TypeAdapterRuntimeTypeWrapper.java"]}
+{"repo": "serilog/serilog", "sha": "50f6cd08b4dd77deab19c798987970677245e7d1", "query": "remove ! operator from nulls in conditions", "gold": ["src/Serilog/Core/Logger.cs", "src/Serilog/ILogger.cs"]}
+{"repo": "BurntSushi/ripgrep", "sha": "79a23e0841ae84ef9b99c446052c8e6063a198bd", "query": "use named fields in `Ignore`", "gold": ["crates/ignore/src/dir.rs"]}
+{"repo": "BurntSushi/ripgrep", "sha": "43e2f08edef8c00e5d7719212c3e6a869bca1151", "query": "fix parent gitignore matching across multiple roots", "gold": ["crates/ignore/src/dir.rs"]}
+{"repo": "BurntSushi/ripgrep", "sha": "c10f151e4436da7c37d34359cdfe10d6f5aa0bb4", "query": "always include depth in errors", "gold": ["crates/ignore/src/lib.rs"]}
+{"repo": "BurntSushi/ripgrep", "sha": "f127579b006d9fb388050281d7d7146799a9cd4c", "query": "add depth to more errors", "gold": ["crates/ignore/src/walk.rs"]}
+{"repo": "BurntSushi/ripgrep", "sha": "068a63ea251871b07d29434e8a6a9ba59dd0df06", "query": "reduce owned path copying in globset", "gold": ["crates/globset/src/lib.rs", "crates/globset/src/pathutil.rs"]}
+{"repo": "BurntSushi/ripgrep", "sha": "653d7f5bd13762b97cf0bd6b7c5890cf3f54db4d", "query": "add multi-root parent matcher regression tests", "gold": ["crates/ignore/src/dir.rs"]}
+{"repo": "BurntSushi/ripgrep", "sha": "68b3c9e0d95950cfc835fb07924457919a4ec07d", "query": "fetch directory entry metadata in batches", "gold": ["crates/ignore/src/dir.rs", "crates/ignore/src/walk.rs"]}
+{"repo": "BurntSushi/ripgrep", "sha": "f55548ba9f24dda192880d4a3da2b52e90f6e194", "query": "fix `matches_all` false positives", "gold": ["crates/globset/src/lib.rs"]}
+{"repo": "BurntSushi/ripgrep", "sha": "77d27e82fabfd80de83960a73c2357ac1a03827a", "query": "ignore/types: add Mojo type", "gold": ["crates/ignore/src/default_types.rs"]}
+{"repo": "BurntSushi/ripgrep", "sha": "93acfe2d47d46bc2f92a78f1e64098ad0a7b34b5", "query": "ignore/types: add `proto` for filtering to protobuf files", "gold": ["crates/ignore/src/default_types.rs"]}
+{"repo": "BurntSushi/ripgrep", "sha": "bc3ad92b345eeddc48afff3194a5e2385e3d6a3b", "query": "ignore/types: add Rocq `.v` files", "gold": ["crates/ignore/src/default_types.rs"]}
+{"repo": "BurntSushi/ripgrep", "sha": "9548e86b14f1aa853911239f439e27a20c10fb69", "query": "ignore/types: add PKGBUILD type", "gold": ["crates/ignore/src/default_types.rs"]}
+{"repo": "BurntSushi/ripgrep", "sha": "767086db4ccb6abc3e4ce5125da614ea62f7346b", "query": "hint at sequential memory map reading", "gold": ["crates/searcher/src/searcher/mmap.rs"]}
+{"repo": "BurntSushi/ripgrep", "sha": "8bca2ebfed844bcbbb649a836783c08da110f2e9", "query": "fix typo in man page", "gold": ["crates/core/flags/defs.rs"]}
+{"repo": "BurntSushi/ripgrep", "sha": "b6849daee84a67b42b0844b2f6a91e47c24705b1", "query": "ignore/walk: add `WalkBuilder::empty` and `WalkBuilder::from_iter`", "gold": ["crates/ignore/src/walk.rs"]}
+{"repo": "BurntSushi/ripgrep", "sha": "241b87b3377136659ef0f57948b8e0739e9a691b", "query": "support `GIT_CONFIG_GLOBAL` and `GIT_CONFIG_SYSTEM` for `core.excludesFile`", "gold": ["crates/ignore/src/gitignore.rs"]}
+{"repo": "BurntSushi/ripgrep", "sha": "0d7054d8e466d6aa0a6bb6cf121e87225d26df44", "query": "fix deadlock when visitor panics", "gold": ["crates/ignore/src/walk.rs"]}
+{"repo": "BurntSushi/ripgrep", "sha": "6e527e9202f85a39ab2c4698636710204eb096e0", "query": "add routine for checking if a path is hidden or not", "gold": ["crates/ignore/src/pathutil.rs"]}
+{"repo": "BurntSushi/ripgrep", "sha": "2ed0c006fee4c441add774a711d9122a88477619", "query": "disable many flags when indexing is enabled", "gold": ["crates/core/flags/defs.rs", "crates/core/flags/hiargs.rs"]}
+{"repo": "BurntSushi/ripgrep", "sha": "435f59fc4b43af3ab32f34d53fa34978f393fe52", "query": "skip loading unreachable ignore files", "gold": ["crates/ignore/src/walk.rs"]}
+{"repo": "BurntSushi/ripgrep", "sha": "020687a77d13146923333f0beb274eeabd54a270", "query": "ignore,globset: increase pool capacity", "gold": ["crates/ignore/src/gitignore.rs", "crates/ignore/src/types.rs"]}

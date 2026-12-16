@@ -11,3 +11,4 @@ build/
 .mimry/
 # Transient subagent git worktrees.
 .claude/
+benchmarks/repotasks/results/
