@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="MIMRY">
+  <title>MIMRY</title>
+  <defs>
+    <linearGradient id="mimry-bar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/><stop offset="0.12" stop-color="#FFFFFF"/>
+      <stop offset="0.5" stop-color="#6CF0FD"/><stop offset="1" stop-color="#00CFFD"/>
+    </linearGradient>
+    <linearGradient id="mimry-amber" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFD02E"/><stop offset="0.5" stop-color="#FFA305"/><stop offset="1" stop-color="#F98505"/>
+    </linearGradient>
+    <radialGradient id="mimry-tile" cx="0.5" cy="0.46" r="0.62">
+      <stop offset="0" stop-color="#03254F"/><stop offset="0.72" stop-color="#000E22"/><stop offset="1" stop-color="#000714"/>
+    </radialGradient>
+  </defs>
+  <rect x="0" y="0" width="256" height="256" rx="56" fill="url(#mimry-tile)"/>
+  <rect x="54" y="52" width="20" height="136" rx="10" fill="url(#mimry-bar)"/>
+  <rect x="86" y="68" width="20" height="68" rx="10" fill="url(#mimry-bar)"/>
+  <rect x="118" y="110" width="20" height="78" rx="10" fill="url(#mimry-amber)"/>
+  <rect x="150" y="68" width="20" height="68" rx="10" fill="url(#mimry-bar)"/>
+  <rect x="182" y="52" width="20" height="136" rx="10" fill="url(#mimry-bar)"/>
+</svg>

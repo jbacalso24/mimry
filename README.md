@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jbacalso24/mimry/main/assets/logo-dark.svg">
-    <img src="https://raw.githubusercontent.com/jbacalso24/mimry/main/assets/logo.svg" alt="MIMRY" width="240">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jbacalso24/mimry/main/assets/brand/mimry-logo-dark.svg">
+    <img src="https://raw.githubusercontent.com/jbacalso24/mimry/main/assets/brand/mimry-logo-light.svg" alt="MIMRY" width="360">
   </picture>
 </p>
 
