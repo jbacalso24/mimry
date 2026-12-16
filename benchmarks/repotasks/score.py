@@ -3,7 +3,7 @@ pairs.
 
     uv run python benchmarks/repotasks/score.py
     benchmarks/repotasks/results/mimry \
-        benchmarks/repotasks/results/rg
+        benchmarks/repotasks/results/keyword
 
 Every folder holds the output of run.py for one tool. All tools are
 scored on the tasks every one of them ran, so the rows are comparable.

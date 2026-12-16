@@ -1,11 +1,11 @@
 """Run one tool over the repo tasks and store its ranked files per task.
 
-    uv run python benchmarks/repotasks/run.py --tool mimry --out
-    benchmarks/repotasks/results/mimry
-    uv run python benchmarks/repotasks/run.py --tool rg --out
-    benchmarks/repotasks/results/rg
-    uv run python benchmarks/repotasks/run.py --tool "cmd:<template>"
-    --out results/<name>
+    uv run python benchmarks/repotasks/run.py --tool mimry \
+        --out benchmarks/repotasks/results/mimry
+    uv run python benchmarks/repotasks/run.py --tool keyword \
+        --out benchmarks/repotasks/results/keyword
+    uv run python benchmarks/repotasks/run.py --tool "cmd:<template>" \
+        --out results/<name>
 
 Each repository is checked out at its snapshot with git worktree, once
 per tool, and removed afterwards. Results are written per repository,
@@ -161,14 +161,16 @@ class Mimry:
         return ranked, result.stdout, dropped
 
 
-class Rg:
-    name = "rg"
+class Keyword:
+    """A pure-Python keyword baseline: whole-word, case-blind counts."""
+
+    name = "keyword"
 
     def __init__(self) -> None:
         self.env = dict(os.environ)
 
     def version(self) -> str:
-        return _run(["rg", "--version"], Path.cwd(), self.env).stdout.splitlines()[0]
+        return f"keyword 1.0 (pure Python {platform.python_version()})"
 
     def settings(self) -> dict:
         return {"stopwords": len(STOPWORDS), "min_word": MIN_WORD}
@@ -177,41 +179,38 @@ class Rg:
         return ""
 
     def query(self, target: Target, query: str) -> tuple[list[str], str, int]:
-        globs: list[str] = []
-        for extension in SOURCE_EXTENSIONS[target.language]:
-            globs += ["--glob", f"*{extension}"]
+        extensions = SOURCE_EXTENSIONS[target.language]
+        files = source_files(target.repo, extensions)
+        lines: list[str] = []
         counts: dict[str, dict[str, int]] = defaultdict(dict)
-        outputs: list[str] = []
         for word in distinct_words(query):
-            result = _run(
-                [
-                    "rg",
-                    "-c",
-                    "-i",
-                    "-w",
-                    "-F",
-                    "--no-messages",
-                    "--color",
-                    "never",
-                    *globs,
-                    "--",
-                    word,
-                ],
-                target.repo,
-                self.env,
-                ok=(0, 1),
-            )
-            outputs.append(result.stdout)
-            for line in result.stdout.splitlines():
-                path, _, count = line.rpartition(":")
-                if path:
-                    counts[path.replace("\\", "/")][word] = int(count)
+            pattern = re.compile(rf"\b{re.escape(word)}\b", re.IGNORECASE)
+            for rel, text in files:
+                found = len(pattern.findall(text))
+                if found:
+                    counts[rel][word] = found
+                    lines.append(f"{word}\t{rel}\t{found}")
         scored = sorted(
             counts.items(),
             key=lambda item: (-len(item[1]), -sum(item[1].values()), item[0]),
         )
         ranked, dropped = rank([path for path, _ in scored], target.repo)
-        return ranked, "".join(outputs), dropped
+        return ranked, "\n".join(lines) + ("\n" if lines else ""), dropped
+
+
+def source_files(repo: Path, extensions: tuple[str, ...]) -> list[tuple[str, str]]:
+    """(path, text) for each source file, in path order."""
+    found: list[tuple[str, str]] = []
+    for root, dirs, names in os.walk(repo):
+        # Hidden folders (.git, .mimry, .venv) are not repository code.
+        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+        for name in sorted(names):
+            if name.endswith(extensions):
+                path = Path(root) / name
+                rel = path.relative_to(repo).as_posix()
+                text = path.read_text(encoding="utf-8", errors="replace")
+                found.append((rel, text))
+    return sorted(found)
 
 
 class Cmd:
@@ -254,11 +253,11 @@ class Cmd:
 def make_tool(spec: str, setup_template: str | None):
     if spec == "mimry":
         return Mimry()
-    if spec == "rg":
-        return Rg()
+    if spec == "keyword":
+        return Keyword()
     if spec.startswith("cmd:"):
         return Cmd(spec[len("cmd:") :], setup_template)
-    raise SystemExit(f"unknown tool {spec!r}: use mimry, rg or cmd:<template>")
+    raise SystemExit(f"unknown tool {spec!r}: use mimry, keyword or cmd:<template>")
 
 
 def checkout(clone: Path, snapshot: str, worktree: Path) -> None:
@@ -338,7 +337,7 @@ def pinned_repos(spec: dict) -> dict[str, dict]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--tool", required=True, help="mimry, rg or cmd:<template>")
+    parser.add_argument("--tool", required=True, help="mimry, keyword or cmd:<template>")
     parser.add_argument("--setup-cmd", help="cmd: template run once per repository")
     parser.add_argument("--repos", nargs="*", help="repository names (default: all in the tasks)")
     parser.add_argument("--limit", type=int, help="first N tasks per repository")

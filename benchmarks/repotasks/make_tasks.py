@@ -262,9 +262,11 @@ def build(clones: Path, spec: dict, ref: str = "origin/HEAD") -> tuple[list[dict
     for entry in spec["repos"]:
         primary_tasks, info = _checked_tasks(clones, entry, spec, ref)
         used, used_tasks, role = entry["name"], primary_tasks, "primary"
+        tried: dict[str, int] = {}
         if len(primary_tasks) < MIN_TASKS:
             for backup in entry.get("backups", []):
                 backup_tasks, backup_info = _checked_tasks(clones, backup, spec, ref)
+                tried[backup["name"]] = len(backup_tasks)
                 if len(backup_tasks) >= MIN_TASKS:
                     used, used_tasks, role = backup["name"], backup_tasks, "backup"
                     info = backup_info
@@ -276,6 +278,7 @@ def build(clones: Path, spec: dict, ref: str = "origin/HEAD") -> tuple[list[dict
             "primary_tasks": len(primary_tasks),
             "tasks": len(used_tasks),
             "below_minimum": len(used_tasks) < MIN_TASKS,
+            "backups_tried": tried,
             **info,
         }
     return tasks, repos

@@ -37,7 +37,12 @@
       "name": "serilog/serilog",
       "language": "csharp",
       "snapshot": "6c3fbcf636b0671bbd6f5032b61a2254937d8408",
-      "backups": []
+      "backups": [
+        {"name": "App-vNext/Polly", "language": "csharp", "snapshot": "779aa834d9a317a7e26493385f2fdf48ce20f3ef"},
+        {"name": "FluentValidation/FluentValidation", "language": "csharp", "snapshot": "cc9917c3688d790f7a414b17d1e03ce337a4151c"},
+        {"name": "AutoMapper/AutoMapper", "language": "csharp", "snapshot": "6e084d3d95b9e59de1689044ca06ed9da5bb6865"},
+        {"name": "jbogard/MediatR", "language": "csharp", "snapshot": "82852933fc6f62c513c43bde41fe70400584881f"}
+      ]
     },
     {
       "name": "sharkdp/bat",

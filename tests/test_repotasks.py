@@ -287,3 +287,14 @@ def test_mcnemar_exact_on_known_tables():
     assert score.mcnemar_exact(4, 1) == pytest.approx(0.375)
     assert score.mcnemar_exact(3, 3) == 1.0
     assert score.mcnemar_exact(0, 0) == 1.0
+
+
+def test_keyword_ranks_by_distinct_words_then_count(tmp_path):
+    (tmp_path / "a.py").write_text("Parser parser parser\n", encoding="utf-8")
+    (tmp_path / "b.py").write_text("parser empty input\n", encoding="utf-8")
+    (tmp_path / "c.py").write_text("parsers only\n", encoding="utf-8")
+    (tmp_path / "notes.md").write_text("parser empty input\n", encoding="utf-8")
+    target = run.Target(tmp_path, tmp_path, "python")
+    ranked, _, dropped = run.Keyword().query(target, "parser empty input")
+    assert ranked == ["b.py", "a.py"]
+    assert dropped == 0

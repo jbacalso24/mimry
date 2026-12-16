@@ -10,8 +10,8 @@ The tasks are frozen in `tasks.jsonl`, and `tasks.manifest.json` records their s
 Clones go to a folder you choose, and `run.py` creates any that are missing.
 
     uv run python benchmarks/repotasks/run.py --tool mimry --out benchmarks/repotasks/results/mimry --clones C:/tmp/benchrepos
-    uv run python benchmarks/repotasks/run.py --tool rg --out benchmarks/repotasks/results/rg --clones C:/tmp/benchrepos
-    uv run python benchmarks/repotasks/score.py benchmarks/repotasks/results/mimry benchmarks/repotasks/results/rg
+    uv run python benchmarks/repotasks/run.py --tool keyword --out benchmarks/repotasks/results/keyword --clones C:/tmp/benchrepos
+    uv run python benchmarks/repotasks/score.py benchmarks/repotasks/results/mimry benchmarks/repotasks/results/keyword
 
 The results and the summary land in `benchmarks/repotasks/results/`, which is ignored by git.
 Use `--repos psf/black --limit 5` on `run.py` for a quick check.

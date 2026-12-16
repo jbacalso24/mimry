@@ -75,8 +75,11 @@ The same existence filter applies to every tool, and every dropped line is count
 A command's exit status is not used: its stdout is its answer.
 
 - `mimry` runs `mimry init`, then `mimry index`, timed as setup, then `mimry find --limit 10 -- <query>` per task.
-- `rg` splits the query into words of 3 or more characters, drops common English stopwords, and counts each word with `rg -c -i -w -F` over the files of the repository's language.
+- `keyword` is a pure-Python keyword baseline with no external binary.
+  It splits the query into words of 3 or more characters, drops common English stopwords, and counts each remaining word with a case-insensitive whole-word match in every source file of the repository's language.
+  Source files are found by walking the checkout, skipping hidden folders such as `.git`.
   Files are ranked by the number of distinct words they contain, then by total count, then by path.
+  Its stdout is one line per word and file match: word, path and count, tab-separated.
   It has no setup step.
 - `cmd:<template>` runs any external tool.
   The template is split into argv items with shell-style splitting before any substitution, so `{query}` is always one argument and never goes through a shell.
@@ -122,3 +125,26 @@ The repository tasks are a separate test set from the existing localization and 
 A new tool is plugged in with `--tool "cmd:<template>"` and needs no change to the protocol or to the tasks.
 Its results go under `results/<name>/`, and `score.py` takes every such folder at once.
 A new tool is scored on the same tasks as the others, so the same freeze applies to it.
+
+## Amendment 1 (2026-12-16, before any comparative run)
+
+This amendment is written before any comparative run, and it changes the freeze in three ways.
+It also records what happened before it.
+
+1. C# backups.
+   serilog/serilog yields 1 task, below the 15-task minimum.
+   Its C# backups are tried in this order, and the first one with at least 15 tasks replaces it: App-vNext/Polly, FluentValidation/FluentValidation, AutoMapper/AutoMapper, jbogard/MediatR.
+   Their snapshots are in `repos.json`.
+   They yield 5, 7, 0 and 0 tasks, so none reaches 15, and serilog/serilog stays at 1 task and is reported below the minimum.
+   The manifest now records the backups tried for each primary.
+   Because no backup qualified, `tasks.jsonl` is unchanged, and its sha256 is still `4563d1f6ebbcc09498ca4e098139d387b8d850b91774b0f59e7dea11df87d4a0`.
+2. Baseline rename.
+   The `rg` baseline is replaced by `keyword`, a pure-Python baseline with the same algorithm: words of 3 or more characters minus stopwords, a case-insensitive whole-word match per source file, ranked by distinct words matched and then total count, with ties by path.
+   The reason is that `rg` is an external binary, which was not installed on the machine that ran the smoke test, and a pure-Python baseline lets anyone run it.
+   No results were produced under the name `rg`.
+3. Smoke run disclosure.
+   Before this amendment, `mimry` ran on the first 5 psf/black tasks as a smoke test, after commit 026666e and before the freeze was final.
+   Those 5 tasks stay in the set.
+   The smoke numbers are not results, and nothing was compared with them.
+   The `rg` smoke attempt failed because no binary was installed.
+   The smoke runs after this amendment repeat the 5 psf/black tasks for `mimry` and `keyword`, and they are still smoke only.
