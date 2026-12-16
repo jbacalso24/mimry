@@ -1,0 +1,51 @@
+{
+  "window_end": "2026-09-30",
+  "snapshot_before": "2026-03-01",
+  "snapshot_rule": "the last commit on the default branch dated before snapshot_before, resolved with git rev-list -1 --before on origin/HEAD of a full-history clone",
+  "repos": [
+    {
+      "name": "psf/black",
+      "language": "python",
+      "snapshot": "16085d8632d6bb4a6cf5154f86adc19c64f30970",
+      "backups": [
+        {"name": "httpie/cli", "language": "python", "snapshot": "5b604c37c6c67e18e7c3e9aee6c88a8c22b98345"}
+      ]
+    },
+    {
+      "name": "honojs/hono",
+      "language": "typescript",
+      "snapshot": "790c57baa24b628a37b95025a8d41b1911b99d5d",
+      "backups": [
+        {"name": "colinhacks/zod", "language": "typescript", "snapshot": "c7805073fef5b6b8857307c3d4b3597a70613bc2"}
+      ]
+    },
+    {
+      "name": "junegunn/fzf",
+      "language": "go",
+      "snapshot": "90c4269d4e5d88ec3a04697a8714ee86a43b2474",
+      "backups": [
+        {"name": "charmbracelet/bubbletea", "language": "go", "snapshot": "736fba22c570ddccbc325b2e33af04c457fa7591"}
+      ]
+    },
+    {
+      "name": "google/gson",
+      "language": "java",
+      "snapshot": "a8e6c962ea4f0eed90a3e81f406fb27ed2f4298d",
+      "backups": []
+    },
+    {
+      "name": "serilog/serilog",
+      "language": "csharp",
+      "snapshot": "6c3fbcf636b0671bbd6f5032b61a2254937d8408",
+      "backups": []
+    },
+    {
+      "name": "sharkdp/bat",
+      "language": "rust",
+      "snapshot": "7d7e202bd56818ac81a7ed892f165b546993dd86",
+      "backups": [
+        {"name": "BurntSushi/ripgrep", "language": "rust", "snapshot": "4519153e5e461527f4bca45b042fff45c4ec6fb9"}
+      ]
+    }
+  ]
+}
