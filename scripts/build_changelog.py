@@ -33,21 +33,49 @@ UNSUPPORTED = re.compile(r"(?:[|>#]|[-*+](?:\s|$)|-{3}|`{3}|~{3}|\d+[.)](?:\s|$)
 INLINE = re.compile(r"`(?P<code>[^`]+)`|\[(?P<label>[^\]]+)\]\((?P<url>https?://[^)\s]+)\)")
 
 FAVICON = (
-    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' heig"
-    "ht='64' viewBox='0 0 64 64' fill='none' role='img' aria-label='MIMRY'%3E%3Cr"
-    "ect width='64' height='64' rx='15' fill='%2314223A'/%3E%3Cpath d='M18 45V19L"
-    "32 33L46 19V45' stroke='%23E3E9F1' stroke-width='8' stroke-linecap='round' s"
-    "troke-linejoin='round'/%3E%3Ccircle cx='32' cy='33' r='8' fill='%23F4D35E'/%"
-    "3E%3C/svg%3E"
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E"
+    "%3Cdefs%3E%3ClinearGradient id='b' x1='0' y1='0' x2='0' y2='1'%3E"
+    "%3Cstop offset='0' stop-color='%23FFF'/%3E"
+    "%3Cstop offset='.12' stop-color='%23FFF'/%3E"
+    "%3Cstop offset='.5' stop-color='%236CF0FD'/%3E"
+    "%3Cstop offset='1' stop-color='%2300CFFD'/%3E%3C/linearGradient%3E"
+    "%3ClinearGradient id='a' x1='0' y1='0' x2='0' y2='1'%3E"
+    "%3Cstop offset='0' stop-color='%23FFD02E'/%3E"
+    "%3Cstop offset='.5' stop-color='%23FFA305'/%3E"
+    "%3Cstop offset='1' stop-color='%23F98505'/%3E%3C/linearGradient%3E"
+    "%3CradialGradient id='t' cx='.5' cy='.46' r='.62'%3E"
+    "%3Cstop offset='0' stop-color='%2303254F'/%3E"
+    "%3Cstop offset='.72' stop-color='%23000E22'/%3E"
+    "%3Cstop offset='1' stop-color='%23000714'/%3E%3C/radialGradient%3E"
+    "%3C/defs%3E%3Crect width='16' height='16' rx='3.5' fill='url(%23t)'/%3E"
+    "%3Cg fill='url(%23b)'%3E%3Crect x='1' y='2' width='2' height='12' rx='1'/%3E"
+    "%3Crect x='4' y='3' width='2' height='6' rx='1'/%3E"
+    "%3Crect x='10' y='3' width='2' height='6' rx='1'/%3E"
+    "%3Crect x='13' y='2' width='2' height='12' rx='1'/%3E%3C/g%3E"
+    "%3Crect x='7' y='7' width='2' height='7' rx='1' fill='url(%23a)'/%3E"
+    "%3C/svg%3E"
 )
 
 BRAND_MARK = (
-    '<svg viewBox="0 0 64 64" fill="none" aria-hidden="true" focusable="false"><r'
-    'ect width="64" height="64" rx="15" fill="#14223A"/><path d="M18 45V19L32 33L'
-    '46 19V45" stroke="#E3E9F1" stroke-width="5.5" stroke-linecap="round" stroke-'
-    'linejoin="round"/><g fill="#E3E9F1"><circle cx="18" cy="45" r="5"/><circle c'
-    'x="18" cy="19" r="5"/><circle cx="46" cy="19" r="5"/><circle cx="46" cy="45"'
-    ' r="5"/></g><circle cx="32" cy="33" r="6.5" fill="#F4D35E"/></svg>'
+    '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><defs>'
+    '<linearGradient id="mimry-b" x1="0" y1="0" x2="0" y2="1">'
+    '<stop offset="0" stop-color="#FFF"/><stop offset=".12" stop-color="#FFF"/>'
+    '<stop offset=".5" stop-color="#6CF0FD"/>'
+    '<stop offset="1" stop-color="#00CFFD"/></linearGradient>'
+    '<linearGradient id="mimry-a" x1="0" y1="0" x2="0" y2="1">'
+    '<stop offset="0" stop-color="#FFD02E"/>'
+    '<stop offset=".5" stop-color="#FFA305"/>'
+    '<stop offset="1" stop-color="#F98505"/></linearGradient>'
+    '<radialGradient id="mimry-t" cx=".5" cy=".46" r=".62">'
+    '<stop offset="0" stop-color="#03254F"/>'
+    '<stop offset=".72" stop-color="#000E22"/>'
+    '<stop offset="1" stop-color="#000714"/></radialGradient></defs>'
+    '<rect width="16" height="16" rx="3.5" fill="url(#mimry-t)"/>'
+    '<rect x="1" y="2" width="2" height="12" rx="1" fill="url(#mimry-b)"/>'
+    '<rect x="4" y="3" width="2" height="6" rx="1" fill="url(#mimry-b)"/>'
+    '<rect x="7" y="7" width="2" height="7" rx="1" fill="url(#mimry-a)"/>'
+    '<rect x="10" y="3" width="2" height="6" rx="1" fill="url(#mimry-b)"/>'
+    '<rect x="13" y="2" width="2" height="12" rx="1" fill="url(#mimry-b)"/></svg>'
 )
 FONTS = (
     "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600"
