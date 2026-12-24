@@ -209,3 +209,13 @@ def test_mcp_outline_returns_the_same_payload_as_the_cli(tmp_path, monkeypatch):
     via_mcp = mcp_tools.mimry_outline("app/orders.py", root=str(repo))
 
     assert via_mcp == via_cli
+
+
+def test_a_blank_file_is_a_usage_error(tmp_path):
+    repo, cache = _repo(tmp_path, {"app/orders.py": ORDERS, "pyproject.toml": PYPROJECT})
+
+    res = _mimry(repo, cache, "outline", " ")
+
+    assert res.returncode == 2
+    assert "Give a file path" in res.stdout + res.stderr
+    assert mcp_tools.mimry_outline("", root=str(repo))["error"]["code"] == "empty_file"

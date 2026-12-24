@@ -1593,11 +1593,10 @@ def _outline_text(rel_path: str, lines: int, symbols: list[tuple[int, str, str]]
     shown = [f"L{line} {kind} {name}" for line, kind, name in symbols[:BIG_READ_SYMBOLS]]
     more = len(symbols) - len(shown)
     if more > 0:
-        shown.append(f"and {more} more")
+        shown.append(f'and {more} more (`mimry outline "{rel_path}"` lists them all)')
     return (
         f"{rel_path} is {lines} lines. Its symbols: {', '.join(shown)}."
-        f" Read the part you need with offset and limit, or run `mimry outline {rel_path}`"
-        " for every symbol with its range."
+        " Read the part you need with offset and limit."
     )
 
 

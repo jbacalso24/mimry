@@ -920,6 +920,7 @@ def mimry_impact(
 
 @tool
 @_state_guard
+@_requires_text("file", "file path", '"src/app.py"')
 @_index_operation(refresh=True)
 def mimry_outline(file: str, root: str | None = None) -> dict[str, Any]:
     """A file's symbols in line order, nested by line span, with their

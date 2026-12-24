@@ -549,7 +549,10 @@ def test_outline_stops_at_25_symbols_and_counts_the_rest(outline_repo, monkeypat
 
     assert text.startswith("app/many.py is 500 lines. Its symbols: L1 function fn_00, L16 ")
     assert text.count(" function fn_") == 25
-    assert text.endswith("fn_24, and 5 more. Read the part you need with offset and limit.")
+    assert text.endswith(
+        'fn_24, and 5 more (`mimry outline "app/many.py"` lists them all).'
+        " Read the part you need with offset and limit."
+    )
 
 
 def test_generic_nudge_is_capped_per_session(repo, monkeypatch, capsys):

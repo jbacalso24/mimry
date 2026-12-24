@@ -959,6 +959,7 @@ def cmd_impact(a):
     return run_impact(a)
 
 
+@_requires_text("file", "file path", "mimry outline src/app.py")
 @_fresh_index
 @_index_reader
 def cmd_outline(a):
