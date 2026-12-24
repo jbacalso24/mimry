@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mimry"
-version = "0.9.0"
+version = "0.10.0"
 description = "Finds the files a coding task touches, so your AI agent reads less. Local CLI and MCP server."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -25,7 +25,7 @@ classifiers = [
 ]
 authors = [{ name = "Judison Bacalso", email = "judisonbacalso24@gmail.com" }]
 dependencies = [
-    "pypdf>=6.21.4,<7",
+    "pypdf>=7.2.0,<8",
     # Upper-bounded on purpose. The grammars in tree-sitter-language-pack are
     # compiled against a specific core ABI; a 0.26 core can import cleanly and
     # still return a different parse tree, which would move symbol identities,
