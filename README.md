@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="#benchmarks">71% fewer tokens to reach the code a task changes, in a scripted retrieval benchmark.</a>
+  <a href="#benchmarks">72% fewer tokens to reach the code a task changes, in a scripted retrieval benchmark.</a>
 </p>
 
 <p align="center">
@@ -225,13 +225,13 @@ The options and examples are in [docs/configuration.md](docs/configuration.md).
 ## Benchmarks
 
 These numbers come from a scripted retrieval benchmark, not from complete agent sessions.
-Measured with MIMRY 0.9.0 on 44 merged pull requests from 6 open-source projects, the set rerun for every release:
+Measured with MIMRY 0.10.0 on 44 merged pull requests from 6 open-source projects, the set rerun for every release:
 
 | How the agent reads files | Tokens saved with MIMRY | Tasks located, MIMRY / grep |
 |---|---|---|
-| The line ranges MIMRY names first | **71.4%** | **32** / 28 |
-| Whole files | **51.0%** | **33** / 28 |
-| `grep -n`, then 100 lines around each match | **48.6%** | **31** / 27 |
+| The line ranges MIMRY names first | **72.4%** | **32** / 28 |
+| Whole files | **50.6%** | **33** / 28 |
+| `grep -n`, then 100 lines around each match | **48.5%** | **31** / 27 |
 
 Method, SWE-bench results and a worked example: [docs/benchmarks.md](docs/benchmarks.md).
 
