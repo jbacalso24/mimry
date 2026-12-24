@@ -757,6 +757,196 @@ def _definition_records(file_id, language, definitions):
     return symbols, edges
 
 
+# Annotations that name a container or an ABC, not a class of the repo.
+_PY_NO_TYPE = frozenset(
+    {"Any", "List", "Dict", "Set", "FrozenSet", "Tuple", "Sequence", "Iterable", "Mapping"}
+)
+
+
+def _python_receiver_on(value: ast.expr) -> str:
+    """The receiver form of `<value>.name()`, as the resolver reads it.
+
+    self and cls keep the `receiver` key instead, so they never get
+    here. Anything the resolver cannot name is "?".
+    """
+    if isinstance(value, ast.Name):
+        return value.id
+    if isinstance(value, ast.Attribute) and isinstance(value.value, ast.Name):
+        if value.value.id == "self":
+            return "." + value.attr
+        # A field of a typed name, or a module: `import a.b; a.b.f()`.
+        return f"{value.value.id}.{value.attr}"
+    if isinstance(value, ast.Call) and isinstance(value.func, ast.Name):
+        if value.func.id == "super":
+            return "super"
+        if value.func.id[:1].isupper():
+            return "new " + value.func.id
+    return "?"
+
+
+def _python_name_of(node: ast.expr) -> str | None:
+    """`T` from `T` or `pkg.T`."""
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    return None
+
+
+def _python_type_name(node: ast.expr | None) -> str | None:
+    """The class an annotation names, or None.
+
+    `T | None`, `Optional[T]` and quoted annotations give T. Unions of
+    two classes, containers and Any name nothing, so they stay unknown.
+    """
+    if node is None:
+        return None
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        try:
+            node = ast.parse(node.value, mode="eval").body
+        except SyntaxError:
+            return None
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+        sides = [s for s in (node.left, node.right) if not _is_none_literal(s)]
+        return _python_type_name(sides[0]) if len(sides) == 1 else None
+    if isinstance(node, ast.Subscript):
+        if _python_name_of(node.value) == "Optional":
+            return _python_type_name(node.slice)
+        return None
+    name = _python_name_of(node)
+    if name and name[:1].isupper() and name not in _PY_NO_TYPE:
+        return name
+    return None
+
+
+def _is_none_literal(node: ast.expr) -> bool:
+    return isinstance(node, ast.Constant) and node.value is None
+
+
+def _python_constructed_type(value: ast.expr) -> str | None:
+    """T from `T(...)`, when T is capitalised."""
+    if isinstance(value, ast.Call):
+        name = _python_name_of(value.func)
+        if name and name[:1].isupper():
+            return name
+    return None
+
+
+def _receiver_references(result: dict, references: dict) -> None:
+    """Keep the declared types and Go method facts of a tree-sitter
+    result on the file's references."""
+    for key, value in result.get("receivers", {}).items():
+        if value:
+            references[key] = value
+
+
+def _python_call(node: ast.Call) -> dict | None:
+    """The call fact of `node`, or None when it has no callee name."""
+    callee_name = None
+    receiver = None
+    if isinstance(node.func, ast.Name):
+        callee_name = node.func.id
+    elif isinstance(node.func, ast.Attribute):
+        callee_name = node.func.attr
+        if isinstance(node.func.value, ast.Name) and node.func.value.id in ("self", "cls"):
+            receiver = node.func.value.id
+    if not callee_name:
+        return None
+    call = {"name": callee_name, "line": getattr(node, "lineno", None)}
+    if receiver:
+        call["receiver"] = receiver
+    if isinstance(node.func, ast.Attribute) and not receiver:
+        call["on"] = _python_receiver_on(node.func.value)
+    return call
+
+
+def _python_types(tree: ast.Module) -> list[dict]:
+    """Declared types of names, by scope.
+
+    A parameter or local belongs to its function, a field (self.x, or a
+    name in a class body) to its class, and a module-level name to the
+    whole file. A name set to something with no known type gets the
+    type "", so it does not take the type of an outer name; that is
+    kept only for names another record types.
+    """
+    types: list[dict] = []
+    last_line = max((n.end_lineno or 1 for n in tree.body), default=1)
+
+    def add(name: str, type_name: str | None, scope: ast.AST | None, field: bool) -> None:
+        types.append(
+            {
+                "name": name,
+                "type": type_name or "",
+                "line_start": scope.lineno if scope else 1,
+                "line_end": scope.end_lineno if scope else last_line,
+                "field": field,
+            }
+        )
+
+    def assigned(target: ast.expr, type_name: str | None, fn, klass) -> None:
+        if isinstance(target, ast.Name):
+            if fn is None and klass is not None:
+                if type_name:
+                    add(target.id, type_name, klass, True)
+            else:
+                add(target.id, type_name, fn, False)
+        elif (
+            type_name
+            and isinstance(target, ast.Attribute)
+            and isinstance(target.value, ast.Name)
+            and target.value.id == "self"
+            and fn is not None
+            and klass is not None
+        ):
+            add(target.attr, type_name, klass, True)
+
+    # An explicit stack: a long chain of `+` nests past the recursion
+    # limit.
+    stack: list[tuple] = [(tree, None, None, {})]
+    while stack:
+        node, fn, klass, params = stack.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            args = [*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs]
+            fn, params = node, {a.arg: _python_type_name(a.annotation) for a in args}
+            for name, type_name in params.items():
+                add(name, type_name, fn, False)
+        elif isinstance(node, ast.ClassDef):
+            fn, klass, params = None, node, {}
+        elif isinstance(node, ast.AnnAssign):
+            assigned(node.target, _python_type_name(node.annotation), fn, klass)
+        elif isinstance(node, ast.Assign) and not _is_none_literal(node.value):
+            type_name = _python_constructed_type(node.value)
+            if isinstance(node.value, ast.Name):
+                type_name = params.get(node.value.id)
+            for target in node.targets:
+                assigned(target, type_name, fn, klass)
+        stack.extend((child, fn, klass, params) for child in ast.iter_child_nodes(node))
+    typed = {record["name"] for record in types if record["type"]}
+    return [record for record in types if record["name"] in typed]
+
+
+def _python_is_abstract(node: ast.ClassDef) -> bool:
+    """An ABC, a Protocol, or a class with an abstract method."""
+    named = [*node.bases, *(k.value for k in node.keywords)]
+    for item in node.body:
+        if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            named += item.decorator_list
+    named = [n.value if isinstance(n, ast.Subscript) else n for n in named]
+    names = {getattr(n, "attr", getattr(n, "id", None)) for n in named}
+    return bool(names & {"ABC", "ABCMeta", "Protocol", "abstractmethod"})
+
+
+def _python_bound_modules(node: ast.AST) -> list[list[str]]:
+    """[name, module or object] for each name an import binds."""
+    if not isinstance(node, (ast.Import, ast.ImportFrom)):
+        return []
+    return [
+        [alias.asname or alias.name, alias.name.rpartition(".")[2]]
+        for alias in node.names
+        if alias.name != "*"
+    ]
+
+
 def _populate_references(ext, data, references, inherits, path, root, rel_path):
     """Populate references dict for various file types."""
     if inherits:
@@ -1125,31 +1315,15 @@ def adapt(
                                     }
                                 )
                 elif isinstance(node, ast.Call):
-                    callee_name = None
-                    receiver = None
-                    if isinstance(node.func, ast.Name):
-                        callee_name = node.func.id
-                    elif isinstance(node.func, ast.Attribute):
-                        callee_name = node.func.attr
-                        if isinstance(node.func.value, ast.Name) and node.func.value.id in (
-                            "self",
-                            "cls",
-                        ):
-                            receiver = node.func.value.id
-                    if callee_name:
-                        call = {"name": callee_name, "line": getattr(node, "lineno", None)}
-                        if receiver:
-                            call["receiver"] = receiver
-                        # `service.create()` names its module, so the
-                        # resolver can tell two files defining `create`
-                        # apart.
-                        if isinstance(node.func, ast.Attribute) and isinstance(
-                            node.func.value, ast.Name
-                        ):
-                            call["qualifier"] = node.func.value.id
+                    call = _python_call(node)
+                    if call:
                         calls.append(call)
                 elif isinstance(node, (ast.Import, ast.ImportFrom)):
                     imports += _python_imports(node)
+                    references.setdefault("bound", []).extend(_python_bound_modules(node))
+                if isinstance(node, ast.ClassDef) and _python_is_abstract(node):
+                    references.setdefault("abstract", []).append(node.name)
+            references["types"] = _python_types(tree)
         except SyntaxError as e:
             f = file_record(
                 path, root, "python-ast", f"parse_error:{e.__class__.__name__}", hint, snapshot
@@ -1169,6 +1343,7 @@ def adapt(
         result = extract_language(path, source, language=EXTENSION_LANGUAGE[ext])
         calls = result.get("calls", [])
         inherits = result.get("inherits", [])
+        _receiver_references(result, references)
         f = file_record(path, root, adapter, status, hint, snapshot)
     elif is_document(path):
         # The path is still needed for the extension check; only the
@@ -1204,6 +1379,7 @@ def adapt(
                     imports = [i["module"] for i in result.get("imports", [])]
                     calls = result.get("calls", [])
                     inherits = result.get("inherits", [])
+                    _receiver_references(result, references)
                 else:
                     f = file_record(
                         path,

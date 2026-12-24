@@ -6,7 +6,7 @@ import math
 import os
 import re
 import stat
-from collections import defaultdict, deque
+from collections import Counter, defaultdict, deque
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -27,7 +27,7 @@ from ..security import (
     stat_identity,
     text_mentions_ignored_path,
 )
-from .resolve import SYMBOL_KIND_PRIORITY
+from .resolve import BY_RANK, SYMBOL_KIND_PRIORITY
 
 GRAPH_ARTIFACT_FILES = ("graph.json", "GRAPH_REPORT.md", "manifest.json")
 
@@ -455,12 +455,13 @@ def shortest_path(
 
 CALL_DIRECTIONS = ("callers", "callees")
 CALLS_NOTE = (
-    "Calls are matched by name, so dynamic calls (callbacks, decorators,"
+    "Calls are read from the source, so dynamic calls (callbacks, decorators,"
     " reflection) can be missing."
 )
 INFERRED_NOTE = (
     "Inferred means MIMRY picked the target without an exact import to back it (a re-export,"
     " a method of an imported file, or a name match); check it before relying on it."
+    " A name only link means the receiver's type is unknown, so only the name matched."
 )
 # ponytail: substring match, not fuzzy; rank it if the hints miss.
 _SIMILAR_LIMIT = 5
@@ -495,50 +496,76 @@ def call_relations(graph: dict, target_ids: set[str], direction: str, depth: int
     if direction not in CALL_DIRECTIONS:
         raise ValueError(f"direction must be callers or callees, not {direction!r}")
     nodes = {str(n["id"]): n for n in graph.get("nodes") or [] if n.get("id") is not None}
-    # adjacency[a][b]: confidence of the calls edge from a to b.
-    adjacency: dict[str, dict[str, str]] = defaultdict(dict)
+    # Symbols of each name, for the same_name count of a by-name result.
+    name_counts = Counter(_symbol_label(n) for n in nodes.values() if n.get("kind") in _CALLABLE)
+    # adjacency[a][b]: (confidence, resolved_by) of the calls edge.
+    adjacency: dict[str, dict[str, tuple[str, str | None]]] = defaultdict(dict)
     for edge in graph.get("links") or graph.get("edges") or []:
         source, target = _edge_endpoints(edge)
         if not source or not target or _edge_relation(edge) != "calls":
             continue
         step_from, step_to = (target, source) if direction == "callers" else (source, target)
-        confidence = edge_confidence(edge)
+        route = (edge_confidence(edge), edge.get("resolved_by"))
         known = adjacency[step_from].get(step_to)
-        if known != "EXTRACTED":
-            adjacency[step_from][step_to] = confidence
+        if known is None or _route_key(route) < _route_key(known):
+            adjacency[step_from][step_to] = route
     seen = set(target_ids)
-    frontier = {node_id: "EXTRACTED" for node_id in target_ids}
+    frontier = {node_id: ("EXTRACTED", "type") for node_id in target_ids}
     found: list[dict] = []
     for hop in range(1, depth + 1):
-        reached: dict[str, str] = {}
+        reached: dict[str, tuple[str, str | None]] = {}
         for node_id in sorted(frontier):
-            for other, edge_conf in adjacency.get(node_id, {}).items():
+            for other, (edge_conf, edge_by) in adjacency.get(node_id, {}).items():
                 if other in seen or other not in nodes:
                     continue
-                path_conf = (
+                conf, by = frontier[node_id]
+                path = (
                     "EXTRACTED"
-                    if frontier[node_id] == "EXTRACTED" and edge_conf == "EXTRACTED"
-                    else "INFERRED"
+                    if conf == "EXTRACTED" and edge_conf == "EXTRACTED"
+                    else "INFERRED",
+                    _least_sure(by, edge_by),
                 )
-                if path_conf == "EXTRACTED":
-                    reached[other] = "EXTRACTED"
-                else:
-                    reached.setdefault(other, "INFERRED")
+                if other not in reached or _route_key(path) < _route_key(reached[other]):
+                    reached[other] = path
         if not reached:
             break
         seen.update(reached)
         frontier = reached
-        found.extend(
-            {"node": nodes[node_id], "depth": hop, "confidence": reached[node_id]}
-            for node_id in sorted(reached)
-        )
+        for node_id, (conf, by) in sorted(reached.items()):
+            node = nodes[node_id]
+            hit = {"node": node, "depth": hop, "confidence": conf, "resolved_by": by}
+            same = name_counts[_symbol_label(node)] - (node.get("kind") in _CALLABLE)
+            if by == "name" and same:
+                hit["same_name"] = same
+            found.append(hit)
     return found
+
+
+_CALLABLE = ("function", "method")
+
+
+def _route_key(route: tuple[str, str | None]) -> tuple[int, int]:
+    """Sort key of a route: EXTRACTED first, then the surest way."""
+    confidence, by = route
+    return (confidence != "EXTRACTED", BY_RANK.get(by, len(BY_RANK)))
+
+
+def _least_sure(first: str | None, second: str | None) -> str | None:
+    """The less sure of two ways: a path is as sure as its weakest. A
+    graph from before MIMRY recorded the way has None."""
+    return max(first, second, key=lambda by: BY_RANK.get(by, len(BY_RANK)))
 
 
 def call_rows(hits: list[dict]) -> list[dict]:
     """``call_relations`` hits as the rows the callers answer prints."""
     return [
-        {**_symbol_row(hit["node"]), "depth": hit["depth"], "confidence": hit["confidence"]}
+        {
+            **_symbol_row(hit["node"]),
+            "depth": hit["depth"],
+            "confidence": hit["confidence"],
+            "resolved_by": hit["resolved_by"],
+            **({"same_name": hit["same_name"]} if "same_name" in hit else {}),
+        }
         for hit in hits
     ]
 

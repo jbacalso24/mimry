@@ -263,7 +263,8 @@ def test_json_has_the_documented_shape(tmp_path):
         "summary",
     }
     assert all(
-        set(row) == {"name", "kind", "path", "line", "depth", "confidence", "test"}
+        set(row) - {"same_name"}
+        == {"name", "kind", "path", "line", "depth", "confidence", "test", "resolved_by"}
         for row in payload["callers"]
     )
 

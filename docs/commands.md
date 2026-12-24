@@ -210,8 +210,11 @@ Each graph edge is either `EXTRACTED` or `INFERRED`.
 `EXTRACTED` means MIMRY read the relation directly from the source, such as a call within the same file or to a function imported by an exact import.
 `INFERRED` means MIMRY picked the target without an exact import to back it, such as a call through a package re-export or a method of an imported file.
 `mimry path`, `mimry callers`, `mimry callees` and `mimry impact` add ` (inferred)` to an inferred row, and print a note when one is shown.
+A call on a receiver whose type MIMRY could not read is matched by name only, and its row says ` (name only)` instead.
 Extracted rows print exactly as before.
 With `--json`, each result or step carries a `confidence` field set to `EXTRACTED` or `INFERRED`.
+It also carries `resolved_by`, which says how the call reached its target: `type` (through the receiver's declared type, `super`, or a base of `self`), `scope` (the same file or class), `import`, or `name` (matched by name only).
+A callers or callees row matched by name also carries `same_name`, the number of other functions or methods with that name, and it is left out when there are none.
 The MCP tools `mimry_symbol` (with `relations`), `mimry_path` and `mimry_impact` return the same field.
 For `callers` and `callees` at depth 2 or 3, a result is `EXTRACTED` only when some shortest chain to it uses extracted edges throughout.
 

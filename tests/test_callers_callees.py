@@ -15,12 +15,13 @@ from mimry.queries import _several_text
 
 ROOT = Path(__file__).resolve().parents[1]
 NOTE = (
-    "Calls are matched by name, so dynamic calls (callbacks, decorators, reflection) can be"
-    " missing."
+    "Calls are read from the source, so dynamic calls (callbacks, decorators, reflection) can"
+    " be missing."
 )
 INFERRED = (
     "Inferred means MIMRY picked the target without an exact import to back it (a re-export,"
-    " a method of an imported file, or a name match); check it before relying on it."
+    " a method of an imported file, or a name match); check it before relying on it. A name"
+    " only link means the receiver's type is unknown, so only the name matched."
 )
 
 ONE = """def helper(x):
@@ -478,7 +479,9 @@ def test_json_has_the_documented_shape(tmp_path):
     }
     assert {r["name"] for r in payload["results"]} == {"main", "helper2"}
     assert all(
-        set(r) == {"name", "kind", "path", "line", "depth", "confidence"} and r["depth"] == 1
+        set(r) - {"same_name"}
+        == {"name", "kind", "path", "line", "depth", "confidence", "resolved_by"}
+        and r["depth"] == 1
         for r in payload["results"]
     )
     confidence = {r["name"]: r["confidence"] for r in payload["results"]}
@@ -695,7 +698,13 @@ def test_path_marks_an_inferred_step_and_json_carries_confidence(tmp_path):
     assert text.stdout.rstrip().endswith(INFERRED)
     assert payload["found"] is True
     assert payload["steps"] == [
-        {"from": "helper2", "relation": "calls", "to": "helper", "confidence": "INFERRED"}
+        {
+            "from": "helper2",
+            "relation": "calls",
+            "to": "helper",
+            "confidence": "INFERRED",
+            "resolved_by": "import",
+        }
     ]
     assert "(inferred)" not in extracted.stdout and "Inferred means" not in extracted.stdout
 
@@ -877,7 +886,13 @@ def test_mcp_symbol_and_path_carry_confidence(tmp_path, monkeypatch):
     }
     assert path["returncode"] == 0
     assert path["steps"] == [
-        {"from": "helper2", "relation": "calls", "to": "helper", "confidence": "INFERRED"}
+        {
+            "from": "helper2",
+            "relation": "calls",
+            "to": "helper",
+            "confidence": "INFERRED",
+            "resolved_by": "import",
+        }
     ]
     assert "calls (inferred)" in path["stdout"]
 
