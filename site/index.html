@@ -7,8 +7,8 @@
 <meta name="description" content="Finds the files a coding task touches, so your agent reads less. A free, local CLI and MCP server for Claude Code and Codex. Install with uv tool install mimry.">
 <link rel="canonical" href="https://jbacalso24.github.io/mimry/">
 <meta name="google-site-verification" content="ZduZBC_Q0CTAzp5e7DwJC84TlEKnLSE44ITm3hVpD3A">
-<meta name="theme-color" content="#F5F7F6" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0E1828" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F8FAFC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#050B18" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MIMRY">
 <meta property="og:title" content="MIMRY: find the files a coding task touches, so your agent reads less">
@@ -21,11 +21,11 @@
 <meta name="twitter:image" content="https://raw.githubusercontent.com/jbacalso24/mimry/main/assets/social-preview.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cdefs%3E%3ClinearGradient id='b' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23FFF'/%3E%3Cstop offset='.12' stop-color='%23FFF'/%3E%3Cstop offset='.5' stop-color='%236CF0FD'/%3E%3Cstop offset='1' stop-color='%2300CFFD'/%3E%3C/linearGradient%3E%3ClinearGradient id='a' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23FFD02E'/%3E%3Cstop offset='.5' stop-color='%23FFA305'/%3E%3Cstop offset='1' stop-color='%23F98505'/%3E%3C/linearGradient%3E%3CradialGradient id='t' cx='.5' cy='.46' r='.62'%3E%3Cstop offset='0' stop-color='%2303254F'/%3E%3Cstop offset='.72' stop-color='%23000E22'/%3E%3Cstop offset='1' stop-color='%23000714'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='16' height='16' rx='3.5' fill='url(%23t)'/%3E%3Cg fill='url(%23b)'%3E%3Crect x='1' y='2' width='2' height='12' rx='1'/%3E%3Crect x='4' y='3' width='2' height='6' rx='1'/%3E%3Crect x='10' y='3' width='2' height='6' rx='1'/%3E%3Crect x='13' y='2' width='2' height='12' rx='1'/%3E%3C/g%3E%3Crect x='7' y='7' width='2' height='7' rx='1' fill='url(%23a)'/%3E%3C/svg%3E">
 <script>
+document.documentElement.classList.add("js");
 try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preload" href="fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/space-mono.woff2" as="font" type="font/woff2" crossorigin>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -60,52 +60,65 @@ try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") 
 }
 </script>
 <style>
+@font-face { font-family: "DM Sans"; font-style: normal; font-weight: 400 700; font-display: block; src: url(fonts/dm-sans.woff2) format("woff2"); }
+@font-face { font-family: "Space Mono"; font-style: normal; font-weight: 400; font-display: block; src: url(fonts/space-mono.woff2) format("woff2"); }
+@font-face { font-family: "DM Sans Fallback"; src: local("Arial"); size-adjust: 105.28%; ascent-override: 94.23%; descent-override: 29.45%; line-gap-override: 0%; }
+@font-face { font-family: "Space Mono Fallback"; src: local("Courier New"); size-adjust: 102%; ascent-override: 109.8%; descent-override: 35.4%; line-gap-override: 0%; }
+/* Tokens: every colour comes from here, so light and dark cover the whole page */
 :root {
-  color-scheme: light dark;
-  --paper: #F5F7F6;
-  --ink: #14223A;
-  --slate: #56657B;
-  --rule: #D5DCE3;
-  --panel: #E9EEF2;
-  --mark: #F4D35E;
-  --term-bg: #14223A;
-  --term-ink: #DCE4EE;
-  --term-dim: #8C9BB0;
-  --term-ok: #8FD6A1;
-  --term-edge: transparent;
-  --focus: #2F6FDB;
-  --shadow: 0 30px 60px -32px rgba(20, 34, 58, 0.5);
+  color-scheme: light;
+  --sans: "DM Sans", "DM Sans Fallback", sans-serif;
+  --mono: "Space Mono", "Space Mono Fallback", monospace;
+  --paper: #F8FAFC;
+  --ink: #0B1026;
+  --slate: #52607A;
+  --rule: #DCE3EC;
+  --panel: #EDF1F6;
+  --mark: #FFA305;
+  --focus: #0A6FB8;
+  --term-ink: #0B1026;
+  --term-dim: #5B6982;
+  --hero-glow: rgba(108, 240, 253, 0.28);
+  --surface: #FFFFFF;
+  --surface-line: #D5DEE9;
+  --surface-ink: #0B1026;
+  --surface-dim: #5B6982;
+  --row-off: #647189;
+  --surface-shadow: 0 24px 60px -30px rgba(11, 16, 38, 0.28);
+  --dot: rgba(11, 16, 38, 0.14);
+  --lit: #D97700;
+  --node-amber: #B45309; --node-cyan: #0E7490; --node-blue: #2563EB;
+  --lit-glow: rgba(217, 119, 0, 0.45);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --r-box: 14px;
   --r-ctl: 8px;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --paper: #0E1828;
-    --ink: #E3E9F1;
-    --slate: #9AA8BB;
-    --rule: #24324A;
-    --panel: #16233A;
-    --term-bg: #09111E;
-    --term-edge: #24324A;
-    --focus: #7FA8F0;
-    --shadow: none;
+    --ink-logo: invert(1) hue-rotate(180deg);
     color-scheme: dark;
+    --paper: #050B18; --ink: #EAF0F8; --slate: #98A6BC; --rule: #1B2942; --panel: #0D172A;
+    --focus: #6CF0FD; --term-ink: #EAF0F8; --term-dim: #8FA0B8;
+    --hero-glow: rgba(3, 60, 120, 0.75);
+    --surface: #081226; --surface-line: rgba(108, 240, 253, 0.16); --surface-ink: #EAF0F8;
+    --surface-dim: #8FA0B8; --row-off: #6F7F98; --surface-shadow: none;
+    --dot: rgba(152, 166, 188, 0.18); --lit: #FFA305; --lit-glow: rgba(255, 163, 5, 0.5); --node-amber: #FFA305; --node-cyan: #22D3EE; --node-blue: #7AA7FF;
   }
 }
 :root[data-theme="dark"] {
-  --paper: #0E1828;
-  --ink: #E3E9F1;
-  --slate: #9AA8BB;
-  --rule: #24324A;
-  --panel: #16233A;
-  --term-bg: #09111E;
-  --term-edge: #24324A;
-  --focus: #7FA8F0;
-  --shadow: none;
+  --ink-logo: invert(1) hue-rotate(180deg);
   color-scheme: dark;
+  --paper: #050B18; --ink: #EAF0F8; --slate: #98A6BC; --rule: #1B2942; --panel: #0D172A;
+  --focus: #6CF0FD; --term-ink: #EAF0F8; --term-dim: #8FA0B8;
+  --hero-glow: rgba(3, 60, 120, 0.75);
+  --surface: #081226; --surface-line: rgba(108, 240, 253, 0.16); --surface-ink: #EAF0F8;
+  --surface-dim: #8FA0B8; --row-off: #6F7F98; --surface-shadow: none;
+  --dot: rgba(152, 166, 188, 0.18); --lit: #FFA305; --lit-glow: rgba(255, 163, 5, 0.5); --node-amber: #FFA305; --node-cyan: #22D3EE; --node-blue: #7AA7FF;
 }
 :root[data-theme="light"] { color-scheme: light; }
+:root { interpolate-size: allow-keywords; }
+
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
@@ -113,408 +126,1074 @@ body {
   margin: 0;
   background: var(--paper);
   color: var(--ink);
-  font: 400 1.0625rem/1.6 "Schibsted Grotesk", system-ui, sans-serif;
+  font: 400 1rem/1.5 var(--sans);
+  letter-spacing: -0.01em;
 }
-h1, h2, h3 { text-wrap: balance; }
-p { text-wrap: pretty; }
+h1, h2, h3 { text-wrap: balance; margin: 0; }
+p { margin: 0; text-wrap: pretty; }
 a { color: inherit; text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
 @media (hover: hover) and (pointer: fine) { a:hover { text-decoration-thickness: 2px; } }
 button {
-  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
-  -webkit-user-select: none; user-select: none;
+  font: inherit;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
 }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
-code, pre, .term { font-family: "JetBrains Mono", ui-monospace, monospace; }
-code { font-size: 0.88em; background: var(--panel); padding: 0.12em 0.38em; border-radius: 5px; }
-.wrap { max-width: 1160px; margin: 0 auto; padding-inline: 32px; }
-.skip { position: absolute; left: 16px; top: -48px; background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: var(--r-ctl); z-index: 1; }
+code { font-family: var(--mono); font-size: 0.88em; background: var(--panel); padding: 0.12em 0.38em; border-radius: 5px; }
+.wrap { max-width: 1200px; margin: 0 auto; padding-inline: 32px; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
+  white-space: nowrap; margin: -1px; padding: 0; border: 0;
+}
+.skip { position: absolute; left: 16px; top: -48px; background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: var(--r-ctl); z-index: 2; }
 .skip:focus { top: 12px; }
 
 /* Header */
-.top { display: flex; align-items: center; justify-content: space-between; height: 72px; }
-.brand { font-weight: 800; font-size: 1.2rem; letter-spacing: -0.02em; text-decoration: none; }
-.brand svg { width: 1.2em; height: 1.2em; vertical-align: -0.25em; margin-right: 0.4em; }
-.top nav { display: flex; gap: 28px; font-size: 0.95rem; }
-.top nav a { text-decoration: none; color: var(--slate); }
-.top nav { align-items: center; }
+.top { height: 72px; display: flex; align-items: center; justify-content: space-between; }
+.brand { display: inline-flex; align-items: center; font-family: var(--sans); font-weight: 600; font-size: 1.2rem; letter-spacing: -0.02em; text-decoration: none; }
+.brand svg { width: 1.2em; height: 1.2em; margin-right: 0.4em; }
+.top nav { display: flex; align-items: center; gap: 28px; }
+.top nav a {
+  display: inline-flex; align-items: center; min-height: 40px;
+  font: 400 0.75rem/1 var(--mono); letter-spacing: 0.05em; text-transform: uppercase;
+  text-decoration: none; color: var(--slate);
+}
+@media (hover: hover) and (pointer: fine) { .top nav a:hover { color: var(--ink); } }
 .theme {
-  display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
+  display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
   color: var(--slate); background: none; cursor: pointer;
   border: 1px solid var(--rule); border-radius: var(--r-ctl);
   transition: transform 160ms var(--ease-out), color 150ms ease, border-color 150ms ease;
 }
-.theme:active { transform: scale(0.94); }
-.theme svg { width: 18px; height: 18px; }
-.theme .i-sun { display: none; }
+.theme[hidden] { display: none; }
+.theme:active { transform: scale(0.97); }
+.theme .ico { grid-area: 1 / 1; width: 18px; height: 18px; transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out); }
+.theme .i-moon { opacity: 1; transform: none; }
+.theme .i-sun { opacity: 0; transform: rotate(-60deg) scale(0.8); }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .theme .i-moon { display: none; }
-  :root:not([data-theme="light"]) .theme .i-sun { display: block; }
+  :root:not([data-theme="light"]) .theme .i-moon { opacity: 0; transform: rotate(-60deg) scale(0.8); }
+  :root:not([data-theme="light"]) .theme .i-sun { opacity: 1; transform: none; }
 }
-:root[data-theme="dark"] .theme .i-moon { display: none; }
-:root[data-theme="dark"] .theme .i-sun { display: block; }
-@media (prefers-reduced-motion: no-preference) {
-  .theme svg { animation: icon-in 240ms var(--ease-out); }
-}
-@keyframes icon-in { from { opacity: 0; transform: rotate(-30deg) scale(0.85); } }
+:root[data-theme="dark"] .theme .i-moon { opacity: 0; transform: rotate(-60deg) scale(0.8); }
+:root[data-theme="dark"] .theme .i-sun { opacity: 1; transform: none; }
 @media (hover: hover) and (pointer: fine) { .theme:hover { color: var(--ink); border-color: var(--slate); } }
-@media (hover: hover) and (pointer: fine) { .top nav a:hover { color: var(--ink); } }
 
+/* Hero: paper with a soft glow that fades out before the next section */
+.hero-band {
+  background: radial-gradient(60% 70% at 78% 30%, var(--hero-glow), transparent 70%), var(--paper);
+}
 /* Hero */
-.hero { padding-block: 32px 104px; }
+.hero {
+  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 64px;
+  align-items: center; padding-block: 48px 96px;
+}
+.hero:focus { outline: none; }
 h1 {
-  font-weight: 800;
-  font-size: clamp(2.4rem, 5.4vw, 4.25rem);
-  line-height: 1.02;
-  letter-spacing: -0.04em;
-  margin: 0 0 48px;
+  font-weight: 600; font-size: clamp(2.6rem, 5.2vw, 4.25rem);
+  line-height: 0.98; letter-spacing: -0.045em; margin: 0 0 28px;
 }
-.hero-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: start; }
-.lede { font-size: 1.25rem; line-height: 1.5; color: var(--slate); max-width: 30ch; margin: 0 0 32px; }
+.lede { font-size: 1.25rem; line-height: 1.4; letter-spacing: -0.01em; color: var(--slate); max-width: 30ch; margin: 0 0 32px; }
 .install {
-  display: flex; max-width: 400px;
-  border: 1px solid var(--rule); border-radius: var(--r-ctl); background: var(--panel);
+  display: flex; align-items: center; max-width: 420px;
+  border: 1px solid var(--surface-line); border-radius: var(--r-ctl); background: var(--surface);
 }
-.install code { flex: 1; background: none; padding: 14px 16px; font-size: 1rem; }
-.btn {
-  font: 600 0.92rem "Schibsted Grotesk", system-ui, sans-serif;
-  color: var(--paper); background: var(--ink);
-  border: 0; border-radius: 6px; margin: 5px; padding: 0 12px; cursor: pointer;
-  min-width: 88px; /* fits "Selected", so the label can change in place */
+.install code {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  background: none; padding: 13px 16px; font-size: 1rem;
+}
+.copy {
+  position: relative; flex: none; display: grid; place-items: center;
+  width: 40px; height: 40px; margin: 4px; padding: 0;
+  color: var(--slate); background: transparent; border: 0; border-radius: var(--r-ctl); cursor: pointer;
+  transition: transform 160ms var(--ease-out), color 150ms ease, background-color 150ms ease;
+}
+.copy:active { transform: scale(0.97); }
+.ic {
+  grid-area: 1 / 1; width: 20px; height: 20px;
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out), filter 180ms var(--ease-out);
+}
+.ic-check { opacity: 0; transform: scale(0.8); filter: blur(2px); }
+.copy.copied .ic-copy { opacity: 0; transform: scale(0.8); filter: blur(2px); }
+.copy.copied .ic-check { opacity: 1; transform: scale(1); filter: blur(0); }
+@media (hover: hover) and (pointer: fine) { .copy:hover { color: var(--ink); background-color: var(--panel); } }
+.hero-links { margin: 22px 0 0; display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 0.98rem; }
+.hero-links a { display: inline-flex; align-items: center; min-height: 40px; }
+
+/* The file board */
+.demo { min-width: 0; }
+.tasks { border: 0; margin: 0 0 14px; padding: 0; min-width: 0; }
+.tasks legend { font-size: 0.92rem; color: var(--slate); margin: 0 0 6px; padding: 0; }
+  position: relative; flex: none; width: 40px; height: 40px; padding: 4px; margin: 0;
+  color: var(--slate); background: none; border: 0; cursor: pointer;
   transition: transform 160ms var(--ease-out);
 }
-.btn:active { transform: scale(0.97); }
-.hero-links { margin: 22px 0 0; font-size: 0.98rem; }
-
-/* Live sample */
-.tasks { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; padding: 0; border: 0; }
-.tasks legend { font-size: 0.92rem; color: var(--slate); margin-bottom: 10px; padding: 0; }
+.progress {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+  background: #FFA305; transform-origin: left center; transform: scaleX(0); pointer-events: none;
+}
+.task-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .task {
-  font: 500 0.9rem "Schibsted Grotesk", system-ui, sans-serif;
-  color: var(--ink); background: transparent;
-  border: 1px solid var(--rule); border-radius: var(--r-ctl);
-  padding: 7px 12px; cursor: pointer;
-  transition: transform 160ms var(--ease-out), background-color 150ms ease, border-color 150ms ease;
+  position: relative; overflow: hidden; font: 600 0.9rem var(--sans); color: var(--ink); background: transparent;
+  border: 1px solid var(--surface-line); border-radius: var(--r-ctl);
+  min-height: 40px; padding: 0 14px; cursor: pointer;
+  transition: transform 160ms var(--ease-out), background-color 200ms ease, color 200ms ease, border-color 200ms ease;
 }
 .task:active { transform: scale(0.97); }
 .task[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 @media (hover: hover) and (pointer: fine) { .task[aria-pressed="false"]:hover { border-color: var(--slate); } }
-.term {
-  background: var(--term-bg); color: var(--term-ink);
-  border-radius: var(--r-box); padding: 24px 26px; margin: 0;
-  font-size: 0.86rem; line-height: 1.62; white-space: pre-wrap; overflow-wrap: anywhere;
-  box-shadow: var(--shadow); outline: 1px solid var(--term-edge);
+.board-panel {
+  background: var(--surface); border: 1px solid var(--surface-line); box-shadow: var(--surface-shadow);
+  border-radius: var(--r-box); padding: 20px;
 }
-.term .cmd { color: #FFFFFF; }
-.term .dim { color: var(--term-dim); }
-.term .ok { color: var(--term-ok); }
-.term .f { color: #FFFFFF; }
-.term .pick {
-  background-image: linear-gradient(var(--mark), var(--mark));
-  background-repeat: no-repeat; background-size: 100% 100%;
-  color: #14223A; padding: 1px 4px; margin: 0 -4px; border-radius: 3px;
+.cmd {
+  font: 400 0.8125rem/1.7 var(--mono); color: var(--surface-ink); height: 1.7em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0 0 14px;
 }
-.term .row { display: block; }
+/* The file board: 17 fixed slots in flow. Only the text inside each slot changes. */
+.board { --h: 26px; font: 400 0.8125rem/var(--h) var(--mono); color: var(--surface-ink); }
+.file { position: relative; height: var(--h); padding: 0 8px; border-radius: 6px; color: var(--row-off); overflow: hidden; }
+.file:nth-child(-n+5) { color: var(--surface-ink); }
+.file:nth-child(1) { background: var(--mark); color: #0B1026; }
+.file:nth-child(6) { box-shadow: 0 -1px 0 var(--surface-line); border-radius: 0; }
+.row-in { display: grid; grid-template-columns: 24px auto minmax(0, 1fr); align-items: center; gap: 8px; height: 100%; will-change: opacity; }
+.file .n { font-variant-numeric: tabular-nums; }
+.file .p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file .note { color: var(--surface-dim); text-align: right; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.file:nth-child(1) .note { color: #0B1026; }
+.file.no-note .note { display: none; }
 .caption { font-size: 0.88rem; color: var(--slate); margin: 12px 0 0; }
-@media (prefers-reduced-motion: no-preference) {
-  .term.is-entering .pick { animation: sweep 240ms var(--ease-out) both; }
-  .term.is-loading .pick { animation: sweep 760ms var(--ease-out) both; animation-delay: 450ms; }
-}
-@keyframes sweep { from { background-size: 0% 100%; color: #FFFFFF; } to { background-size: 100% 100%; color: #14223A; } }
+@keyframes rise { from { opacity: 0; transform: translateY(var(--rise)); } }
+@keyframes fade-in { from { opacity: 0; } }
+
+/* Hero entrance, once. Under .js only, so the page is complete without it. */
+.ready .hero h1 .w { display: inline-block; animation: word 600ms var(--ease-out) both; animation-delay: var(--d, 0ms); }
+@keyframes word { from { opacity: 0; transform: translateY(0.35em); filter: blur(4px); } }
+.js:not(.ready) .hero h1, .js:not(.ready) .lede, .js:not(.ready) .install, .js:not(.ready) .hero-links, .js:not(.ready) .demo { opacity: 0; }
+.ready .lede { animation: rise 600ms var(--ease-out) 260ms both; --rise: 8px; }
+.ready .install { animation: rise 600ms var(--ease-out) 330ms both; --rise: 6px; }
+.ready .hero-links { animation: fade-in 600ms ease-out 390ms both; }
+.ready .demo { animation: fade-in 500ms ease-out 0ms both; }
 
 /* Sections */
-section { padding-block: 96px; border-top: 1px solid var(--rule); }
-h2 { font-weight: 800; font-size: clamp(1.8rem, 3.4vw, 2.6rem); letter-spacing: -0.03em; line-height: 1.08; margin: 0 0 16px; max-width: 22ch; }
-.intro { color: var(--slate); max-width: 58ch; margin: 0 0 48px; font-size: 1.1rem; }
+section, footer { padding-block: 112px; }
+footer { background: var(--panel); }
+h2 { font-weight: 600; font-size: clamp(2rem, 4vw, 3rem); line-height: 1.09; letter-spacing: -0.04em; margin: 0 0 20px; }
+.lede-text, .section-text { color: var(--slate); max-width: 52ch; }
+.section-text + .section-text { margin-top: 12px; }
+.split { display: grid; gap: 64px; align-items: start; }
+.split-benchmark { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+.split-setup { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); }
+.split-faq { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); }
+.split-privacy { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+.link-line { margin-top: 28px; color: var(--slate); }
+.link-line a, .footnote a { font-weight: 600; }
+.footnote { margin-top: 28px; color: var(--slate); max-width: 62ch; }
 
-/* Comparison */
-.versus { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: stretch; }
-.versus h3 { font-size: 1rem; font-weight: 600; margin: 0 0 12px; }
-.grep {
-  background: var(--panel); border-radius: var(--r-box); padding: 24px 26px; margin: 0;
-  font-size: 0.86rem; line-height: 1.75; color: var(--slate); white-space: pre-wrap; overflow-wrap: anywhere;
+/* Benchmark */
+.chart-title { font-size: 1rem; font-weight: 600; letter-spacing: -0.01em; margin: 0 0 28px; }
+.bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 28px; }
+.bar-label { display: block; font-size: 0.95rem; color: var(--ink); margin-bottom: 8px; }
+.track { position: relative; display: block; height: 20px; }
+.fill {
+  position: absolute; left: 0; top: 0; height: 20px;
+  width: calc(var(--v) / 100 * (100% - 3.5rem));
+  border-radius: 0 4px 4px 0;
 }
-.grep .cmd { color: var(--ink); }
-.versus .term { box-shadow: none; }
-.footnote { margin: 28px 0 0; color: var(--slate); max-width: 70ch; }
-.footnote + .footnote { margin-top: 12px; }
+.fill.grey { background: var(--slate); opacity: 0.45; }
+.fill.mark { background: var(--mark); }
+.val {
+  position: absolute; left: calc(var(--v) / 100 * (100% - 3.5rem) + 10px); top: 0;
+  line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink);
+}
+.js .chart:not(.in) .fill { clip-path: inset(0 100% 0 0 round 0 4px 4px 0); }
+.js .chart:not(.in) .val { opacity: 0; }
+.chart .fill { transition: clip-path 900ms var(--ease-out) var(--d, 0ms); }
+.chart .val { transition: opacity 400ms var(--ease-out) var(--d, 0ms); }
+.bench-notes { margin-top: 40px; }
+.bench-notes p + p { margin-top: 12px; }
 
-/* What it builds */
-.bento { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.cell { border: 1px solid var(--rule); border-radius: var(--r-box); padding: 28px; }
-.cell h3 { font-size: 1.2rem; letter-spacing: -0.01em; margin: 0 0 8px; }
-.cell p { margin: 0; color: var(--slate); }
-.cell pre {
-  margin: 20px 0 0; padding: 18px 20px; border-radius: var(--r-ctl); background: var(--panel);
-  font-size: 0.84rem; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere;
+/* How it works: a compact list, one stage on desktop, stacked everywhere else */
+.how { position: relative; }
+.steps5 { list-style: none; margin: 0; padding: 0; position: relative; }
+.steps5 > li { display: grid; grid-template-columns: 4px minmax(0, 1fr); column-gap: 24px; }
+.steps5 > li + li { margin-top: 28px; }
+.rail { grid-column: 1; grid-row: 1 / -1; position: relative; border-radius: 2px; background: var(--mark); }
+.rail-fill { display: none; position: absolute; inset: 0; border-radius: 2px; background: var(--mark); }
+.steps5 h3, .steps5 > li > p, .steps5 .visual { grid-column: 2; }
+.steps5 h3 { font-size: 1.25rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.015em; }
+.steps5 h3 button {
+  display: inline-block; margin: 0; padding: 0; font: inherit; color: var(--slate); text-align: left;
+  background: none; border: 0; cursor: default; transform-origin: left center;
+  transition: transform 160ms var(--ease-out), color 200ms ease;
 }
-.cell .muted { color: var(--slate); }
-.c-pack { grid-column: 1 / 3; }
-.c-graph { grid-column: 3; grid-row: 1 / 3; display: flex; flex-direction: column; }
-.c-local { background: var(--mark); border-color: var(--mark); color: #14223A; }
-.c-local p { color: #14223A; }
-.c-langs { grid-column: 1 / 4; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 32px; align-items: center; }
-.langs { font-size: clamp(1.4rem, 2.6vw, 2rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; margin: 0; }
-.cell .langs { color: var(--ink); }
-.chain { list-style: none; margin: 22px 0 0; padding: 0; font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 0.82rem; }
-.chain li { position: relative; padding: 0 0 22px 22px; }
-.chain li::before { content: ""; position: absolute; left: 4px; top: 0.55em; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--ink); background: var(--paper); }
-.chain li:not(:last-child)::after { content: ""; position: absolute; left: 9px; top: 1.35em; bottom: 0.1em; width: 1px; background: var(--rule); }
-.c-graph .caption { margin-top: auto; padding-top: 8px; }
-.chain .edge { display: block; color: var(--slate); font-size: 0.78rem; }
+.steps5 h3 button:active { transform: scale(0.98); }
+.steps5 > li.on h3 button { color: var(--ink); }
+.steps5 > li > p { margin-top: 8px; color: var(--slate); max-width: 52ch; }
+.steps5 .visual { margin-top: 20px; }
+.visual {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 32px; border-radius: var(--r-box); color: var(--surface-ink);
+  background: var(--surface); border: 1px solid var(--surface-line); box-shadow: var(--surface-shadow);
+}
+.visual > * { width: 100%; }
+.term {
+  font-synthesis: none;
+  margin: 0; background: var(--paper); color: var(--ink); border: 1px solid var(--surface-line);
+  border-radius: var(--r-ctl); padding: 20px 22px;
+  font: 400 0.8125rem/1.7 var(--mono); letter-spacing: 0;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+/* Picture 3: a context pack that fills the stage and runs out of its bottom edge */
+.ctx-visual, .pipe-visual { position: relative; container-type: inline-size; }
+.ctx-visual { height: 380px; }
+.ctx-sheet {
+  position: absolute; left: 24px; right: 24px; top: 24px; bottom: 0;
+  display: flex; flex-direction: column; min-width: 0; overflow: hidden;
+  padding: 20px 20px 0; background: var(--paper); color: var(--ink);
+  border: 1px solid var(--surface-line); border-bottom: 0; border-radius: 12px 12px 0 0;
+  -webkit-mask: linear-gradient(to bottom, #000 calc(100% - 72px), transparent); mask: linear-gradient(to bottom, #000 calc(100% - 72px), transparent);
+  font: 400 0.8125rem/1.5 var(--sans); letter-spacing: 0;
+}
+.ctx-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--rule); }
+.ctx-title { font-size: 1.125rem; font-weight: 600; line-height: 1.3; color: var(--ink); }
+.ctx-task { margin-top: 4px; color: var(--slate); }
+.ctx-count { font: 400 0.75rem/1.5 var(--mono); color: var(--surface-dim); white-space: nowrap; }
+.ctx-h { margin: 18px 0 0; font-size: 0.875rem; font-weight: 600; line-height: 1.4; color: var(--ink); }
+.ctx-rows { list-style: none; margin: 8px 0 0; padding: 0; }
+.ctx-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 12px 0; border-top: 1px solid var(--rule); }
+.ctx-rank { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--surface-line); font: 400 0.75rem/1 var(--mono); color: var(--surface-dim); }
+.ctx-rank.first { background: var(--mark); border-color: var(--mark); color: #0B1026; }
+.ctx-path { display: block; font: 400 0.875rem/1.4 var(--mono); color: var(--ink); overflow-wrap: normal; word-break: normal; }
+.ctx-role { display: block; margin-top: 2px; font-size: 0.8125rem; color: var(--slate); }
+.ctx-chip { position: relative; isolation: isolate; justify-self: end; overflow: hidden; padding: 4px 8px; border: 1px solid var(--surface-line); border-radius: 6px; background: var(--surface); font: 400 0.75rem/1.3 var(--mono); color: var(--surface-dim); white-space: nowrap; }
+.ctx-chip.first { color: #0B1026; }
+.ctx-chip.first::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--mark); clip-path: inset(0 0 0 0); }
+.ctx-line { margin-top: 6px; color: var(--slate); }
+@container (max-width: 420px) {
+  .ctx-row { grid-template-columns: 24px minmax(0, 1fr); }
+  .ctx-chip { grid-column: 2; justify-self: start; margin-top: 8px; }
+}
+
+/* Picture 4: a straight pipeline. The streak and the lit ring run only while the step is live. */
+.nw { white-space: nowrap; }
+/* A wbr breaks even inside nowrap, so paths only get one on phones. */
+@media (min-width: 641px) { .term wbr, .pipe wbr { display: none; } }
+.pipe { width: 100%; }
+.pipe-cmd, .pipe-out { margin: 0; padding-left: 2ch; text-indent: -2ch; font: 400 0.875rem/1.7 var(--mono); letter-spacing: 0; color: var(--surface-dim); }
+.pipe-cmd { color: var(--surface-ink); }
+.pipe-nodes { display: flex; align-items: flex-start; margin-top: 56px; padding-inline: 28px; }
+.pnode { position: relative; flex: none; width: 72px; height: 132px; }
+.pn-a { --c: var(--node-cyan); }
+.pn-b { --c: var(--node-blue); }
+.pn-c { --c: var(--node-amber); }
+.ptile { position: relative; display: grid; place-items: center; width: 72px; height: 72px; border-radius: 18px; background: var(--surface); border: 1px solid var(--surface-line); }
+.ptile::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; border: 1.5px solid var(--lit); box-shadow: 0 0 18px var(--lit-glow); opacity: 0; pointer-events: none; }
+.pn-c .ptile::after { opacity: 1; }
+.ptint { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c); }
+.ptint svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.plabels { position: absolute; top: 84px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; white-space: nowrap; }
+.pname { font: 600 0.9375rem/1.3 var(--sans); color: var(--ink); }
+.psym { font: 400 0.75rem/1.4 var(--mono); color: var(--surface-dim); }
+.pedge { position: relative; flex: 1 1 0; min-width: 24px; height: 2.5px; margin-top: 34.75px; }
+.pedge::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1.5px; transform: translateY(-50%); background: var(--surface-line); }
+.pclip { position: absolute; inset: 0; overflow: clip; }
+.pstreak { --sg: linear-gradient(90deg, transparent, #FFA305 70%, #FFE08A); --sg-size: 28% 100%; --from: -28% 0; --to: 100% 0; position: absolute; inset: 0; background: var(--sg) 0 0 / var(--sg-size) no-repeat; translate: var(--from); }
+.plabel { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); white-space: nowrap; font: 400 0.75rem/1 var(--mono); color: var(--surface-dim); }
+@keyframes pflow-1 {
+  0% { translate: var(--from); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+  33.33%, 100% { translate: var(--to); }
+}
+@keyframes pflow-2 {
+  0% { translate: var(--from); }
+  37.5% { translate: var(--from); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+  70.83%, 100% { translate: var(--to); }
+}
+@keyframes plit-a { 0%, 16.67% { opacity: 1; } 19.17%, 91.67% { opacity: 0; } 93.33%, 100% { opacity: 1; } }
+@keyframes plit-b { 0%, 29.17% { opacity: 0; } 31.67%, 54.17% { opacity: 1; } 58.33%, 100% { opacity: 0; } }
+@keyframes plit-c { 0%, 66.67% { opacity: 0; } 69.17%, 95.83% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .js .pipe:not(.live) .ptile::after { animation: none; opacity: 0; }
+  .js .pipe:not(.live) .pstreak { animation: none; }
+  .js .pipe.live .pe1 .pstreak { animation: pflow-1 2400ms linear infinite; }
+  .js .pipe.live .pe2 .pstreak { animation: pflow-2 2400ms linear infinite; }
+  .js .pipe.live .pn-a .ptile::after { animation: plit-a 2400ms linear infinite; }
+  .js .pipe.live .pn-b .ptile::after { animation: plit-b 2400ms linear infinite; }
+  .js .pipe.live .pn-c .ptile::after { animation: plit-c 2400ms linear infinite; }
+}
+@container (max-width: 420px) {
+  .pipe-nodes { flex-direction: column; align-items: flex-start; margin-top: 40px; padding-inline: 0; }
+  .pnode { width: 100%; height: 72px; display: flex; align-items: center; gap: 16px; }
+  .plabels { position: static; transform: none; align-items: flex-start; }
+  .pedge { flex: none; min-width: 0; width: 2.5px; height: 64px; margin: 0 0 0 34.75px; }
+  .pedge::before { left: 50%; right: auto; top: 0; bottom: 0; width: 1.5px; height: auto; transform: translateX(-50%); }
+  .pstreak { --sg: linear-gradient(180deg, transparent, #FFA305 70%, #FFE08A); --sg-size: 100% 28%; --from: 0 -28%; --to: 0 100%; }
+  .plabel { left: 14px; top: 50%; bottom: auto; transform: translateY(-50%); }
+}
+/* Codebox: the second command wraps only before an option, with a 2ch hanging indent */
+.ws-box { margin-top: 14px; }
+
+@media (min-width: 960px) and (hover: hover) and (pointer: fine) {
+  .js .steps5 > li:hover h3 button { color: var(--ink); }
+}
+@media (max-width: 959px) {
+  .hero, .split-benchmark, .split-setup, .split-faq, .split-privacy { grid-template-columns: minmax(0, 1fr); gap: 48px; }
+  .steps5 > li { width: 100%; }
+}
+
+/* Privacy band */
+.band-private { background: var(--panel); }
+.privacy-list { list-style: none; margin: 0; padding: 0; }
+.privacy-list li { font-size: 1.25rem; line-height: 1.4; padding: 16px 0; border-top: 1px solid var(--rule); }
+.privacy-list li:last-child { border-bottom: 1px solid var(--rule); }
 
 /* Setup */
-.setup { display: grid; grid-template-columns: minmax(0, 1fr); gap: 72px; }
-.tabs { max-width: 780px; }
-.tablist { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); }
-.tablist button {
-  font: 500 0.98rem "Schibsted Grotesk", system-ui, sans-serif; white-space: nowrap;
-  background: none; border: 0; color: var(--slate); padding: 10px 14px; cursor: pointer;
-  border-bottom: 3px solid transparent; margin-bottom: -1px;
+.intro { color: var(--slate); max-width: 52ch; font-size: 1.1rem; }
+.tablist {
+  position: relative; display: flex; gap: 4px; padding: 4px;
+  background: var(--panel); border-radius: var(--r-ctl);
 }
-.tablist button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--mark); }
-@media (hover: hover) and (pointer: fine) { .tablist button:hover { color: var(--ink); } }
-.tablist button:active { color: var(--ink); }
-.panel { padding: 22px 0 0; }
-.panel pre { background: var(--panel); border-radius: var(--r-ctl); padding: 18px 20px; margin: 0 0 14px; overflow-x: auto; font-size: 0.9rem; }
-.panel pre code { background: none; padding: 0; }
-.panel p { margin: 0; color: var(--slate); font-size: 0.97rem; }
-.setup h3 { font-size: 1.3rem; letter-spacing: -0.015em; margin: 0 0 24px; }
-ol.flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 28px; counter-reset: step; }
-ol.flow li { counter-increment: step; border-top: 2px solid var(--ink); padding-top: 16px; }
-ol.flow li::before { content: counter(step); display: block; font-weight: 700; font-size: 0.95rem; color: var(--slate); margin-bottom: 6px; }
-ol.flow strong { display: block; font-size: 1.05rem; margin-bottom: 6px; }
-ol.flow p { margin: 0; color: var(--slate); font-size: 0.95rem; }
+.tab-logo, .seg-ghost .tab-logo { width: 20px; height: 20px; margin-right: 8px; flex: none; vertical-align: middle; }
+.tab, .seg-ghost span { display: inline-flex; align-items: center; justify-content: center; }
+.tab {
+  position: relative; flex: 1 1 auto; min-height: 40px; padding: 8px 16px;
+  border: 0; border-radius: 6px; background: none; color: var(--slate);
+  font: 500 0.95rem var(--sans); white-space: nowrap; cursor: pointer;
+  transition: transform 160ms var(--ease-out);
+}
+.tab:active { transform: scale(0.97); }
+.tab[aria-selected="true"] { background: var(--ink); color: var(--paper); }
+.js .tab[aria-selected="true"] { background: none; color: var(--paper); }
+@media (hover: hover) and (pointer: fine) { .tab[aria-selected="false"]:hover { color: var(--ink); } }
+.seg-ghost {
+  position: absolute; inset: 0; display: flex; gap: 4px; padding: 4px;
+  background: var(--ink); color: var(--paper); border-radius: var(--r-ctl);
+  clip-path: inset(4px 100% 4px 0 round 6px);
+  pointer-events: none; transition: clip-path 220ms var(--ease-in-out);
+}
+.seg-ghost span {
+  flex: 1 1 auto; display: flex; align-items: center; justify-content: center;
+  min-height: 40px; padding: 8px 16px; font: 500 0.95rem var(--sans); white-space: nowrap;
+}
+.tablist:not(.ready) .seg-ghost { transition: none; }
+.panels { display: grid; margin-top: 22px; }
+.panel {
+  grid-area: 1 / 1; min-width: 0; visibility: hidden; opacity: 0;
+  transition: opacity 150ms ease, visibility 150ms ease;
+}
+.panel.on { visibility: visible; opacity: 1; }
+.panel > p { color: var(--slate); font-size: 0.97rem; margin-top: 14px; }
+.codebox { position: relative; }
+.codebox pre {
+  margin: 0; background: var(--surface); border: 1px solid var(--surface-line); border-radius: var(--r-ctl);
+  padding: 18px 60px 18px 20px; overflow-x: auto;
+  font: 400 0.875rem/1.6 var(--mono);
+}
+.codebox code { background: none; padding: 0; font-size: inherit; }
+.codebox .copy { position: absolute; top: 6px; right: 6px; margin: 0; }
+.panel > .copy-note { display: none; }
+@media (max-width: 1199px) {
+  #panel-claude pre, #panel-codex pre { white-space: pre-wrap; padding-left: calc(20px + 2ch); text-indent: -2ch; }
+}
 
 /* FAQ */
-.faq { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 64px; }
-.faq h3 { font-size: 1.1rem; margin: 0 0 8px; }
-.faq p { margin: 0; color: var(--slate); max-width: 52ch; }
+.faq-list { margin: 0; }
+details { border-top: 1px solid var(--rule); }
+details:last-child { border-bottom: 1px solid var(--rule); }
+summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  min-height: 44px; padding: 14px 0; cursor: pointer; list-style: none;
+}
+summary::-webkit-details-marker { display: none; }
+summary h3 { font-size: 1.25rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.015em; }
+.plus { flex: none; width: 20px; height: 20px; color: var(--slate); }
+.plus .v { transform-box: view-box; transform-origin: 10px 10px; transition: transform 200ms var(--ease-out); }
+details[open] .plus .v { transform: rotate(90deg); }
+details > p { color: var(--slate); max-width: 60ch; padding: 8px 0 20px; }
+details::details-content {
+  block-size: 0; overflow: clip; content-visibility: hidden;
+  transition: block-size 200ms var(--ease-out), content-visibility 200ms allow-discrete;
+}
+details[open]::details-content { block-size: auto; content-visibility: visible; }
 
 /* Contributors */
-.contributors { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.contributors { list-style: none; margin: 24px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; }
 .contributors li { max-width: 100%; }
 .contributors a { display: flex; align-items: center; gap: 12px; min-height: 44px; max-width: 100%; text-decoration: none; }
 .contributors img { flex: none; width: 48px; height: 48px; border-radius: 50%; box-shadow: 0 0 0 1px var(--rule); }
 .contributors span { min-width: 0; overflow-wrap: anywhere; font-size: 0.9rem; color: var(--slate); }
 @media (hover: hover) and (pointer: fine) { .contributors a:hover span { color: var(--ink); } }
-#contributors .footnote { margin-top: 32px; }
 
-footer { border-top: 1px solid var(--rule); padding-block: 36px 56px; color: var(--slate); font-size: 0.95rem; }
-footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; }
-footer nav { display: flex; flex-wrap: wrap; gap: 24px; }
+/* Footer */
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px 32px; margin-top: 48px; font-size: 0.95rem; }
+.foot nav { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.foot nav a { display: inline-flex; align-items: center; min-height: 40px; }
+.try-head { margin-bottom: 24px; }
 
-@media (max-width: 960px) {
-  .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 48px; }
-  .versus { grid-template-columns: minmax(0, 1fr); }
-  .bento { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .c-pack { grid-column: 1 / 3; }
-  .c-graph { grid-column: 1 / 3; grid-row: auto; }
-  .c-langs { grid-column: 1 / 3; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  ol.flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 720px) {
+  .top nav { gap: 18px; }
+  .top nav .wide { display: none; }
+  .top nav a { min-height: 44px; }
 }
 @media (max-width: 640px) {
   .wrap { padding-inline: 16px; }
-  .top nav { gap: 18px; }
-  .top nav a:not(.gh):not(.guide) { display: none; }
-  .hero { padding-block: 16px 72px; }
-  h1 { margin-bottom: 28px; }
+  section, footer { padding-block: 72px; }
+  .hero { padding-block: 24px 72px; }
   .lede { font-size: 1.12rem; }
   .install code { padding-inline: 12px; }
-  section { padding-block: 64px; }
-  .bento { grid-template-columns: minmax(0, 1fr); }
-  .c-pack, .c-graph, .c-langs { grid-column: auto; }
-  .cell { padding: 22px; }
-  .term, .grep { padding: 18px; font-size: 0.8rem; }
-  ol.flow { grid-template-columns: minmax(0, 1fr); gap: 22px; }
-  .faq { grid-template-columns: minmax(0, 1fr); gap: 32px; }
-  .tablist button { padding: 10px; }
+  .cell-note { display: none; }
+  .foot { margin-top: 40px; }
 }
+@media (max-width: 480px) {
+}
+
+/* Dot grid: static, patchy, behind the content. Each section gets its own mask layout. */
+.dots { position: relative; isolation: isolate; }
+.dots::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(circle, var(--dot) 1px, transparent 1.5px) 0 0 / 14px 14px;
+  -webkit-mask: var(--m); mask: var(--m);
+}
+.m-a { --m: radial-gradient(38% 55% at 8% 18%, #000, transparent 70%), radial-gradient(30% 45% at 88% 12%, #000, transparent 70%), radial-gradient(26% 40% at 52% 98%, #000, transparent 70%), radial-gradient(22% 34% at 97% 70%, #000, transparent 70%), radial-gradient(18% 30% at 22% 60%, #000, transparent 70%); }
+.m-b { --m: radial-gradient(34% 50% at 92% 40%, #000, transparent 70%), radial-gradient(28% 42% at 4% 84%, #000, transparent 70%), radial-gradient(20% 30% at 40% 4%, #000, transparent 70%), radial-gradient(24% 36% at 70% 100%, #000, transparent 70%), radial-gradient(16% 26% at 14% 36%, #000, transparent 70%); }
+.m-c { --m: radial-gradient(44% 60% at 0% 60%, #000, transparent 70%), radial-gradient(26% 38% at 78% 6%, #000, transparent 70%), radial-gradient(32% 46% at 100% 100%, #000, transparent 70%), radial-gradient(18% 28% at 60% 50%, #000, transparent 70%); }
+.m-e { --m: radial-gradient(40% 60% at 6% 14%, #000, transparent 70%), radial-gradient(34% 52% at 96% 92%, #000, transparent 70%), radial-gradient(22% 36% at 90% 20%, #000, transparent 70%), radial-gradient(26% 40% at 12% 96%, #000, transparent 70%), radial-gradient(14% 22% at 50% 4%, #000, transparent 70%); }
+@media (forced-colors: active), print { .dots::before { display: none; } }
+
+/* Command line typing: the caret is positioned after the text and takes no width */
+#cmd-text { position: relative; }
+#cmd-text::after {
+  content: ""; position: absolute; left: 100%; top: 0.15em; width: 1ch; height: 1.15em;
+  background: #FFA305; opacity: 0;
+}
+#cmd-text.typing::after { opacity: 1; }
+#cmd-text.blink::after { animation: caret 1000ms steps(1, end) 2; }
+@keyframes caret { 0% { opacity: 1; } 50% { opacity: 0; } 100% { opacity: 1; } }
+
+/* Benchmark heading: an amber marker sweeps in behind the words, once */
+.mark-hl { position: relative; z-index: 0; color: #0B1026; transition: color 700ms var(--ease-in-out) 150ms; }
+.mark-hl::before {
+  content: ""; position: absolute; inset: 0.04em -0.12em; z-index: -1;
+  background: #FFA305; border-radius: 4px; clip-path: inset(0 0 0 0);
+  transition: clip-path 700ms var(--ease-in-out) 150ms;
+}
+.js .mark-hl:not(.marked) { color: var(--ink); }
+.js .mark-hl:not(.marked)::before { clip-path: inset(0 100% 0 0); }
+@media (min-width: 480px) { .mark-hl { white-space: nowrap; } }
+@media (prefers-reduced-motion: reduce) { .mark-hl, .mark-hl::before { transition: none; } }
+
+/* How it works header: the heading on the left, the five-bar mark on the right */
+.how-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; margin-bottom: 56px; }
+.how-head h2 { margin: 0; }
+.logo { display: block; flex: none; width: 96px; height: 96px; order: 2; }
+.mk-dark { display: none; }
+.mk-light { display: inline; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .mk-dark { display: inline; }
+  :root:not([data-theme="light"]) .mk-light { display: none; }
+}
+:root[data-theme="dark"] .mk-dark { display: inline; }
+:root[data-theme="dark"] .mk-light { display: none; }
+@media (min-width: 960px) and (prefers-reduced-motion: no-preference) {
+  .js .how-head:not(.seen) .mb { clip-path: inset(100% 0 0 0 round 10px); }
+  #how-it-works .mb { transition: clip-path 600ms var(--ease-out) var(--d), opacity 300ms ease 0ms; }
+  .js #how-it-works .mb:not(.on) { opacity: 0.35; }
+}
+@media (max-width: 640px) {
+  .how-head { flex-direction: column; align-items: flex-start; gap: 24px; }
+  .logo { width: 64px; height: 64px; order: -1; }
+}
+
+/* Theme switch: everything changes at once, then transitions come back */
+html.theme-switch *, html.theme-switch *::before, html.theme-switch *::after { transition: none !important; }
+html.theme-switch .theme .ico { transition: opacity 220ms var(--ease-out), transform 220ms var(--ease-out) !important; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 240ms; animation-timing-function: ease; }
+
+/* Scroll-pinned steps: native sticky. The track is five screens of scroll plus one. */
+.how-track { height: auto; }
+.how-pin { position: relative; }
+.how { position: relative; }
+.steps5 { position: relative; }
+.term { margin: 0; background: none; border: 0; padding: 0; font: 400 0.875rem/1.8 var(--mono); color: var(--surface-dim); white-space: pre-wrap; overflow-wrap: normal; text-align: left; }
+/* One block per output line, so a wrapped line keeps its indent. */
+.term { white-space: normal; }
+.tl { display: block; padding-left: var(--in, 0); }
+.tl.gap { margin-bottom: 1.8em; }
+.cmdl { color: var(--surface-ink); padding-left: 2ch; text-indent: -2ch; }
+.cmdl .q { text-indent: 0; }
+.hit { color: var(--surface-ink); white-space: pre-wrap; }
+.q { white-space: nowrap; }
+.visual.on .term, .visual .term { padding: 0; }
+.visual > .ctx-sheet { width: auto; }
+
+@media (min-width: 1024px) and (min-height: 620px) and (prefers-reduced-motion: no-preference) {
+  .js #how-it-works { padding-block: 0; }
+  .js .how-track { height: calc(100vh + 5 * 55vh); height: calc(100svh + 5 * 55svh); }
+  .js .how-pin { position: sticky; top: 0; height: 100vh; height: 100svh; display: flex; flex-direction: column; justify-content: center; overflow: clip; padding-block: 24px; }
+  .js .how-pin > .wrap { width: 100%; }
+  .js .rail { background: var(--rule); }
+  .js .rail-fill { display: block; position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: var(--mark); transform-origin: top; transform: scaleY(0); }
+  .js .steps5 { min-height: min(420px, calc(100svh - 190px)); }
+  .js .steps5 > li { width: calc((100% - 64px) * 5 / 12); cursor: pointer; }
+  .js .steps5 > li + li { margin-top: 22px; }
+  .js .steps5 > li > p { font-size: 0.95rem; line-height: 1.45; margin-top: 6px; }
+  .js .steps5 .visual { position: absolute; top: 0; bottom: 0; right: 0; margin: 0; left: calc((100% - 64px) * 5 / 12 + 64px); visibility: hidden; opacity: 0; filter: blur(2px); transform: translateY(8px); transition: opacity 160ms var(--ease-out), filter 160ms var(--ease-out), transform 160ms var(--ease-out), visibility 0s linear 160ms; }
+  .js .steps5 .visual.on { visibility: visible; opacity: 1; filter: none; transform: none; transition: opacity 260ms var(--ease-out), filter 260ms var(--ease-out), transform 260ms var(--ease-out), visibility 0s; }
+  .js .steps5 .ctx-visual { height: auto; }
+  .js .steps5 .ctx-sheet { opacity: 0; transform: translateY(16px); transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
+  .js .steps5 .visual.on .ctx-sheet { opacity: 1; transform: none; transition: opacity 320ms var(--ease-out), transform 320ms var(--ease-out); }
+  .js .steps5 .ctx-row { opacity: 0; transform: translateY(8px); transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
+  .js .steps5 .visual.on .ctx-row { opacity: 1; transform: none; transition: opacity 260ms var(--ease-out) calc(var(--i) * 50ms), transform 260ms var(--ease-out) calc(var(--i) * 50ms); }
+  .js .steps5 .ctx-chip.first { color: var(--surface-dim); }
+  .js .steps5 .visual.on .ctx-chip.first { color: #0B1026; transition: color 200ms ease 420ms; }
+  .js .steps5 .ctx-chip.first::before { clip-path: inset(0 100% 0 0); transition: clip-path 200ms var(--ease-out); }
+  .js .steps5 .visual.on .ctx-chip.first::before { clip-path: inset(0 0 0 0); transition: clip-path 450ms var(--ease-out) 420ms; }
+  .js .how-head { margin-bottom: 40px; }
+}
+@media (min-width: 1024px) and (min-height: 620px) and (max-height: 859px) and (prefers-reduced-motion: no-preference) {
+  .js .how-pin { padding-block: 40px; }
+  .js .how-head h2 { font-size: 2.25rem; }
+  .js .logo { width: 64px; height: 64px; }
+  .js .how-head { margin-bottom: 24px; }
+  .js .steps5 > li + li { margin-top: 32px; }
+  .js .steps5 > li > p { position: absolute; z-index: 1; top: 28px; left: calc((100% - 64px) * 5 / 12 + 64px + 32px); right: 32px; margin: 0; visibility: hidden; opacity: 0; transition: opacity 260ms var(--ease-out), visibility 0s; }
+  .js .steps5 > li.on > p { visibility: visible; opacity: 1; transition: opacity 260ms var(--ease-out), visibility 0s; }
+  .js .steps5 .visual { padding-top: 104px; }
+  .js .steps5 .ctx-sheet { top: 104px; }
+}
+@media (min-width: 1024px) and (min-height: 620px) and (prefers-reduced-motion: no-preference) {
+  .js .steps5 > li > p { display: block; }
+}
+@media (max-width: 1023px), (max-height: 619px) {
+  .js .steps5 > li > p { display: block; }
+}
+
+/* One pause for the whole page: html.motion-paused stops every CSS loop */
+html.motion-paused *, html.motion-paused *::before, html.motion-paused *::after { animation-play-state: paused !important; }
+.pause-all { display: none; font: inherit; color: inherit; background: none; border: 0; padding: 0; min-height: 40px; align-items: center; cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
+.js .pause-all { display: inline-flex; }
+@media (prefers-reduced-motion: reduce) { .pause-all { display: none !important; } }
+
+/* Languages: two rows of cards, endless, one copy of motion per loop */
+.lang-head { text-align: center; max-width: none; margin: 0 auto 16px; }
+.lang-intro { text-align: center; color: var(--slate); margin: 0 auto 40px; max-width: 60ch; }
+.langs { color: var(--slate); text-align: center; margin: 0 auto 24px; max-width: 80ch; }
+.js .langs { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: -1px; padding: 0; border: 0; }
+.marq { overflow: clip; -webkit-mask: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent); mask: linear-gradient(to right, transparent, #000 12%, #000 88%, transparent); }
+.marq-row { display: flex; gap: 12px; width: max-content; margin-bottom: 12px; }
+.marq-row:not(:empty) { animation: marq var(--dur, 60s) linear infinite; }
+.marq-row[data-row="2"]:not(:empty) { animation-direction: reverse; }
+.lang-off .marq-row { animation-play-state: paused; }
+@keyframes marq { from { transform: translateX(0); } to { transform: translateX(calc(-50% - 6px)); } }
+@media (hover: hover) and (pointer: fine) { .marq:hover .marq-row { animation-play-state: paused; } }
+.lcard {
+  flex: none; display: flex; align-items: center; gap: 12px; box-sizing: border-box;
+  width: 200px; height: 64px; padding: 12px; border-radius: 14px;
+  background: var(--surface); border: 1px solid var(--surface-line);
+}
+.tile { flex: none; display: grid; place-items: center; width: 32px; height: 32px; color: var(--surface-dim); }
+.tile img, .tile svg { display: block; width: 32px; height: 32px; }
+/* Logos drawn in black: flip the lightness in dark mode and keep the hue. */
+.tile .ink { filter: var(--ink-logo, none); }
+.ltext { min-width: 0; }
+.ltext b { display: block; font-weight: 600; font-size: 0.9375rem; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ltext span { display: block; font: 400 0.75rem/1.4 var(--mono); color: var(--surface-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Reduced motion: one still, centred grid with every edge visible. */
+.marq:has(.calm) { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; -webkit-mask: none; mask: none; }
+.marq-row.calm { display: contents; }
+
+/* Privacy: the claim as a picture. Desktop: text left, picture right. Stacked: heading, picture, facts. */
+.split-privacy { grid-template-areas: "h" "p" "f"; grid-template-columns: minmax(0, 1fr); gap: 40px; align-items: center; }
+.priv-h { grid-area: h; }
+.pic { grid-area: p; }
+.facts { grid-area: f; }
+@media (min-width: 960px) {
+  .split-privacy { grid-template-areas: "h p" "f p"; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+}
+.facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 24px; }
+.facts li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 12px; align-items: start; }
+.facts b { display: block; font-weight: 600; font-size: 1.0625rem; line-height: 1.4; color: var(--ink); }
+.facts span { display: block; color: var(--slate); font-size: 0.95rem; }
+.fact-ico { width: 20px; height: 20px; color: var(--ink); margin-top: 2px; }
+.pic { width: 100%; max-width: 560px; justify-self: center; }
+.pic-svg { display: block; width: 100%; height: auto; }
+.pic .frame { fill: var(--surface); stroke: var(--surface-line); stroke-width: 1.5; }
+.pic .frame-gap { fill: var(--panel); }
+.pic .frame-label { font: 400 11px var(--mono); fill: var(--surface-dim); }
+.pic .conn { fill: none; stroke: var(--surface-line); stroke-width: 1.5; }
+.pic .light { fill: none; stroke: #FFA305; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 10 200; stroke-dashoffset: 10; }
+.pic .chip { fill: var(--paper); stroke: var(--surface-line); stroke-width: 1; }
+.pic .chip-text { font: 400 13px var(--mono); fill: var(--surface-ink); }
+.pic .env { opacity: 1; }
+.pic .env .chip { opacity: 0.5; }
+.pic .env .chip-text { opacity: 0.5; }
+.pic .lock-body { fill: var(--surface-dim); }
+.pic .lock-arc { fill: none; stroke: var(--surface-dim); stroke-width: 1.5; }
+.pic .mb { fill: var(--surface-ink); }
+.pic .mb.mid { fill: #FFA305; }
+.pic .sheet { fill: var(--paper); stroke: var(--surface-line); stroke-width: 1; }
+.pic .sheet-label { font: 400 11px var(--mono); fill: var(--surface-dim); }
+.pic .sheet-line { fill: var(--surface-dim); }
+.pic .sheet-line.first { fill: #FFA305; }
+
+/* Phones: full-width pictures, text that wraps after a slash, logos above the tab names. */
+@media (max-width: 640px) {
+  .hero-band { background: radial-gradient(130% 40% at 80% 22%, var(--hero-glow), transparent 75%), var(--paper); }
+  .steps5 .visual { grid-column: 1 / -1; }
+  .steps5 .visual:not(.ctx-visual) { padding: 24px 20px; }
+  .term, .pipe-cmd, .pipe-out { font-size: 0.75rem; }
+  .q, .pipe .nw { white-space: normal; }
+  .tl.hit { padding-left: 6ch; text-indent: -3ch; }
+  .ctx-visual { height: 460px; }
+  .ctx-sheet { left: 12px; right: 12px; top: 12px; padding: 16px 16px 0; }
+  .ctx-head { flex-direction: column; gap: 4px; }
+  .tab, .seg-ghost span { flex: 1 1 0; flex-direction: column; gap: 6px; min-height: 64px; padding: 8px 4px; font-size: 0.875rem; }
+  .tab-logo, .seg-ghost .tab-logo { margin-right: 0; }
+  .codebox pre { font-size: 0.8125rem; padding-right: 52px; }
+  .pic .frame-label, .pic .frame-gap { display: none; }
+  .pic .chip-text { font-size: 17px; }
+  .pic .sheet-label { font-size: 14px; }
+}
+
+/* Finished, still picture: the default. The loop only runs once the picture is seen, and never under reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .js .pic:not(.seen) .body { opacity: 0; }
+  .js .pic:not(.seen) .frame { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .js .pic.seen .frame { animation: draw 700ms ease-in-out both; stroke-dasharray: 1; }
+  .js .pic.seen .body { animation: fade-in 300ms ease-out 700ms both; }
+  .js .pic.seen .light { animation: 5000ms linear 700ms infinite both; }
+  .js .pic.seen .light.l1 { animation-name: light-a; }
+  .js .pic.seen .light.l2 { animation-name: light-b; }
+  .js .pic.seen .light.l3 { animation-name: light-c; }
+  .js .pic.seen .light.l4 { animation-name: light-d; }
+  .js .pic.seen .mb { animation: 5000ms linear 700ms infinite both; }
+  .js .pic.seen .mb[data-b="0"] { animation-name: bar-0; }
+  .js .pic.seen .mb[data-b="1"] { animation-name: bar-1; }
+  .js .pic.seen .mb[data-b="2"] { animation-name: bar-2; }
+  .js .pic.seen .mb[data-b="3"] { animation-name: bar-3; }
+  .js .pic.seen .mb[data-b="4"] { animation-name: bar-4; }
+  .js .pic.seen .sheet-line { animation: 5000ms linear 700ms infinite both; }
+  .js .pic.seen .sheet-line:nth-of-type(1) { animation-name: line-0; }
+  .js .pic.seen .sheet-line:nth-of-type(2) { animation-name: line-1; }
+  .js .pic.seen .sheet-line:nth-of-type(3) { animation-name: line-2; }
+  .js .pic.seen .sheet-line:nth-of-type(4) { animation-name: line-3; }
+  .js .pic.seen .lock { animation: lock 400ms ease-in-out 300ms 1 both; }
+  .js .pic.off *, .js .pic.off { animation-play-state: paused !important; }
+}
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes light-a { 0%, 0% { stroke-dashoffset: 10; } 18% { stroke-dashoffset: -100; } 100% { stroke-dashoffset: -100; } }
+@keyframes light-b { 0%, 2.4% { stroke-dashoffset: 10; } 20.4%, 100% { stroke-dashoffset: -100; } }
+@keyframes light-c { 0%, 4.8% { stroke-dashoffset: 10; } 22.8%, 100% { stroke-dashoffset: -100; } }
+@keyframes light-d { 0%, 26% { stroke-dashoffset: 10; } 40%, 100% { stroke-dashoffset: -100; } }
+@keyframes bar-0 { 0%, 17.9% { opacity: 0.3; } 20% { opacity: 1; } 88% { opacity: 1; } 98%, 100% { opacity: 0.3; } }
+@keyframes bar-1 { 0%, 19.5% { opacity: 0.3; } 21.6% { opacity: 1; } 88% { opacity: 1; } 98%, 100% { opacity: 0.3; } }
+@keyframes bar-2 { 0%, 21.1% { opacity: 0.3; } 23.2% { opacity: 1; } 88% { opacity: 1; } 98%, 100% { opacity: 0.3; } }
+@keyframes bar-3 { 0%, 22.7% { opacity: 0.3; } 24.8% { opacity: 1; } 88% { opacity: 1; } 98%, 100% { opacity: 0.3; } }
+@keyframes bar-4 { 0%, 24.3% { opacity: 0.3; } 26.4% { opacity: 1; } 88% { opacity: 1; } 98%, 100% { opacity: 0.3; } }
+@keyframes line-0 { 0%, 39.9% { opacity: 0; } 42% { opacity: 1; } 88% { opacity: 1; } 98%, 100% { opacity: 0; } }
+@keyframes line-1 { 0%, 42.9% { opacity: 0; } 45% { opacity: 1; } 88% { opacity: 1; } 98%, 100% { opacity: 0; } }
+@keyframes line-2 { 0%, 45.9% { opacity: 0; } 48% { opacity: 1; } 88% { opacity: 1; } 98%, 100% { opacity: 0; } }
+@keyframes line-3 { 0%, 48.9% { opacity: 0; } 51% { opacity: 1; } 88% { opacity: 1; } 98%, 100% { opacity: 0; } }
+@keyframes lock { 0%, 40% { transform: translateY(0); } 60% { transform: translateY(-2px); } 100% { transform: translateY(0); } }
+
+/* Facts: each icon draws itself, 90ms apart, once */
+.js .pic-ico-off { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .js .facts .fact-ico path, .js .facts .fact-ico circle { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 400ms ease-out both; }
+  .js .facts li:nth-child(2) .fact-ico * { animation-delay: 90ms; }
+  .js .facts li:nth-child(3) .fact-ico * { animation-delay: 180ms; }
+  .js .facts li:nth-child(4) .fact-ico * { animation-delay: 270ms; }
+  .js .facts li .fact-ico * { animation-play-state: paused; }
+  .js .facts.drawn li .fact-ico * { animation-play-state: running; }
+}
+
+/* Motion: a press shows the press, a copy and a tab shift stay short */
+@media (prefers-reduced-motion: reduce) {
+  .ready .hero h1 .w { animation: fade-in 400ms ease-out both; animation-delay: 0ms; }
+  .ready .hero h1, .ready .lede, .ready .install, .ready .hero-links, .ready .demo {
+    animation: fade-in 400ms ease-out both; animation-delay: 0ms;
+  }
+  .chart .fill, .chart .val, .m .f, .sb i, .link, .node, .plus .v, .seg-ghost { transition: none; }
+  .progress { display: none; }
+  .ready .hero h1 .w { animation: fade-in 400ms ease-out both; animation-delay: 0ms; }
+  .js .graph:not(.in) .link, .graph.in .link { transform: none; }
+  .ic, .copy { transition: opacity 180ms ease, color 150ms ease, background-color 150ms ease; }
+  .ic-check, .copy.copied .ic-copy, .ic-copy { transform: none; filter: none; }
+  .theme .ico, .copy, .task, .tab { transform: none !important; }
+  details::details-content { transition: none; }
+}
+[data-kb] .seg-ghost, [data-kb] .panel, [data-kb] details::details-content, [data-kb] .plus .v { transition: none; }
 </style>
 </head>
 <body>
+<script>
+(function () {
+  var root = document.documentElement;
+  var done = function () { root.classList.add("ready"); };
+  var timer = setTimeout(done, 1500);
+  var finish = function () { clearTimeout(timer); done(); };
+  if (!document.fonts || !document.fonts.load) return finish();
+  Promise.all([
+    document.fonts.load('600 60px "DM Sans"'),
+    document.fonts.load('400 16px "DM Sans"'),
+    document.fonts.load('400 13px "Space Mono"')
+  ]).then(finish, finish);
+})();
+</script>
 <a class="skip" href="#main">Skip to content</a>
-<header class="wrap top">
-  <a class="brand" href="./"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><defs><linearGradient id="mimry-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF"/><stop offset=".12" stop-color="#FFF"/><stop offset=".5" stop-color="#6CF0FD"/><stop offset="1" stop-color="#00CFFD"/></linearGradient><linearGradient id="mimry-a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD02E"/><stop offset=".5" stop-color="#FFA305"/><stop offset="1" stop-color="#F98505"/></linearGradient><radialGradient id="mimry-t" cx=".5" cy=".46" r=".62"><stop offset="0" stop-color="#03254F"/><stop offset=".72" stop-color="#000E22"/><stop offset="1" stop-color="#000714"/></radialGradient></defs><rect width="16" height="16" rx="3.5" fill="url(#mimry-t)"/><rect x="1" y="2" width="2" height="12" rx="1" fill="url(#mimry-b)"/><rect x="4" y="3" width="2" height="6" rx="1" fill="url(#mimry-b)"/><rect x="7" y="7" width="2" height="7" rx="1" fill="url(#mimry-a)"/><rect x="10" y="3" width="2" height="6" rx="1" fill="url(#mimry-b)"/><rect x="13" y="2" width="2" height="12" rx="1" fill="url(#mimry-b)"/></svg>MIMRY</a>
-  <nav aria-label="Main">
-    <a href="#how-it-works">How it works</a>
-    <a href="#setup">Setup</a>
-    <a class="guide" href="context-retrieval/">Context guide</a>
-    <a href="#faq">FAQ</a>
-    <a href="changelog/">Changelog</a>
-    <a class="gh" href="https://github.com/jbacalso24/mimry">GitHub</a>
-    <button class="theme" type="button" id="theme" aria-label="Switch to dark mode" hidden><!-- Phosphor Icons, MIT --><svg class="i-moon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z"/></svg><svg class="i-sun" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm72,88a64,64,0,1,1-64-64A64.07,64.07,0,0,1,192,128Zm-16,0a48,48,0,1,0-48,48A48.05,48.05,0,0,0,176,128ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z"/></svg></button>
-  </nav>
-</header>
 
-<main id="main">
-  <div class="wrap hero">
-    <h1>MIMRY tells your coding agent which files matter.</h1>
-    <div class="hero-grid">
-      <div>
-        <p class="lede"><a href="https://github.com/jbacalso24/mimry/tree/main/benchmarks/tokens">71% fewer tokens to reach the code a task changes, in a scripted retrieval benchmark.</a> Describe a task and get the files and lines to read first.</p>
-        <div class="install">
-          <code id="install-cmd">uv tool install mimry</code>
-          <button class="btn" type="button" data-copy="install-cmd">Copy</button>
-        </div>
-        <p class="hero-links"><a href="https://github.com/jbacalso24/mimry#readme">Documentation</a></p>
+<div class="hero-band dots m-e">
+  <header class="wrap top">
+    <a class="brand" href="./"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><defs><linearGradient id="mimry-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF"/><stop offset=".12" stop-color="#FFF"/><stop offset=".5" stop-color="#6CF0FD"/><stop offset="1" stop-color="#00CFFD"/></linearGradient><linearGradient id="mimry-a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD02E"/><stop offset=".5" stop-color="#FFA305"/><stop offset="1" stop-color="#F98505"/></linearGradient><radialGradient id="mimry-t" cx=".5" cy=".46" r=".62"><stop offset="0" stop-color="#03254F"/><stop offset=".72" stop-color="#000E22"/><stop offset="1" stop-color="#000714"/></radialGradient></defs><rect width="16" height="16" rx="3.5" fill="url(#mimry-t)"/><rect x="1" y="2" width="2" height="12" rx="1" fill="url(#mimry-b)"/><rect x="4" y="3" width="2" height="6" rx="1" fill="url(#mimry-b)"/><rect x="7" y="7" width="2" height="7" rx="1" fill="url(#mimry-a)"/><rect x="10" y="3" width="2" height="6" rx="1" fill="url(#mimry-b)"/><rect x="13" y="2" width="2" height="12" rx="1" fill="url(#mimry-b)"/></svg>MIMRY</a>
+    <nav aria-label="Main">
+      <a class="wide" href="#how-it-works">How it works</a>
+      <a href="#setup">Setup</a>
+      <a class="wide" href="context-retrieval/">Context guide</a>
+      <a class="wide" href="#faq">FAQ</a>
+      <a class="wide" href="changelog/">Changelog</a>
+      <a href="https://github.com/jbacalso24/mimry">GitHub</a>
+      <button class="theme" type="button" id="theme" aria-label="Switch to dark mode" hidden><!-- Phosphor Icons, MIT --><svg class="ico i-moon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.34A88,88,0,0,1,65.66,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.34Z"/></svg><svg class="ico i-sun" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="currentColor"><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm72,88a64,64,0,1,1-64-64A64.07,64.07,0,0,1,192,128Zm-16,0a48,48,0,1,0-48,48A48.05,48.05,0,0,0,176,128ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z"/></svg></button>
+    </nav>
+  </header>
+
+  <div class="wrap hero" id="main" tabindex="-1">
+    <div class="hero-copy">
+      <h1><span class="w" style="--d:0ms">MIMRY</span> <span class="w" style="--d:60ms">tells</span> <span class="w" style="--d:115ms">your</span> <span class="w" style="--d:165ms">coding</span> <span class="w" style="--d:210ms">agent</span> <span class="w" style="--d:250ms">which</span> <span class="w" style="--d:285ms">files</span> <span class="w" style="--d:315ms">matter.</span></h1>
+      <p class="lede">Describe a task. MIMRY, a local command-line tool, ranks the files and lines to read first, so your agent reads less.</p>
+      <div class="install">
+        <code id="install-cmd">uv tool install mimry</code>
+        <button class="copy" type="button" data-copy="install-cmd" aria-label="Copy command"><svg class="ic ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="12" height="12" rx="2.5"/><rect x="8" y="8" width="12" height="12" rx="2.5"/></svg><svg class="ic ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button><span class="sr-only" role="status"></span>
       </div>
-      <div>
-        <fieldset class="tasks">
-          <legend>Try a task</legend>
+      <p class="hero-links"><a href="https://github.com/jbacalso24/mimry#readme">Documentation</a><a href="#benchmark">71% fewer tokens in a scripted benchmark</a></p>
+    </div>
+
+    <div class="demo">
+      <fieldset class="tasks">
+        <legend>Try a task</legend>
+        <div class="task-row">
           <button class="task" type="button" aria-pressed="true" data-task="0">Payment redirect</button>
           <button class="task" type="button" aria-pressed="false" data-task="1">Session expiry migration</button>
           <button class="task" type="button" aria-pressed="false" data-task="2">Session service usage</button>
-        </fieldset>
-        <pre class="term is-loading" id="sample" aria-live="polite"><span class="row cmd">$ mimry preflight "debug payment redirect in checkout"</span><span class="row"><span class="ok">✓</span> Context ready for "debug payment redirect in checkout"</span><span class="row dim">  Index is up to date (17 files, indexed just now)</span><span class="row dim">  Context pack: .mimry/mimry-out/context/latest.md</span><span class="row"> </span><span class="row">Start with</span><span class="row">   1  <span class="f pick">web/src/lib/payments.ts</span></span><span class="row dim">      name matches · path matches</span><span class="row">   2  <span class="f">web/src/features/checkout/useCheckout.ts</span></span><span class="row dim">      name matches · path matches</span><span class="row">   3  <span class="f">web/src/app/checkout/page.tsx</span></span><span class="row dim">      name matches · path matches</span><span class="row">   4  <span class="f">archive/checkout-old.ts</span></span><span class="row dim">      name matches · path matches</span><span class="row">   5  <span class="f">web/tests/checkout.test.tsx</span></span><span class="row dim">      name matches · path matches</span></pre>
-        <p class="caption">Real MIMRY 0.2 output on a 17-file sample shop app from its benchmark suite.</p>
+        </div>
+      </fieldset>
+      <div class="board-panel">
+        <p class="cmd" id="cmd" title='$ mimry preflight "debug payment redirect in checkout"'><span aria-hidden="true">$ mimry preflight "</span><span id="cmd-text" aria-hidden="true">debug payment redirect in checkout</span><span aria-hidden="true">"</span></p>
+        <div class="board" id="board" aria-hidden="true">
+          <div class="file" data-path="web/src/lib/payments.ts"><span class="row-in"><span class="n">1</span><span class="p">web/src/lib/payments.ts</span><span class="note">redirectToPayment, line 1</span></span></div>
+          <div class="file" data-path="web/src/features/checkout/useCheckout.ts"><span class="row-in"><span class="n">2</span><span class="p">web/src/features/checkout/useCheckout.ts</span><span class="note">useCheckout, line 2</span></span></div>
+          <div class="file" data-path="web/src/app/checkout/page.tsx"><span class="row-in"><span class="n">3</span><span class="p">web/src/app/checkout/page.tsx</span><span class="note">CheckoutPage, line 2</span></span></div>
+          <div class="file" data-path="archive/checkout-old.ts"><span class="row-in"><span class="n">4</span><span class="p">archive/checkout-old.ts</span><span class="note">oldCheckoutRedirect, line 1</span></span></div>
+          <div class="file" data-path="web/tests/checkout.test.tsx"><span class="row-in"><span class="n">5</span><span class="p">web/tests/checkout.test.tsx</span><span class="note">name, path, content</span></span></div>
+          <div class="file" data-path=".gitattributes"><span class="row-in"><span class="n"></span><span class="p">.gitattributes</span><span class="note"></span></span></div>
+          <div class="file" data-path="backend/api/auth.py"><span class="row-in"><span class="n"></span><span class="p">backend/api/auth.py</span><span class="note"></span></span></div>
+          <div class="file" data-path="backend/middleware/auth.py"><span class="row-in"><span class="n"></span><span class="p">backend/middleware/auth.py</span><span class="note"></span></span></div>
+          <div class="file" data-path="backend/repositories/session_repository.py"><span class="row-in"><span class="n"></span><span class="p">backend/repositories/session_repository.py</span><span class="note"></span></span></div>
+          <div class="file" data-path="backend/services/session_service.py"><span class="row-in"><span class="n"></span><span class="p">backend/services/session_service.py</span><span class="note"></span></span></div>
+          <div class="file" data-path="backend/tests/test_auth.py"><span class="row-in"><span class="n"></span><span class="p">backend/tests/test_auth.py</span><span class="note"></span></span></div>
+          <div class="file" data-path="db/migrations/20260701_add_session_expiry.sql"><span class="row-in"><span class="n"></span><span class="p">db/migrations/20260701_add_session_expiry.sql</span><span class="note"></span></span></div>
+          <div class="file" data-path="db/schema.sql"><span class="row-in"><span class="n"></span><span class="p">db/schema.sql</span><span class="note"></span></span></div>
+          <div class="file" data-path="docs/auth-design.md"><span class="row-in"><span class="n"></span><span class="p">docs/auth-design.md</span><span class="note"></span></span></div>
+          <div class="file" data-path="docs/checkout-plan.md"><span class="row-in"><span class="n"></span><span class="p">docs/checkout-plan.md</span><span class="note"></span></span></div>
+          <div class="file" data-path="examples/auth_demo.py"><span class="row-in"><span class="n"></span><span class="p">examples/auth_demo.py</span><span class="note"></span></span></div>
+          <div class="file" data-path="pyproject.toml"><span class="row-in"><span class="n"></span><span class="p">pyproject.toml</span><span class="note"></span></span></div>
+        </div>
+        </div>
       </div>
+      <p class="sr-only" aria-live="polite" id="read-first"></p>
+      <p class="caption">Real MIMRY 0.9.0 output on the 17-file sample app from its benchmark suite.</p>
     </div>
   </div>
+</div>
 
-  <section id="how-it-works">
-    <div class="wrap">
-      <h2>Search finds words. MIMRY ranks files.</h2>
-      <p class="intro">Same question, asked of MIMRY's own repository. A text search returns every file that mentions the word. MIMRY returns the five to read first, in order, with the reason each one ranked.</p>
-      <div class="versus">
-        <div>
-          <h3>Text search</h3>
-<pre class="grep"><span class="cmd">$ git grep -il "stale"</span>
-.github/workflows/ci.yml
-README.md
-docs/context-packs.md
-llms.txt
-src/mimry/commands.py
-src/mimry/core/artifacts.py
-src/mimry/freshness.py
-src/mimry/indexer.py
-src/mimry/installer.py
-src/mimry/mcp_server.py
-...and 10 more files
-
-20 files, 114 matching lines, alphabetical.</pre>
-        </div>
-        <div>
-          <h3>MIMRY</h3>
-<pre class="term"><span class="cmd">$ mimry preflight "why is the index stale after a file rename"</span>
-
-Start with
-   1  <span class="f">src/mimry/indexer.py</span>
-<span class="dim">      name matches · path matches</span>
-   2  <span class="f">src/mimry/commands.py</span>
-<span class="dim">      name matches</span>
-   3  <span class="f">tests/test_state_recovery.py</span>
-<span class="dim">      name matches</span>
-   4  <span class="f">tests/test_incremental_index.py</span>
-<span class="dim">      name matches · path matches</span>
-   5  <span class="f">src/mimry/mcp_server.py</span>
-<span class="dim">      name matches</span></pre>
-        </div>
+<main>
+  <section id="benchmark" class="dots m-a">
+    <div class="wrap split split-benchmark">
+      <div>
+        <h2><span class="mark-hl">71% fewer tokens</span> to reach the code a task changes.</h2>
+        <p class="section-text">Measured on 44 merged pull requests from 6 open-source projects. The agents are scripted and follow fixed rules, so this measures retrieval, not a saving guaranteed in real sessions. <a href="https://github.com/jbacalso24/mimry/tree/main/benchmarks/tokens">See the token benchmark</a></p>
       </div>
-      <p class="footnote">In a scripted retrieval benchmark on 44 merged pull requests from 6 open-source projects, an agent that read the lines MIMRY 0.9.0 lists first read 71% fewer tokens than the same agent searching by keyword, and found every file the change needed in 32 tasks instead of 28. Reading whole files instead, it read 51% fewer. The agents follow fixed rules, so this measures retrieval, not a saving guaranteed in real sessions. <a href="https://github.com/jbacalso24/mimry/tree/main/benchmarks/tokens">See the token benchmark</a></p>
-      <p class="footnote">On MIMRY's frozen retrieval benchmark of 9 hand-built cases, 94% of the files a task needs appear in its top five results (recall@5 0.94, nDCG@5 0.84). <a href="https://github.com/jbacalso24/mimry/tree/main/benchmarks">See the retrieval benchmark</a></p>
-    </div>
-  </section>
-
-  <section id="builds">
-    <div class="wrap">
-      <h2>What MIMRY builds for every task</h2>
-      <p class="intro">One index of your repository, kept fresh as files change, and a few small outputs your agent can read in seconds.</p>
-      <div class="bento">
-        <article class="cell c-pack">
-          <h3>A context pack your agent reads first</h3>
-          <p>A short Markdown handoff with the files, key symbols, relationships, risky paths and a reading order. Relative paths, never source dumps.</p>
-<pre><span class="muted">## Suggested Reading Order</span>
-1. web/src/lib/payments.ts <span class="muted">- primary code/edit path</span>
-2. web/src/features/checkout/useCheckout.ts <span class="muted">- primary code/edit path</span>
-3. web/src/app/checkout/page.tsx <span class="muted">- primary code/edit path</span>
-4. archive/checkout-old.ts <span class="muted">- primary code/edit path</span>
-5. web/tests/checkout.test.tsx <span class="muted">- test/verification support</span>
-6. docs/checkout-plan.md <span class="muted">- docs/rules support</span></pre>
-        </article>
-        <article class="cell c-graph">
-          <h3>A graph of how the code connects</h3>
-          <p>Imports, calls, definitions and references. An ambiguous reference produces no edge rather than a guess.</p>
-          <ol class="chain" aria-label="Output of mimry path app/api.py load_session">
-            <li>app/<wbr>api.py<span class="edge">imports</span></li>
-            <li>app/<wbr>service.py<span class="edge">defines</span></li>
-            <li>load_session (app/<wbr>service.py)</li>
-          </ol>
-          <p class="caption">From <code>mimry path</code> on a small sample app.</p>
-        </article>
-        <article class="cell">
-          <h3>It learns from what helped</h3>
-          <p>Record which files the agent opened and changed, and similar tasks rank them higher next time.</p>
-        </article>
-        <article class="cell c-local">
-          <h3>Your code stays on your machine</h3>
-          <p>No code upload, no remote embeddings, no telemetry. Credential files are skipped.</p>
-        </article>
-        <article class="cell c-langs">
-          <p class="langs">Python, JavaScript, TypeScript, Go, Rust, C#, Java, PHP, C, C++, Ruby, Kotlin, Scala, Groovy, Swift, Bash, PowerShell, Lua, Perl, Dart, Objective-C, Zig, Elixir, Haskell, OCaml, R, Julia, Solidity, Fortran, Pascal, CSS, SCSS, HTML, Vue, Svelte, SQL, JSON, YAML, TOML, XML and Terraform (HCL)</p>
-          <p>41 languages parsed into the graph with tree-sitter, plus adapters for Next.js routes, FastAPI, Expo, SQL schemas, config manifests and Markdown docs.</p>
-        </article>
+      <div>
+        <h3 class="chart-title" id="chart-title">Tokens read, relative to an agent searching by keyword</h3>
+        <ul class="bars" id="chart" aria-labelledby="chart-title">
+          <li class="bar" style="--v:100;--d:0ms"><span class="bar-label">Searching by keyword</span><span class="track"><span class="fill grey"></span><span class="val">100%</span></span></li>
+          <li class="bar" style="--v:49;--d:90ms"><span class="bar-label">MIMRY, whole files</span><span class="track"><span class="fill grey"></span><span class="val">49%</span></span></li>
+          <li class="bar" style="--v:29;--d:150ms"><span class="bar-label">MIMRY, the lines it lists first</span><span class="track"><span class="fill mark"></span><span class="val">29%</span></span></li>
+        </ul>
+        <div class="bench-notes">
+          <p class="section-text">It also found every file the change needed in 32 tasks instead of 28.</p>
+          <p class="section-text">On a separate benchmark of 9 hand-built cases, 94% of the files a task needs were in the top five (recall@5 0.94, nDCG@5 0.84). <a href="https://github.com/jbacalso24/mimry/tree/main/benchmarks">See the retrieval benchmark</a></p>
+        </div>
       </div>
     </div>
   </section>
 
-  <section id="setup">
-    <div class="wrap setup">
+  <section id="how-it-works" class="dots m-b">
+    <div class="how-track" id="howTrack">
+      <div class="how-pin">
+        <div class="wrap">
+          <div class="how-head">
+            <h2>From a task to the files, in five steps.</h2>
+            <svg class="logo" viewBox="34 26 188 188" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="mk-d-bar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".12" stop-color="#FFFFFF"/><stop offset=".5" stop-color="#6CF0FD"/><stop offset="1" stop-color="#00CFFD"/></linearGradient>
+            <linearGradient id="mk-d-mid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD02E"/><stop offset=".5" stop-color="#FFA305"/><stop offset="1" stop-color="#F98505"/></linearGradient>
+          </defs>
+          <g class="mk-dark">
+            <rect class="mb on" data-i="0" style="--d:0ms" x="54" y="52" width="20" height="136" rx="10" fill="url(#mk-d-bar)"/>
+            <rect class="mb" data-i="1" style="--d:60ms" x="86" y="68" width="20" height="68" rx="10" fill="url(#mk-d-bar)"/>
+            <rect class="mb" data-i="2" style="--d:110ms" x="118" y="110" width="20" height="78" rx="10" fill="url(#mk-d-mid)"/>
+            <rect class="mb" data-i="3" style="--d:150ms" x="150" y="68" width="20" height="68" rx="10" fill="url(#mk-d-bar)"/>
+            <rect class="mb" data-i="4" style="--d:180ms" x="182" y="52" width="20" height="136" rx="10" fill="url(#mk-d-bar)"/>
+          </g>
+          <g class="mk-light">
+            <rect class="mb on" data-i="0" style="--d:0ms" x="54" y="52" width="20" height="136" rx="10" fill="#0B1026"/>
+            <rect class="mb" data-i="1" style="--d:60ms" x="86" y="68" width="20" height="68" rx="10" fill="#0B1026"/>
+            <rect class="mb" data-i="2" style="--d:110ms" x="118" y="110" width="20" height="78" rx="10" fill="#F28C00"/>
+            <rect class="mb" data-i="3" style="--d:150ms" x="150" y="68" width="20" height="68" rx="10" fill="#0B1026"/>
+            <rect class="mb" data-i="4" style="--d:180ms" x="182" y="52" width="20" height="136" rx="10" fill="#0B1026"/>
+          </g>
+        </svg>
+          </div>
+          <div class="how">
+            <ol class="steps5" id="steps">
+          <li class="step on">
+            <span class="rail"><span class="rail-fill"></span></span>
+            <h3><button type="button" aria-current="step">Index the repository once</button></h3>
+            <p>MIMRY parses each file into symbols and links. After that it re-reads only the files that changed.</p>
+            <div class="visual on">
+<pre class="term"><span class="tl cmdl">$ mimry preflight <span class="q">"debug payment redirect in checkout"</span></span>
+<span class="tl gap" style="--in:2ch">Set up MIMRY and built the index (17 files, 4.4s)</span>
+<span class="tl cmdl">$ mimry preflight <span class="q">"database migration for session expiry"</span></span>
+<span class="tl" style="--in:2ch">Index is up to date (17 files, indexed just now)</span></pre>
+          </div>
+          </li>
+          <li class="step">
+            <span class="rail"><span class="rail-fill"></span></span>
+            <h3><button type="button">Rank every file for the task</button></h3>
+            <p>The task is matched against file names, paths, content, symbols and the links between files. Every result says why it ranked.</p>
+            <div class="visual">
+<pre class="term"><span class="tl">Start with</span>
+<span class="tl hit" style="--in:3ch">1  web/<wbr>src/<wbr>lib/<wbr>payments.ts</span>
+<span class="tl" style="--in:6ch">name matches - path matches - content matches</span>
+<span class="tl" style="--in:6ch">read first: lines 1-1 (redirectToPayment)</span>
+<span class="tl hit" style="--in:3ch">2  web/<wbr>src/<wbr>features/<wbr>checkout/<wbr>useCheckout.ts</span>
+<span class="tl" style="--in:6ch">name matches - path matches - content matches</span>
+<span class="tl" style="--in:6ch">read first: lines 2-2 (useCheckout)</span>
+<span class="tl hit" style="--in:3ch">3  web/<wbr>src/<wbr>app/<wbr>checkout/<wbr>page.tsx</span>
+<span class="tl" style="--in:6ch">name matches - path matches - connected to other matches - content matches</span>
+<span class="tl" style="--in:6ch">read first: lines 2-2 (CheckoutPage)</span></pre>
+          </div>
+          </li>
+          <li class="step">
+            <span class="rail"><span class="rail-fill"></span></span>
+            <h3><button type="button">Read the context pack first</button></h3>
+            <p>A short Markdown handoff with the files, key symbols, relationships, risky paths and the lines to read first. Relative paths, never source dumps.</p>
+            <div class="visual ctx-visual">
+            <div class="ctx-sheet">
+              <div class="ctx-head">
+                <div>
+                  <p class="ctx-title">Context pack</p>
+                  <p class="ctx-task">debug payment redirect in checkout</p>
+                </div>
+                <p class="ctx-count">17 files, 15 symbols</p>
+              </div>
+              <h4 class="ctx-h">Relevant files</h4>
+              <ul class="ctx-rows">
+                <li class="ctx-row" style="--i:0"><span class="ctx-rank first">1</span><div><span class="ctx-path">web/<wbr>src/<wbr>lib/<wbr>payments.ts</span><span class="ctx-role">likely edit surface</span></div><span class="ctx-chip first">lines 1-1 redirectToPayment</span></li>
+                <li class="ctx-row" style="--i:1"><span class="ctx-rank">2</span><div><span class="ctx-path">web/<wbr>src/<wbr>features/<wbr>checkout/<wbr>useCheckout.ts</span><span class="ctx-role">likely edit surface</span></div><span class="ctx-chip">lines 2-2 useCheckout</span></li>
+                <li class="ctx-row" style="--i:2"><span class="ctx-rank">3</span><div><span class="ctx-path">web/<wbr>src/<wbr>app/<wbr>checkout/<wbr>page.tsx</span><span class="ctx-role">likely edit surface</span></div><span class="ctx-chip">lines 2-2 CheckoutPage</span></li>
+              </ul>
+              <h4 class="ctx-h">Supporting files</h4>
+              <p class="ctx-line">archive/checkout-old.ts, web/tests/checkout.test.tsx</p>
+              <h4 class="ctx-h">Risk notes</h4>
+              <p class="ctx-line">Secrets/privacy-sensitive files are skipped by scanner policy.</p>
+            </div>
+          </div>
+          </li>
+          <li class="step">
+            <span class="rail"><span class="rail-fill"></span></span>
+            <h3><button type="button">Follow the links between files</button></h3>
+            <p>Imports, calls, definitions and references. An ambiguous reference produces no edge rather than a guess.</p>
+            <div class="visual pipe-visual">
+              <div class="pipe">
+                <p class="pipe-cmd">$ <span class="nw">mimry path</span> <span class="nw">web/<wbr>src/<wbr>app/<wbr>checkout/<wbr>page.tsx</span> <span class="nw">web/<wbr>src/<wbr>lib/<wbr>payments.ts</span></p>
+                <p class="pipe-out">OK <span class="nw">web/<wbr>src/<wbr>app/<wbr>checkout/<wbr>page.tsx</span> connects to <span class="nw">web/<wbr>src/<wbr>lib/<wbr>payments.ts</span> in 2 steps</p>
+                <div class="pipe-nodes" role="img" aria-label="page.tsx imports useCheckout.ts, which imports payments.ts">
+                  <div class="pnode pn-a">
+                    <span class="ptile"><span class="ptint"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.4" y="4.6" width="17.2" height="14.8" rx="2.6"/><path d="M3.6 9.3h16.9M6.9 6.9h.01M9.5 6.9h.01"/></svg></span></span>
+                    <span class="plabels"><span class="pname">page.tsx</span><span class="psym">CheckoutPage</span></span>
+                  </div>
+                  <span class="pedge pe1"><span class="pclip"><span class="pstreak"></span></span><span class="plabel">imports</span></span>
+                  <div class="pnode pn-b">
+                    <span class="ptile"><span class="ptint"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4.4 8.6h14.3l-3.5-3.4M19.6 15.4H5.2l3.5 3.5"/></svg></span></span>
+                    <span class="plabels"><span class="pname">useCheckout.ts</span><span class="psym">useCheckout</span></span>
+                  </div>
+                  <span class="pedge pe2"><span class="pclip"><span class="pstreak"></span></span><span class="plabel">imports</span></span>
+                  <div class="pnode pn-c">
+                    <span class="ptile"><span class="ptint"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3.1" y="6.1" width="17.8" height="12.4" rx="2.6"/><path d="M3.2 10.2h17.6M6.8 14.8h3.7"/></svg></span></span>
+                    <span class="plabels"><span class="pname">payments.ts</span><span class="psym">redirectToPayment</span></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </li>
+          <li class="step">
+            <span class="rail"><span class="rail-fill"></span></span>
+            <h3><button type="button">Record what helped</button></h3>
+            <p>Save which files the agent opened and changed, and similar tasks rank them higher next time. Tests and build output stay the final truth.</p>
+            <div class="visual">
+<pre class="term"><span class="tl cmdl">$ mimry feedback <span class="q">--opened web/<wbr>src/<wbr>lib/<wbr>payments.ts,</span><wbr><span class="q">web/<wbr>src/<wbr>app/<wbr>checkout/<wbr>page.tsx</span> <span class="q">--changed web/<wbr>src/<wbr>lib/<wbr>payments.ts</span> <span class="q">--outcome passed</span></span>
+<span class="tl">OK Saved feedback for "debug payment redirect in checkout"</span>
+<span class="tl" style="--in:2ch">Outcome: passed - 6 suggested - 2 opened - 1 changed</span>
+<span class="tl" style="--in:2ch">Future searches for similar tasks will rank these files higher.</span></pre>
+          </div>
+          </li>
+            </ol>
+          </div>
+          <p class="link-line"><a href="context-retrieval/">See how preflight checks freshness, ranks files and writes the context pack</a></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="languages" class="dots">
+    <div class="wrap">
+      <h2 class="lang-head">Reads the languages you write.</h2>
+      <p class="lang-intro">41 languages, plus adapters for Next.js routes, FastAPI, Expo, SQL schemas, config manifests and Markdown docs.</p>
+      <p class="langs">Python, JavaScript, TypeScript, Go, Rust, C#, Java, PHP, C, C++, Ruby, Kotlin, Scala, Groovy, Swift, Bash, PowerShell, Lua, Perl, Dart, Objective-C, Zig, Elixir, Haskell, OCaml, R, Julia, Solidity, Fortran, Pascal, CSS, SCSS, HTML, Vue, Svelte, SQL, JSON, YAML, TOML, XML and Terraform (HCL)</p>
+      <div class="marq" aria-hidden="true">
+        <div class="marq-row" data-row="1"></div>
+        <div class="marq-row" data-row="2"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="band-private" id="privacy">
+    <div class="wrap split split-privacy">
+      <h2 class="priv-h">Your code stays on your machine.</h2>
+      <div class="pic" id="privacy-pic">
+          <svg class="pic-svg" viewBox="0 -12 560 436" role="presentation" aria-hidden="true" focusable="false">
+            <rect class="frame" pathLength="1" x="1" y="1" width="558" height="418" rx="14"/>
+            <rect class="frame-gap" x="22" y="-8" width="96" height="18"/>
+            <text class="frame-label" x="30" y="5" textLength="80" lengthAdjust="spacing">your machine</text>
+            <g class="body">
+              <path class="conn" d="M190 90 C 214 90 222 210 244 210"/>
+              <path class="conn" d="M190 170 C 214 170 222 210 244 210"/>
+              <path class="conn" d="M190 250 C 214 250 222 210 244 210"/>
+              <path class="conn" d="M316 210 C 350 210 366 210 400 210"/>
+              <path class="light l1" pathLength="100" d="M190 90 C 214 90 222 210 244 210"/>
+              <path class="light l2" pathLength="100" d="M190 250 C 214 250 222 210 244 210"/>
+              <path class="light l3" pathLength="100" d="M190 170 C 214 170 222 210 244 210"/>
+              <path class="light l4" pathLength="100" d="M316 210 C 350 210 366 210 400 210"/>
+              <rect class="chip" x="40" y="70" width="150" height="40" rx="8"/>
+              <text class="chip-text" x="54" y="95">payments.ts</text>
+              <rect class="chip" x="40" y="150" width="150" height="40" rx="8"/>
+              <text class="chip-text" x="54" y="175">auth.py</text>
+              <rect class="chip" x="40" y="230" width="150" height="40" rx="8"/>
+              <text class="chip-text" x="54" y="255">schema.sql</text>
+              <g class="env">
+                <rect class="chip" x="40" y="310" width="150" height="40" rx="8"/>
+                <text class="chip-text" x="54" y="335">.env</text>
+                <g class="lock">
+                  <rect class="lock-body" x="167" y="328.75" width="11" height="9" rx="2"/>
+                  <path class="lock-arc" d="M169 328.75v-3a3.5 3.5 0 0 1 7 0v3"/>
+                </g>
+              </g>
+              <g class="mark" transform="translate(244 174) scale(0.383) translate(-34 -26)">
+                <rect class="mb" data-b="0" x="54" y="52" width="20" height="136" rx="10"/>
+                <rect class="mb" data-b="1" x="86" y="68" width="20" height="68" rx="10"/>
+                <rect class="mb mid" data-b="2" x="118" y="110" width="20" height="78" rx="10"/>
+                <rect class="mb" data-b="3" x="150" y="68" width="20" height="68" rx="10"/>
+                <rect class="mb" data-b="4" x="182" y="52" width="20" height="136" rx="10"/>
+              </g>
+              <rect class="sheet" x="400" y="120" width="130" height="180" rx="10"/>
+              <text class="sheet-label" x="414" y="142">context pack</text>
+              <rect class="sheet-line first" x="414" y="158" width="100" height="7" rx="3.5"/>
+              <rect class="sheet-line" x="414" y="186" width="100" height="7" rx="3.5"/>
+              <rect class="sheet-line" x="414" y="214" width="100" height="7" rx="3.5"/>
+              <rect class="sheet-line" x="414" y="242" width="72" height="7" rx="3.5"/>
+            </g>
+          </svg>
+      </div>
+      <ul class="facts">
+          <li><svg class="fact-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M5 2.5h6.5L15 6v11.5H5z"/><path pathLength="1" d="M2.5 2.5l15 15"/></svg><div><b>No code upload.</b><span>Indexing and search run on your computer.</span></div></li>
+          <li><svg class="fact-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M7 2.5v4M13 2.5v4M4.5 6.5h11v3a5.5 5.5 0 0 1-11 0z"/><path pathLength="1" d="M10 15v2.5"/></svg><div><b>No remote embedding service.</b><span>Ranking needs no model and no API key.</span></div></li>
+          <li><svg class="fact-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M1.5 10s3-5.5 8.5-5.5S18.5 10 18.5 10s-3 5.5-8.5 5.5S1.5 10 1.5 10z"/><circle pathLength="1" cx="10" cy="10" r="2.5"/><path pathLength="1" d="M3 3l14 14"/></svg><div><b>No telemetry.</b><span>Feedback you save stays in the repository's local cache.</span></div></li>
+          <li><svg class="fact-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle pathLength="1" cx="6.5" cy="10" r="3.5"/><path pathLength="1" d="M10 10h8M15 10v3M18 10v2"/></svg><div><b>Credential files are skipped.</b><span>Files like .env never reach the index.</span></div></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="setup" class="dots m-c">
+    <div class="wrap split split-setup">
       <div>
         <h2>Connect your agent</h2>
         <p class="intro">MIMRY runs as an MCP server, so agents call it directly. Add it once per machine, then install its workflow instructions in the repositories where you want agents to start with context.</p>
-        <div class="tabs">
-          <div class="tablist" role="tablist" aria-label="Agent">
-            <button role="tab" id="tab-claude" aria-controls="panel-claude" aria-selected="true">Claude Code</button>
-            <button role="tab" id="tab-codex" aria-controls="panel-codex" aria-selected="false" tabindex="-1">Codex</button>
-            <button role="tab" id="tab-other" aria-controls="panel-other" aria-selected="false" tabindex="-1">Other clients</button>
+      </div>
+      <div class="tabs">
+        <div class="tablist" role="tablist" aria-label="Agent">
+          <button class="tab" role="tab" id="tab-claude" aria-controls="panel-claude" aria-selected="true"><img class="tab-logo" src="icons/brand/claude-color.svg" alt="" width="20" height="20"><span>Claude Code</span></button>
+          <button class="tab" role="tab" id="tab-codex" aria-controls="panel-codex" aria-selected="false" tabindex="-1"><svg class="tab-logo" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path clip-rule="evenodd" d="M8.086.457a6.105 6.105 0 013.046-.415c1.333.153 2.521.72 3.564 1.7a.117.117 0 00.107.029c1.408-.346 2.762-.224 4.061.366l.063.03.154.076c1.357.703 2.33 1.77 2.918 3.198.278.679.418 1.388.421 2.126a5.655 5.655 0 01-.18 1.631.167.167 0 00.04.155 5.982 5.982 0 011.578 2.891c.385 1.901-.01 3.615-1.183 5.14l-.182.22a6.063 6.063 0 01-2.934 1.851.162.162 0 00-.108.102c-.255.736-.511 1.364-.987 1.992-1.199 1.582-2.962 2.462-4.948 2.451-1.583-.008-2.986-.587-4.21-1.736a.145.145 0 00-.14-.032c-.518.167-1.04.191-1.604.185a5.924 5.924 0 01-2.595-.622 6.058 6.058 0 01-2.146-1.781c-.203-.269-.404-.522-.551-.821a7.74 7.74 0 01-.495-1.283 6.11 6.11 0 01-.017-3.064.166.166 0 00.008-.074.115.115 0 00-.037-.064 5.958 5.958 0 01-1.38-2.202 5.196 5.196 0 01-.333-1.589 6.915 6.915 0 01.188-2.132c.45-1.484 1.309-2.648 2.577-3.493.282-.188.55-.334.802-.438.286-.12.573-.22.861-.304a.129.129 0 00.087-.087A6.016 6.016 0 015.635 2.31C6.315 1.464 7.132.846 8.086.457zm-.804 7.85a.848.848 0 00-1.473.842l1.694 2.965-1.688 2.848a.849.849 0 001.46.864l1.94-3.272a.849.849 0 00.007-.854l-1.94-3.393zm5.446 6.24a.849.849 0 000 1.695h4.848a.849.849 0 000-1.696h-4.848z"></path></svg><span>Codex</span></button>
+          <button class="tab" role="tab" id="tab-other" aria-controls="panel-other" aria-selected="false" tabindex="-1"><svg class="tab-logo" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M15.688 2.343a2.588 2.588 0 00-3.61 0l-9.626 9.44a.863.863 0 01-1.203 0 .823.823 0 010-1.18l9.626-9.44a4.313 4.313 0 016.016 0 4.116 4.116 0 011.204 3.54 4.3 4.3 0 013.609 1.18l.05.05a4.115 4.115 0 010 5.9l-8.706 8.537a.274.274 0 000 .393l1.788 1.754a.823.823 0 010 1.18.863.863 0 01-1.203 0l-1.788-1.753a1.92 1.92 0 010-2.754l8.706-8.538a2.47 2.47 0 000-3.54l-.05-.049a2.588 2.588 0 00-3.607-.003l-7.172 7.034-.002.002-.098.097a.863.863 0 01-1.204 0 .823.823 0 010-1.18l7.273-7.133a2.47 2.47 0 00-.003-3.537z"></path><path d="M14.485 4.703a.823.823 0 000-1.18.863.863 0 00-1.204 0l-7.119 6.982a4.115 4.115 0 000 5.9 4.314 4.314 0 006.016 0l7.12-6.982a.823.823 0 000-1.18.863.863 0 00-1.204 0l-7.119 6.982a2.588 2.588 0 01-3.61 0 2.47 2.47 0 010-3.54l7.12-6.982z"></path></svg><span>Other clients</span></button>
+          <div class="seg-ghost" aria-hidden="true"><span><img class="tab-logo" src="icons/brand/claude-color.svg" alt="" width="20" height="20">Claude Code</span><span><svg class="tab-logo" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path clip-rule="evenodd" d="M8.086.457a6.105 6.105 0 013.046-.415c1.333.153 2.521.72 3.564 1.7a.117.117 0 00.107.029c1.408-.346 2.762-.224 4.061.366l.063.03.154.076c1.357.703 2.33 1.77 2.918 3.198.278.679.418 1.388.421 2.126a5.655 5.655 0 01-.18 1.631.167.167 0 00.04.155 5.982 5.982 0 011.578 2.891c.385 1.901-.01 3.615-1.183 5.14l-.182.22a6.063 6.063 0 01-2.934 1.851.162.162 0 00-.108.102c-.255.736-.511 1.364-.987 1.992-1.199 1.582-2.962 2.462-4.948 2.451-1.583-.008-2.986-.587-4.21-1.736a.145.145 0 00-.14-.032c-.518.167-1.04.191-1.604.185a5.924 5.924 0 01-2.595-.622 6.058 6.058 0 01-2.146-1.781c-.203-.269-.404-.522-.551-.821a7.74 7.74 0 01-.495-1.283 6.11 6.11 0 01-.017-3.064.166.166 0 00.008-.074.115.115 0 00-.037-.064 5.958 5.958 0 01-1.38-2.202 5.196 5.196 0 01-.333-1.589 6.915 6.915 0 01.188-2.132c.45-1.484 1.309-2.648 2.577-3.493.282-.188.55-.334.802-.438.286-.12.573-.22.861-.304a.129.129 0 00.087-.087A6.016 6.016 0 015.635 2.31C6.315 1.464 7.132.846 8.086.457zm-.804 7.85a.848.848 0 00-1.473.842l1.694 2.965-1.688 2.848a.849.849 0 001.46.864l1.94-3.272a.849.849 0 00.007-.854l-1.94-3.393zm5.446 6.24a.849.849 0 000 1.695h4.848a.849.849 0 000-1.696h-4.848z"></path></svg>Codex</span><span><svg class="tab-logo" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M15.688 2.343a2.588 2.588 0 00-3.61 0l-9.626 9.44a.863.863 0 01-1.203 0 .823.823 0 010-1.18l9.626-9.44a4.313 4.313 0 016.016 0 4.116 4.116 0 011.204 3.54 4.3 4.3 0 013.609 1.18l.05.05a4.115 4.115 0 010 5.9l-8.706 8.537a.274.274 0 000 .393l1.788 1.754a.823.823 0 010 1.18.863.863 0 01-1.203 0l-1.788-1.753a1.92 1.92 0 010-2.754l8.706-8.538a2.47 2.47 0 000-3.54l-.05-.049a2.588 2.588 0 00-3.607-.003l-7.172 7.034-.002.002-.098.097a.863.863 0 01-1.204 0 .823.823 0 010-1.18l7.273-7.133a2.47 2.47 0 00-.003-3.537z"></path><path d="M14.485 4.703a.823.823 0 000-1.18.863.863 0 00-1.204 0l-7.119 6.982a4.115 4.115 0 000 5.9 4.314 4.314 0 006.016 0l7.12-6.982a.823.823 0 000-1.18.863.863 0 00-1.204 0l-7.119 6.982a2.588 2.588 0 01-3.61 0 2.47 2.47 0 010-3.54l7.12-6.982z"></path></svg>Other clients</span></div>
+        </div>
+        <div class="panels">
+          <div class="panel on" role="tabpanel" id="panel-claude" aria-labelledby="tab-claude">
+            <div class="codebox">
+              <pre><code id="cmd-claude">claude mcp add --scope user mimry -- mimry-mcp</code></pre>
+              <button class="copy" type="button" data-copy="cmd-claude" aria-label="Copy command"><svg class="ic ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="12" height="12" rx="2.5"/><rect x="8" y="8" width="12" height="12" rx="2.5"/></svg><svg class="ic ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button><span class="sr-only" role="status"></span>
+            </div>
+            <p>Then teach it the workflow, inside your repository:</p>
+            <div class="codebox ws-box">
+              <pre><code id="cmd-claude-install"><span class="nw">mimry install</span> <span class="nw">--project</span> <span class="nw">--platform claude-code</span> <span class="nw">--always-on</span> <span class="nw">--hooks</span></code></pre>
+              <button class="copy" type="button" data-copy="cmd-claude-install" aria-label="Copy command"><svg class="ic ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="12" height="12" rx="2.5"/><rect x="8" y="8" width="12" height="12" rx="2.5"/></svg><svg class="ic ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button><span class="sr-only" role="status"></span>
+            </div>
+            <p><a href="claude-code/">Follow the Claude Code setup guide</a>.</p>
           </div>
-          <div class="panel" role="tabpanel" id="panel-claude" aria-labelledby="tab-claude">
-            <pre><code>claude mcp add --scope user mimry -- mimry-mcp</code></pre>
-            <p>Teach it the workflow too: <code>mimry install --project --platform claude-code --always-on --hooks</code>. <a href="claude-code/">Follow the Claude Code setup guide</a>.</p>
+          <div class="panel" role="tabpanel" id="panel-codex" aria-labelledby="tab-codex">
+            <div class="codebox">
+              <pre><code id="cmd-codex">codex mcp add mimry -- mimry-mcp</code></pre>
+              <button class="copy" type="button" data-copy="cmd-codex" aria-label="Copy command"><svg class="ic ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="12" height="12" rx="2.5"/><rect x="8" y="8" width="12" height="12" rx="2.5"/></svg><svg class="ic ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button><span class="sr-only" role="status"></span>
+            </div>
+            <p>Then teach it the workflow, inside your repository:</p>
+            <div class="codebox ws-box">
+              <pre><code id="cmd-codex-install"><span class="nw">mimry install</span> <span class="nw">--project</span> <span class="nw">--platform codex</span> <span class="nw">--always-on</span> <span class="nw">--hooks</span></code></pre>
+              <button class="copy" type="button" data-copy="cmd-codex-install" aria-label="Copy command"><svg class="ic ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="12" height="12" rx="2.5"/><rect x="8" y="8" width="12" height="12" rx="2.5"/></svg><svg class="ic ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button><span class="sr-only" role="status"></span>
+            </div>
+            <p><a href="codex/">Follow the Codex setup guide</a>.</p>
           </div>
-          <div class="panel" role="tabpanel" id="panel-codex" aria-labelledby="tab-codex" hidden>
-            <pre><code>codex mcp add mimry -- mimry-mcp</code></pre>
-            <p>Teach it the workflow too: <code>mimry install --project --platform codex --always-on --hooks</code>. <a href="codex/">Follow the Codex setup guide</a>.</p>
-          </div>
-          <div class="panel" role="tabpanel" id="panel-other" aria-labelledby="tab-other" hidden>
-            <pre><code>{
+          <div class="panel" role="tabpanel" id="panel-other" aria-labelledby="tab-other">
+            <div class="codebox">
+              <pre><code id="cmd-other">{
   "mcpServers": {
     "mimry": { "command": "uvx", "args": ["mimry", "mcp"] }
   }
 }</code></pre>
+              <button class="copy" type="button" data-copy="cmd-other" aria-label="Copy command"><svg class="ic ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="12" height="12" rx="2.5"/><rect x="8" y="8" width="12" height="12" rx="2.5"/></svg><svg class="ic ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button><span class="sr-only" role="status"></span>
+            </div>
             <p>Skills are available for more than 25 agents, including Copilot CLI, Gemini CLI, OpenCode, Kiro, Windsurf, Zed, Amp and Devin. Run <code>mimry install --list-platforms</code>.</p>
           </div>
         </div>
       </div>
-      <div>
-        <h3>Then, on every task</h3>
-        <ol class="flow">
-          <li><strong>Start</strong><p><code>mimry preflight</code> with the task prints the files to read first.</p></li>
-          <li><strong>Read the pack</strong><p>The context pack explains what ranked and how it connects.</p></li>
-          <li><strong>Navigate</strong><p><code>find</code>, <code>symbol</code>, <code>related</code> and <code>why</code> replace broad searches.</p></li>
-          <li><strong>Verify</strong><p>Tests and build output stay the final truth.</p></li>
-          <li><strong>Record</strong><p><code>mimry feedback</code> turns what helped into ranking signal.</p></li>
-        </ol>
-        <p class="footnote">See <a href="context-retrieval/">how preflight checks freshness, ranks files, follows graph evidence and writes the context pack</a>.</p>
-      </div>
     </div>
   </section>
 
-  <section id="faq">
-    <div class="wrap">
+  <section id="faq" class="dots m-b">
+    <div class="wrap split split-faq">
       <h2>Questions</h2>
-      <div class="faq">
-        <div><h3>What is MIMRY?</h3><p>A local command-line tool and MCP server that gives AI coding agents a memory of a code repository. It answers "which files matter for this task?" with a ranked list, the reason each file ranked, and a written context pack.</p></div>
-        <div><h3>Does MIMRY upload my code?</h3><p>No. Everything runs on your machine. There is no code upload, no remote embedding service and no telemetry. The index lives in your user cache folder, outside the repo.</p></div>
-        <div><h3>Which coding agents work with it?</h3><p>Any agent that can run a shell command or use an MCP server, including Claude Code, Codex, GitHub Copilot CLI, Gemini CLI, OpenCode, Kiro, Amp and Devin.</p></div>
-        <div><h3>Does it replace reading the code?</h3><p>No. MIMRY narrows where to look. Source files, tests and build output stay the final truth, and every result says why it ranked so an agent can check it.</p></div>
-        <div><h3>What does it need to run?</h3><p>Python 3.11 or newer on Windows, macOS or Linux. Install it with <code>uv tool install mimry</code> or <code>pipx install mimry</code>. Or run the container image <code>ghcr.io/jbacalso24/mimry</code>.</p></div>
-        <div><h3>How much does it cost?</h3><p>Nothing. MIMRY is open source under the MIT license.</p></div>
+      <div class="faq-list">
+        <details open><summary><h3>What is MIMRY?</h3><svg class="plus" viewBox="0 0 20 20" aria-hidden="true"><path class="h" d="M4 10h12" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" fill="none"/><path class="v" d="M10 4v12" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" fill="none"/></svg></summary><p>A local command-line tool and MCP server that gives AI coding agents a memory of a code repository. It answers "which files matter for this task?" with a ranked list, the reason each file ranked, and a written context pack.</p></details>
+        <details><summary><h3>Does MIMRY upload my code?</h3><svg class="plus" viewBox="0 0 20 20" aria-hidden="true"><path class="h" d="M4 10h12" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" fill="none"/><path class="v" d="M10 4v12" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" fill="none"/></svg></summary><p>No. Everything runs on your machine. There is no code upload, no remote embedding service and no telemetry. The index lives in your user cache folder, outside the repo.</p></details>
+        <details><summary><h3>Which coding agents work with it?</h3><svg class="plus" viewBox="0 0 20 20" aria-hidden="true"><path class="h" d="M4 10h12" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" fill="none"/><path class="v" d="M10 4v12" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" fill="none"/></svg></summary><p>Any agent that can run a shell command or use an MCP server, including Claude Code, Codex, GitHub Copilot CLI, Gemini CLI, OpenCode, Kiro, Amp and Devin.</p></details>
+        <details><summary><h3>Does it replace reading the code?</h3><svg class="plus" viewBox="0 0 20 20" aria-hidden="true"><path class="h" d="M4 10h12" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" fill="none"/><path class="v" d="M10 4v12" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" fill="none"/></svg></summary><p>No. MIMRY narrows where to look. Source files, tests and build output stay the final truth, and every result says why it ranked so an agent can check it.</p></details>
+        <details><summary><h3>What does it need to run?</h3><svg class="plus" viewBox="0 0 20 20" aria-hidden="true"><path class="h" d="M4 10h12" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" fill="none"/><path class="v" d="M10 4v12" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" fill="none"/></svg></summary><p>Python 3.11 or newer on Windows, macOS or Linux. Install it with <code>uv tool install mimry</code> or <code>pipx install mimry</code>. Or run the container image <code>ghcr.io/jbacalso24/mimry</code>.</p></details>
+        <details><summary><h3>How much does it cost?</h3><svg class="plus" viewBox="0 0 20 20" aria-hidden="true"><path class="h" d="M4 10h12" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" fill="none"/><path class="v" d="M10 4v12" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" fill="none"/></svg></summary><p>Nothing. MIMRY is open source under the MIT license.</p></details>
       </div>
     </div>
   </section>
 
-  <section id="contributors">
+  <section id="contributors" class="dots m-a">
     <div class="wrap">
       <h2>Contributors</h2>
       <p class="intro">MIMRY is built in the open. Thanks to everyone who has contributed.</p>
@@ -530,137 +1209,599 @@ Start with
   </section>
 </main>
 
-<footer>
+<footer class="dots m-e">
   <div class="wrap">
-    <span>MIMRY is open source under the <a href="https://github.com/jbacalso24/mimry/blob/main/LICENSE">MIT license</a>. If <a href="https://github.com/jbacalso24/mimry">MIMRY</a> saves your agent tokens, please star it.</span>
-    <nav aria-label="Project">
-      <a href="https://github.com/jbacalso24/mimry">GitHub</a>
-      <a href="https://pypi.org/project/mimry/">PyPI</a>
-      <a href="https://github.com/jbacalso24/mimry#readme">Documentation</a>
-      <a href="claude-code/">Claude Code setup</a>
-      <a href="codex/">Codex setup</a>
-      <a href="context-retrieval/">Context retrieval</a>
-      <a href="https://github.com/jbacalso24/mimry/releases">Releases</a>
-      <a href="changelog/">Changelog</a>
-      <a href="#contributors">Contributors</a>
-      <a href="llms.txt">llms.txt</a>
-    </nav>
+    <h2 class="try-head">Try it on your next task.</h2>
+    <div class="install">
+      <code id="install-cmd-footer">uv tool install mimry</code>
+      <button class="copy" type="button" data-copy="install-cmd-footer" aria-label="Copy command"><svg class="ic ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="12" height="12" rx="2.5"/><rect x="8" y="8" width="12" height="12" rx="2.5"/></svg><svg class="ic ic-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button><span class="sr-only" role="status"></span>
+    </div>
+    <div class="foot">
+      <span>MIMRY is open source under the <a href="https://github.com/jbacalso24/mimry/blob/main/LICENSE">MIT license</a>. If <a href="https://github.com/jbacalso24/mimry">MIMRY</a> saves your agent tokens, please star it.</span>
+      <nav aria-label="Project">
+        <a href="https://github.com/jbacalso24/mimry">GitHub</a>
+        <a href="https://pypi.org/project/mimry/">PyPI</a>
+        <a href="https://github.com/jbacalso24/mimry#readme">Documentation</a>
+        <a href="claude-code/">Claude Code setup</a>
+        <a href="codex/">Codex setup</a>
+        <a href="context-retrieval/">Context retrieval</a>
+        <a href="https://github.com/jbacalso24/mimry/releases">Releases</a>
+        <a href="changelog/">Changelog</a>
+        <a href="#contributors">Contributors</a>
+        <a href="llms.txt">llms.txt</a>
+        <button class="pause-all" type="button" id="pause-all">Pause animations</button>
+      </nav>
+    </div>
   </div>
 </footer>
 
 <script>
-// Real `mimry preflight` output captured on benchmarks/fixtures/agent_repo.
-var SAMPLES = [
-  { task: "debug payment redirect in checkout", files: [
-    ["web/src/lib/payments.ts", "name matches · path matches"],
-    ["web/src/features/checkout/useCheckout.ts", "name matches · path matches"],
-    ["web/src/app/checkout/page.tsx", "name matches · path matches"],
-    ["archive/checkout-old.ts", "name matches · path matches"],
-    ["web/tests/checkout.test.tsx", "name matches · path matches"]] },
-  { task: "database migration for session expiry", files: [
-    ["backend/repositories/session_repository.py", "name matches · path matches"],
-    ["backend/services/session_service.py", "name matches · path matches"],
-    ["db/migrations/20260701_add_session_expiry.sql", "name matches · path matches"],
-    ["backend/api/auth.py", "name matches"],
-    ["db/schema.sql", "name matches"]] },
-  { task: "where is the session service used", files: [
-    ["backend/services/session_service.py", "name matches · path matches"],
-    ["backend/repositories/session_repository.py", "name matches · path matches"],
-    ["backend/api/auth.py", "name matches"],
-    ["db/migrations/20260701_add_session_expiry.sql", "name matches · path matches"],
-    ["backend/tests/test_auth.py", "connected to other matches · content matches"]] }
-];
-var sample = document.getElementById("sample");
-function row(cls, html) {
-  return '<span class="row ' + cls + '">' + html + "</span>";
-}
-function render(s) {
-  var rows = [
-    row("cmd", '$ mimry preflight "' + s.task + '"'),
-    row("", '<span class="ok">✓</span> Context ready for "' + s.task + '"'),
-    row("dim", "  Index is up to date (17 files, indexed just now)"),
-    row("dim", "  Context pack: .mimry/mimry-out/context/latest.md"),
-    row("", " "),
-    row("", "Start with")
-  ];
-  s.files.forEach(function (f, n) {
-    rows.push(row("", "   " + (n + 1) + '  <span class="f' + (n ? "" : " pick") + '">' + f[0] + "</span>"));
-    rows.push(row("dim", "      " + f[1]));
-  });
-  sample.innerHTML = rows.join("");
-  sample.classList.remove("is-loading", "is-entering");
-  void sample.offsetWidth; // restart the entry animation
-  sample.classList.add("is-entering");
-}
-document.querySelectorAll(".task").forEach(function (button) {
-  button.addEventListener("click", function () {
-    if (button.getAttribute("aria-pressed") === "true") return;
-    document.querySelectorAll(".task").forEach(function (b) { b.setAttribute("aria-pressed", b === button); });
-    render(SAMPLES[button.dataset.task]);
-  });
-});
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  var canIO = "IntersectionObserver" in window;
+  var reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  var wide = matchMedia("(min-width: 960px)");
+  var DWELL = 5000;
+  var CLICK_DWELL = 10000;
+  var INTRO_END = 1900;
 
-document.querySelectorAll("[data-copy]").forEach(function (button) {
-  var code = document.getElementById(button.dataset.copy);
-  var timer;
-  function flash(label) {
-    button.textContent = label;
-    clearTimeout(timer);
-    timer = setTimeout(function () { button.textContent = "Copy"; }, 1600);
-  }
-  function selectCode() {
-    var range = document.createRange();
-    range.selectNodeContents(code);
-    getSelection().removeAllRanges();
-    getSelection().addRange(range);
-    flash("Selected");
-  }
-  button.addEventListener("click", function () {
-    if (!navigator.clipboard) return selectCode();
-    navigator.clipboard.writeText(code.textContent).then(function () { flash("Copied"); }, selectCode);
-  });
-});
+  // Keyboard users get no motion on tabs and FAQ.
+  document.addEventListener("keydown", function () { root.setAttribute("data-kb", ""); }, true);
+  document.addEventListener("pointerdown", function () { root.removeAttribute("data-kb"); }, true);
 
-var themeButton = document.getElementById("theme");
-var systemDark = matchMedia("(prefers-color-scheme: dark)");
-function isDark() {
-  var t = document.documentElement.dataset.theme;
-  return t ? t === "dark" : systemDark.matches;
-}
-function syncThemeButton() {
-  var label = isDark() ? "Switch to light mode" : "Switch to dark mode";
-  themeButton.setAttribute("aria-label", label);
-  themeButton.title = label;
-  document.querySelectorAll('meta[name="theme-color"]').forEach(function (meta) {
-    meta.content = isDark() ? "#0E1828" : "#F5F7F6";
+  // Copy buttons. The status region says what happened.
+  document.querySelectorAll(".copy").forEach(function (button) {
+    var code = document.getElementById(button.getAttribute("data-copy"));
+    var status = button.nextElementSibling;
+    var timer;
+    function select() {
+      var range = document.createRange();
+      range.selectNodeContents(code);
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      status.textContent = "Selected, copy it with your keyboard";
+    }
+    button.addEventListener("click", function () {
+      clearTimeout(timer);
+      button.classList.remove("copied");
+      if (!navigator.clipboard) return select();
+      navigator.clipboard.writeText(code.textContent).then(function () {
+        status.textContent = "Copied";
+        button.classList.add("copied");
+        timer = setTimeout(function () { button.classList.remove("copied"); }, 1600);
+      }, select);
+    });
   });
-}
-themeButton.hidden = false;
-syncThemeButton();
-systemDark.addEventListener("change", syncThemeButton);
-themeButton.addEventListener("click", function () {
-  var next = isDark() ? "light" : "dark";
-  document.documentElement.dataset.theme = next;
-  try { localStorage.setItem("theme", next); } catch (e) {}
+
+  // Theme button. Everything switches at the same moment.
+  var themeButton = document.getElementById("theme");
+  var systemDark = matchMedia("(prefers-color-scheme: dark)");
+  function isDark() {
+    var t = root.dataset.theme;
+    return t ? t === "dark" : systemDark.matches;
+  }
+  function syncThemeButton() {
+    var label = isDark() ? "Switch to light mode" : "Switch to dark mode";
+    themeButton.setAttribute("aria-label", label);
+    themeButton.title = label;
+  }
+  function setMetas(dark) {
+    document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
+      m.content = dark ? "#050B18" : "#F8FAFC";
+    });
+  }
+  function finishSwitch() {
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () { root.classList.remove("theme-switch"); });
+    });
+  }
+  themeButton.hidden = false;
   syncThemeButton();
-});
+  systemDark.addEventListener("change", syncThemeButton);
+  themeButton.addEventListener("click", function () {
+    var next = isDark() ? "light" : "dark";
+    var apply = function () {
+      root.dataset.theme = next;
+      setMetas(next === "dark");
+      syncThemeButton();
+      finishSwitch();
+    };
+    try { localStorage.setItem("theme", next); } catch (e) {}
+    root.classList.add("theme-switch");
+    if (document.startViewTransition && !reduce.matches) document.startViewTransition(apply);
+    else apply();
+  });
 
-var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
-function selectTab(tab) {
-  tabs.forEach(function (t) {
-    var on = t === tab;
-    t.setAttribute("aria-selected", on);
-    t.tabIndex = on ? 0 : -1;
-    document.getElementById(t.getAttribute("aria-controls")).hidden = !on;
+  function onceInView(el, cls, threshold) {
+    if (!el) return;
+    if (!canIO) { el.classList.add(cls); return; }
+    var io = new IntersectionObserver(function (entries) {
+      if (entries[0].isIntersecting) { el.classList.add(cls); io.disconnect(); }
+    }, { threshold: threshold });
+    io.observe(el);
+  }
+
+  // The one cycle, used by the hero's tasks and by the steps. One WAAPI animation
+  // per active item is the only timer; its finish moves on to the next item.
+  // show(i, done, auto) must call done() once the item is on screen.
+  function makeCycle(o) {
+    var anim = null;
+    var cur = 0;
+    var seq = 0;
+    var manual = false;
+    var hovers = o.hovers.map(function () { return false; });
+    var focusHold = false;
+    var offscreen = false;
+    var hiddenTab = document.hidden;
+    function enabled() { return !reduce.matches && (!o.needWide || wide.matches); }
+    function held() {
+      return root.classList.contains("motion-paused") || hovers.indexOf(true) !== -1 || focusHold || offscreen || hiddenTab;
+    }
+    function sync() {
+      if (anim) { if (held()) anim.pause(); else anim.play(); }
+      if (o.onSync) o.onSync(held());
+    }
+    function run(i, dwell, silent, auto, delay) {
+      var token = ++seq;
+      if (anim) { anim.onfinish = null; anim.cancel(); anim = null; }
+      cur = i;
+      o.progress.remove();
+      o.host(i).appendChild(o.progress);
+      function go() {
+        if (token !== seq) return;
+        if (enabled()) {
+          anim = o.progress.animate(o.frames, { duration: dwell, delay: delay || 0, easing: "linear", fill: "forwards" });
+          anim.onfinish = function () { run((i + 1) % o.count, DWELL, false, true, 0); };
+        }
+        sync();
+      }
+      if (silent) go(); else o.show(i, go, auto);
+    }
+    o.hovers.forEach(function (el, k) {
+      el.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") { hovers[k] = true; sync(); } });
+      el.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse") { hovers[k] = false; sync(); } });
+    });
+    // Visible keyboard focus holds the cycle; a mouse click does not.
+    document.addEventListener("focusin", function () {
+      var a = document.activeElement;
+      focusHold = o.scope.contains(a) && a.matches(":focus-visible");
+      sync();
+    });
+    document.addEventListener("focusout", function (e) {
+      var n = e.relatedTarget;
+      focusHold = !!n && o.scope.contains(n) && n.matches(":focus-visible");
+      sync();
+    });
+    if (canIO) {
+      new IntersectionObserver(function (entries) {
+        offscreen = !entries[0].isIntersecting;
+        sync();
+      }).observe(o.visibleEl);
+    }
+    document.addEventListener("visibilitychange", function () {
+      hiddenTab = document.hidden;
+      sync();
+    });
+    reduce.addEventListener("change", function () { run(cur, DWELL, true, false, 0); });
+    if (o.needWide) wide.addEventListener("change", function () { run(cur, DWELL, true, false, 0); });
+    return {
+      start: function (delay) { run(0, DWELL, true, false, delay); },
+      click: function (i) { run(i, CLICK_DWELL, false, false, 0); },
+      held: held,
+      sync: sync
+    };
+  }
+
+  // Hero: the file board's three tasks. Fixed slots; a task change swaps the text inside them.
+  var EASE = "cubic-bezier(0.23, 1, 0.32, 1)";
+  var TASKS = [
+    { task: "debug payment redirect in checkout", top: [
+      ["web/src/lib/payments.ts", "redirectToPayment, line 1"],
+      ["web/src/features/checkout/useCheckout.ts", "useCheckout, line 2"],
+      ["web/src/app/checkout/page.tsx", "CheckoutPage, line 2"],
+      ["archive/checkout-old.ts", "oldCheckoutRedirect, line 1"],
+      ["web/tests/checkout.test.tsx", "name, path, content"]] },
+    { task: "database migration for session expiry", top: [
+      ["db/migrations/20260701_add_session_expiry.sql", "name, path, content"],
+      ["backend/repositories/session_repository.py", "extend_expiry, lines 2-4"],
+      ["backend/services/session_service.py", "renew_login, lines 4-5"],
+      ["backend/api/auth.py", "refresh_session, lines 4-5"],
+      ["db/schema.sql", "sessions, line 1"]] },
+    { task: "where is the session service used", top: [
+      ["backend/services/session_service.py", "renew_login, lines 4-5"],
+      ["backend/repositories/session_repository.py", "extend_expiry, lines 2-4"],
+      ["backend/api/auth.py", "refresh_session, lines 4-5"],
+      ["db/schema.sql", "sessions, line 1"],
+      ["backend/tests/test_auth.py", "connected, content"]] }
+  ];
+  var board = document.getElementById("board");
+  var slots = Array.prototype.slice.call(board.querySelectorAll(".file"));
+  var wraps = slots.map(function (s) { return s.querySelector(".row-in"); });
+  var ALL = slots.map(function (s) { return s.dataset.path; }).sort();
+  var taskButtons = Array.prototype.slice.call(document.querySelectorAll(".task"));
+  var cmd = document.getElementById("cmd");
+  var cmdText = document.getElementById("cmd-text");
+  var readFirst = document.getElementById("read-first");
+  var boardPanel = document.querySelector(".board-panel");
+  var taskRow = document.querySelector(".task-row");
+  var demo = document.querySelector(".demo");
+
+  // The path keeps its width; the note gives way first and hides under 90px.
+  function fitNotes() {
+    slots.forEach(function (slot) {
+      slot.classList.remove("no-note");
+      var free = slot.clientWidth - 16 - 24 - slot.querySelector(".p").offsetWidth - 16;
+      if (free < 90) slot.classList.add("no-note");
+    });
+  }
+
+  // Text for every slot at once. Files outside the top five stay alphabetical.
+  function setText(index) {
+    var top = TASKS[index].top;
+    var notes = {};
+    top.forEach(function (t) { notes[t[0]] = t[1]; });
+    var paths = top.map(function (t) { return t[0]; });
+    var order = paths.concat(ALL.filter(function (p) { return paths.indexOf(p) < 0; }));
+    slots.forEach(function (slot, k) {
+      var path = order[k];
+      slot.dataset.path = path;
+      slot.querySelector(".n").textContent = k < 5 ? String(k + 1) : "";
+      slot.querySelector(".p").textContent = path;
+      slot.querySelector(".note").textContent = notes[path] || "";
+    });
+    taskButtons.forEach(function (b, i) { b.setAttribute("aria-pressed", String(i === index)); });
+    fitNotes();
+  }
+
+  // In: slots 1-5 with a 24ms stagger, slots 6-17 together 120ms after slot 1, opacity only.
+  function playIn(settled) {
+    var anims = wraps.map(function (w, k) {
+      var late = k >= 5;
+      var calm = reduce.matches;
+      var delay = calm ? 0 : (late ? 120 : 24 * k);
+      var frames = calm || late
+        ? [{ opacity: 0 }, { opacity: 1 }]
+        : [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "translateY(0)" }];
+      return w.animate(frames, { duration: calm ? 150 : 260, delay: delay, easing: EASE, fill: "backwards" });
+    });
+    Promise.all(anims.map(function (a) { return a.finished; })).then(settled, function () {});
+  }
+
+  // Out, then the new text, then in. A new swap cancels the running one from its current opacity.
+  var swapToken = 0;
+  function swap(index, settled) {
+    var token = ++swapToken;
+    var outDur = reduce.matches ? 150 : 120;
+    var from = wraps.map(function (w) { return parseFloat(getComputedStyle(w).opacity); });
+    wraps.forEach(function (w) { w.getAnimations().forEach(function (a) { a.cancel(); }); });
+    var outs = wraps.map(function (w, k) {
+      return w.animate([{ opacity: from[k] }, { opacity: 0 }], { duration: outDur, easing: EASE, fill: "forwards" });
+    });
+    outs[0].finished.then(function () {
+      if (token !== swapToken) return;
+      outs.forEach(function (a) { a.cancel(); });
+      setText(index);
+      playIn(function () { if (token === swapToken) settled(); });
+    }, function () {});
+  }
+
+  // The command line: typed out on automatic changes, set at once on a click.
+  var typer = null;
+  function cancelTyping() {
+    if (typer) cancelAnimationFrame(typer);
+    typer = null;
+  }
+  function renderCmd(index) {
+    var t = TASKS[index].task;
+    cmdText.textContent = t;
+    cmdText.className = "";
+    cmd.title = '$ mimry preflight "' + t + '"';
+  }
+  function typeCommand(index, finish) {
+    var text = TASKS[index].task;
+    cmdText.textContent = "";
+    cmdText.className = "typing";
+    cmd.title = '$ mimry preflight "' + text + '"';
+    var pos = 0;
+    var last = null;
+    function frame(t) {
+      if (last === null || hero.held()) {
+        last = t;
+      } else {
+        var n = Math.floor((t - last) / 22);
+        if (n > 0) {
+          pos = Math.min(text.length, pos + n);
+          last += n * 22;
+          cmdText.textContent = text.slice(0, pos);
+        }
+      }
+      if (pos >= text.length) {
+        typer = null;
+        cmdText.className = "blink";
+        finish();
+        return;
+      }
+      typer = requestAnimationFrame(frame);
+    }
+    typer = requestAnimationFrame(frame);
+  }
+
+  // Shared by the hero's cycle: auto changes type first, clicks do not.
+  function showTask(i, done, auto) {
+    cancelTyping();
+    if (!auto || reduce.matches) {
+      renderCmd(i);
+      swap(i, done);
+      return;
+    }
+    typeCommand(i, function () { swap(i, done); });
+  }
+
+  // Only a user's click or key press speaks; automatic changes stay silent.
+  function announce(index) {
+    readFirst.textContent = "Read first: " + TASKS[index].top.map(function (t, i) { return (i + 1) + ". " + t[0]; }).join(", ");
+  }
+
+  var heroProgress = document.createElement("span");
+  heroProgress.className = "progress";
+  heroProgress.setAttribute("aria-hidden", "true");
+  var hero = makeCycle({
+    count: TASKS.length,
+    progress: heroProgress,
+    frames: [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }],
+    host: function (i) { return taskButtons[i]; },
+    show: showTask,
+    hovers: [boardPanel, taskRow],
+    scope: demo,
+    visibleEl: boardPanel
   });
-}
-tabs.forEach(function (tab, i) {
-  tab.addEventListener("click", function () { selectTab(tab); });
-  tab.addEventListener("keydown", function (e) {
-    var next = e.key === "ArrowRight" ? tabs[(i + 1) % tabs.length] : e.key === "ArrowLeft" ? tabs[(i - 1 + tabs.length) % tabs.length] : null;
-    if (next) { selectTab(next); next.focus(); }
+  taskButtons.forEach(function (button, i) {
+    button.addEventListener("click", function () { announce(i); hero.click(i); });
   });
-});
+  // The intro plays once, when the fonts are ready; the cycle starts after it.
+  function intro() {
+    playIn(function () { hero.start(0); });
+  }
+  if (document.documentElement.classList.contains("ready")) {
+    intro();
+  } else {
+    var waiting = new MutationObserver(function () {
+      if (document.documentElement.classList.contains("ready")) {
+        waiting.disconnect();
+        intro();
+      }
+    });
+    waiting.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  }
+
+  // Steps: a scroll-pinned story on desktop, stacked everywhere else.
+  var steps = document.getElementById("steps");
+  var how = document.querySelector(".how");
+  var track = document.getElementById("howTrack");
+  var lis = Array.prototype.slice.call(steps.querySelectorAll(".step"));
+  var stepBtns = lis.map(function (li) { return li.querySelector("h3 button"); });
+  var visuals = lis.map(function (li) { return li.querySelector(".visual"); });
+  var fills = lis.map(function (li) { return li.querySelector(".rail-fill"); });
+  var pipe = document.querySelector(".pipe");
+  var marks = Array.prototype.slice.call(document.querySelectorAll(".logo .mb"));
+  var pinned = matchMedia("(min-width: 1024px) and (min-height: 620px) and (prefers-reduced-motion: no-preference)");
+  var current = -1;
+  function setStep(i) {
+    if (i === current) return;
+    current = i;
+    lis.forEach(function (li, k) {
+      var on = k === i;
+      li.classList.toggle("on", on);
+      visuals[k].classList.toggle("on", on);
+      if (on) stepBtns[k].setAttribute("aria-current", "step");
+      else stepBtns[k].removeAttribute("aria-current");
+    });
+    marks.forEach(function (m) { m.classList.toggle("on", Number(m.getAttribute("data-i")) === i); });
+    if (pipe) pipe.classList.toggle("live", i === 3);
+  }
+  // The amber line of each step fills with the scroll inside that step.
+  function fill(progress) {
+    fills.forEach(function (f, k) {
+      f.style.transform = "scaleY(" + Math.min(1, Math.max(0, progress - k)) + ")";
+    });
+  }
+  function update() {
+    if (!pinned.matches) return;
+    var range = track.offsetHeight - innerHeight;
+    var p = range > 0 ? Math.min(1, Math.max(0, -track.getBoundingClientRect().top / range)) * 5 : 0;
+    setStep(Math.min(4, Math.floor(p)));
+    fill(p);
+  }
+  window.addEventListener("scroll", update, { passive: true });
+  window.addEventListener("resize", update);
+  window.addEventListener("pageshow", update);
+  pinned.addEventListener("change", update);
+  update();
+
+  // Stacked: the pipeline runs only while it is on screen. Pinned: setStep decides.
+  var pipeVisible = false;
+  if (pipe && "IntersectionObserver" in window) {
+    new IntersectionObserver(function (entries) {
+      pipeVisible = entries[0].isIntersecting;
+      if (!pinned.matches) pipe.classList.toggle("live", pipeVisible);
+    }).observe(pipe);
+  }
+  pinned.addEventListener("change", function () {
+    if (pipe && !pinned.matches) pipe.classList.toggle("live", pipeVisible);
+  });
+
+  // A click scrolls to the middle of that step's part of the track.
+  function goStep(i) {
+    var range = track.offsetHeight - innerHeight;
+    var y = window.scrollY + track.getBoundingClientRect().top + ((i + 0.5) / 5) * range;
+    window.scrollTo({ top: y, behavior: root.hasAttribute("data-kb") ? "instant" : "smooth" });
+  }
+  stepBtns.forEach(function (b, i) {
+    b.addEventListener("click", function () { if (pinned.matches) goStep(i); });
+  });
+  lis.forEach(function (li, i) {
+    li.addEventListener("click", function (e) {
+      if (!pinned.matches || e.target.closest("button")) return;
+      goStep(i);
+    });
+  });
+  function tabbing() {
+    stepBtns.forEach(function (b) { b.tabIndex = pinned.matches ? 0 : -1; });
+  }
+  pinned.addEventListener("change", tabbing);
+  tabbing();
+
+  // One pause for the whole page, remembered between visits.
+  var pauseAll = document.getElementById("pause-all");
+  function setPaused(on) {
+    root.classList.toggle("motion-paused", on);
+    pauseAll.textContent = on ? "Play animations" : "Pause animations";
+    try { localStorage.setItem("motion", on ? "paused" : "running"); } catch (e) {}
+    if (hero) hero.sync();
+  }
+  var storedPaused = false;
+  try { storedPaused = localStorage.getItem("motion") === "paused"; } catch (e) {}
+  setPaused(storedPaused);
+  pauseAll.addEventListener("click", function () {
+    setPaused(!root.classList.contains("motion-paused"));
+  });
+
+  // Languages: the rows are built from the one list in p.langs.
+  var LANGS = {
+    "Python": ["python", ".py"], "JavaScript": ["javascript", ".js .mjs"], "TypeScript": ["typescript", ".ts .mts"],
+    "Go": ["go", ".go"], "Rust": ["rust", ".rs"], "C#": ["csharp", ".cs"], "Java": ["java", ".java"], "PHP": ["php", ".php"],
+    "C": ["c", ".c .h"], "C++": ["cpp", ".cpp .cc"], "Ruby": ["ruby", ".rb"], "Kotlin": ["kotlin", ".kt .kts"],
+    "Scala": ["scala", ".scala .sc"], "Groovy": ["groovy", ".groovy .gradle"], "Swift": ["swift", ".swift"],
+    "Bash": ["bash", ".sh .bash"], "PowerShell": ["powershell", ".ps1 .psm1"], "Lua": ["lua", ".lua"], "Perl": ["perl", ".pl .pm"],
+    "Dart": ["dart", ".dart"], "Objective-C": ["objc", ".m"], "Zig": ["zig", ".zig"], "Elixir": ["elixir", ".ex .exs"],
+    "Haskell": ["haskell", ".hs"], "OCaml": ["ocaml", ".ml .mli"], "R": ["r", ".r"], "Julia": ["julia", ".jl"],
+    "Solidity": ["solidity", ".sol"], "Fortran": ["fortran", ".f90 .f95"], "Pascal": ["pascal", ".pas .pp"],
+    "CSS": ["css", ".css"], "SCSS": ["scss", ".scss"], "HTML": ["html", ".html .htm"], "Vue": ["vue", ".vue"],
+    "Svelte": ["svelte", ".svelte"], "SQL": ["sql", ".sql"], "JSON": ["json", ".json .jsonc"], "YAML": ["yaml", ".yaml .yml"],
+    "TOML": ["toml", ".toml"], "XML": ["xml", ".xml .xsd"], "Terraform (HCL)": ["hcl", ".tf .hcl"]
+  };
+  var LOGO = {"Python": "python", "JavaScript": "javascript", "TypeScript": "typescript", "Go": "go", "Rust": "rust", "C#": "csharp", "Java": "java", "PHP": "php", "C": "c", "C++": "cplusplus", "Ruby": "ruby", "Kotlin": "kotlin", "Scala": "scala", "Groovy": "groovy", "Swift": "swift", "Bash": "bash", "PowerShell": "powershell", "Lua": "lua", "Perl": "perl", "Dart": "dart", "Objective-C": "objectivec", "Zig": "zig", "Elixir": "elixir", "Haskell": "haskell", "OCaml": "ocaml", "R": "r", "Julia": "julia", "Solidity": "solidity", "Fortran": "fortran", "CSS": "css3", "SCSS": "sass", "HTML": "html5", "Vue": "vuejs", "Svelte": "svelte", "JSON": "json", "YAML": "yaml", "TOML": "toml", "XML": "xml", "Terraform (HCL)": "terraform"};
+  // Black logos, flipped in dark mode by --ink-logo.
+  var INK = ["rust", "bash", "groovy", "solidity", "json", "yaml", "toml", "lua", "powershell", "perl", "objectivec"];
+  // SQL and Pascal have no logo in the set.
+  var FILE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M10 12l-2 2.5 2 2.5M14 12l2 2.5-2 2.5"/></svg>';
+  function langCard(name) {
+    var entry = LANGS[name] || ["", ""];
+    var card = document.createElement("span");
+    card.className = "lcard";
+    var tile = document.createElement("span");
+    tile.className = "tile";
+    var slug = LOGO[name];
+    if (slug) {
+      var img = document.createElement("img");
+      img.src = "icons/lang/" + slug + ".svg";
+      img.alt = "";
+      img.width = 32;
+      img.height = 32;
+      if (INK.indexOf(slug) >= 0) img.className = "ink";
+      img.loading = "lazy";
+      img.decoding = "async";
+      img.onerror = function () { tile.innerHTML = FILE_ICON; };
+      tile.appendChild(img);
+    } else {
+      tile.innerHTML = FILE_ICON;
+    }
+    var text = document.createElement("span");
+    text.className = "ltext";
+    var title = document.createElement("b");
+    title.textContent = name;
+    var exts = document.createElement("span");
+    exts.textContent = entry[1];
+    text.appendChild(title);
+    text.appendChild(exts);
+    card.appendChild(tile);
+    card.appendChild(text);
+    return card;
+  }
+  (function () {
+    var list = document.querySelector(".langs").textContent.trim().replace(/ and ([^,]+)$/, ", $1").split(", ");
+    var section = document.getElementById("languages");
+    var rows = Array.prototype.slice.call(section.querySelectorAll(".marq-row"));
+    var split = [list.slice(0, 21), list.slice(21)];
+    rows.forEach(function (row, r) {
+      var calm = reduce.matches;
+      split[r].forEach(function (name) { row.appendChild(langCard(name)); });
+      if (calm) { row.classList.add("calm"); return; }
+      // Each row holds its cards twice and moves by exactly one copy.
+      split[r].forEach(function (name) { row.appendChild(langCard(name)); });
+      var copy = (row.getBoundingClientRect().width - 12) / 2 + 12;
+      row.style.setProperty("--dur", (copy / 32) + "s");
+    });
+    if (canIO) {
+      new IntersectionObserver(function (entries) {
+        section.classList.toggle("lang-off", !entries[0].isIntersecting);
+      }).observe(section);
+    }
+  })();
+
+  // Privacy picture: loops start once it is seen; off screen, its loop pauses.
+  (function () {
+    var pic = document.getElementById("privacy-pic");
+    var facts = document.querySelector(".facts");
+    if (!canIO) { pic.classList.add("seen"); facts.classList.add("drawn"); return; }
+    new IntersectionObserver(function (entries, io) {
+      if (entries[0].isIntersecting) {
+        pic.classList.add("seen");
+        facts.classList.add("drawn");
+        io.disconnect();
+      }
+    }, { threshold: 0.4 }).observe(pic);
+    new IntersectionObserver(function (entries) {
+      pic.classList.toggle("off", !entries[0].isIntersecting);
+    }).observe(pic);
+  })();
+
+  // Reveals, each once.
+  onceInView(document.getElementById("chart"), "in", 0.4);
+  onceInView(document.querySelector(".mark-hl"), "marked", 0.6);
+  onceInView(document.querySelector(".how-head"), "seen", 0.6);
+
+  // Setup tabs. The pill is a copy of the labels, clipped to the active tab.
+  var tablist = document.querySelector(".tablist");
+  var ghost = tablist.querySelector(".seg-ghost");
+  var tabs = Array.prototype.slice.call(tablist.querySelectorAll('[role="tab"]'));
+  function measure() {
+    var active = tabs.filter(function (t) { return t.getAttribute("aria-selected") === "true"; })[0];
+    var left = active.offsetLeft;
+    var right = tablist.clientWidth - left - active.offsetWidth;
+    ghost.style.clipPath = "inset(4px " + right + "px 4px " + left + "px round 6px)";
+  }
+  function selectTab(tab, moveFocus) {
+    tabs.forEach(function (t) {
+      var on = t === tab;
+      t.setAttribute("aria-selected", String(on));
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute("aria-controls")).classList.toggle("on", on);
+    });
+    measure();
+    if (moveFocus) tab.focus();
+  }
+  tabs.forEach(function (tab, i) {
+    tab.addEventListener("click", function () { selectTab(tab, false); });
+    tab.addEventListener("keydown", function (e) {
+      var last = tabs.length - 1;
+      var next = null;
+      if (e.key === "ArrowRight") next = tabs[i === last ? 0 : i + 1];
+      else if (e.key === "ArrowLeft") next = tabs[i === 0 ? last : i - 1];
+      else if (e.key === "Home") next = tabs[0];
+      else if (e.key === "End") next = tabs[last];
+      if (next) { e.preventDefault(); selectTab(next, true); }
+    });
+  });
+  measure();
+  requestAnimationFrame(function () { tablist.classList.add("ready"); });
+  if (document.fonts) document.fonts.ready.then(function () { measure(); fitNotes(); });
+  window.addEventListener("resize", function () { measure(); fitNotes(); });
+  fitNotes();
+})();
+
 </script>
 </body>
 </html>
