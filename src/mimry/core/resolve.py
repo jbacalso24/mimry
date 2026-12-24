@@ -1130,27 +1130,90 @@ def _hcl_folder_files(symbols_by_file: dict[str, list[dict]]) -> dict[str, set[s
     return folders
 
 
+def _resolve_name(
+    candidates,
+    call,
+    file_path,
+    enclosing_class,
+    qualifier,
+    receivers,
+    imported_targets,
+    exact_targets,
+    symbols_by_file_and_name,
+    methods,
+    imports_by_importer,
+):
+    """The first candidate name that resolves by scope. A call on self,
+    this or cls takes its class, then the class's bases; when neither
+    answers, the bare-name tiers answer it by name only."""
+    for candidate in candidates:
+        if call.get("receiver"):
+            target_info = receivers.self_method(file_path, enclosing_class, candidate)
+            if target_info is None:
+                target_info = _resolve_call_candidate(
+                    candidate,
+                    file_path,
+                    imported_targets,
+                    symbols_by_file_and_name,
+                    methods,
+                    imports_by_importer,
+                    None,
+                    qualifier=qualifier,
+                    exact_targets=exact_targets,
+                )
+                if target_info:
+                    target_info = {**target_info, "confidence": "INFERRED", "by": "name"}
+        else:
+            target_info = _resolve_call_candidate(
+                candidate,
+                file_path,
+                imported_targets,
+                symbols_by_file_and_name,
+                methods,
+                imports_by_importer,
+                enclosing_class if call.get("receiver") else None,
+                qualifier=qualifier,
+                exact_targets=exact_targets,
+            )
+        if target_info:
+            return target_info
+    return None
+
+
 def resolve_calls(
     calls: dict[str, list[dict]],
     symbols_by_file: dict[str, list[dict]],
     import_edges: list[dict],
+    *,
+    declared: dict[str, dict[str, list]] | None = None,
+    inheritance: list[dict] | None = None,
 ) -> list[dict]:
     """Resolve call sites to the symbols they invoke.
 
     Returns a sorted list of {"caller_file", "caller_symbol",
-    "target_file", "target_symbol", "confidence"}. caller_symbol may be
-    None when the call sits at module level.
+    "target_file", "target_symbol", "confidence", "by"}. caller_symbol
+    may be None when the call sits at module level. ``by`` says how the
+    target was reached: "type" (the receiver's declared type, super, a
+    self call through a base), "scope" (same file or class), "import",
+    or "name" (matched by name only, the receiver's type unknown).
+
+    ``declared`` holds each file's "types", "go_methods" and
+    "go_interfaces" facts (see core.receiver_types); ``inheritance`` is
+    what resolve_inheritance returned, resolved once by the caller.
 
     A call with a "receiver" (self, this, cls) prefers a method of the
-    class around it. A bare call prefers the module-level symbols of
-    its own file, then those of an imported file, and only then a
-    method; a method never beats a module-level symbol of the same name.
+    class around it, then a method of its bases. A call on a receiver
+    of a known type goes to that type's method and never to a bare
+    name. A bare call prefers the module-level symbols of its own file,
+    then those of an imported file, and only then a method; a method
+    never beats a module-level symbol of the same name.
 
     Confidence is EXTRACTED for a call resolved within its own file, and
     for a module-level symbol of a file that the caller imports by an
     EXTRACTED import edge. Everything else resolved here is INFERRED:
-    a re-export, a heuristic import, a method of an imported file, or a
-    unique owner in an implicit-scope language.
+    a re-export, a heuristic import, a method of an imported file, a
+    unique owner in an implicit-scope language, or an implementer of an
+    interface.
     """
     results = []
 
@@ -1190,6 +1253,15 @@ def resolve_calls(
                 symbols_by_file_and_name[file_path][key].append(symbol)
 
     methods = _method_ids(symbols_by_file)
+    receivers = _Receivers(
+        symbols_by_file,
+        symbols_by_file_and_name,
+        imports_by_importer,
+        exact_by_importer,
+        declared or {},
+        inheritance or [],
+        methods,
+    )
     hcl_folders = _hcl_folder_files(symbols_by_file)
 
     # Repo-wide owners of each callable name, for the implicit-scope
@@ -1228,21 +1300,20 @@ def resolve_calls(
         class_by_line: dict[int, dict | None] = {}
 
         for call in call_list:
-            # Step 1: Find the calling symbol and, for self/this/cls
-            # calls, the class around the call
+            # Step 1: Find the calling symbol and, for calls on a
+            # receiver, the class around the call
             call_line = call.get("line")
             caller = None
             enclosing_class = None
+            on = call.get("on")
             if call_line is not None:
                 if call_line not in caller_by_line:
                     caller_by_line[call_line] = _enclosing_symbol(file_symbols, call_line)
                 caller = caller_by_line[call_line]
-                if call.get("receiver"):
+                if call.get("receiver") or on:
                     if call_line not in class_by_line:
                         class_by_line[call_line] = _enclosing_symbol(file_classes, call_line)
                     enclosing_class = class_by_line[call_line]
-            caller_symbol = caller.get("name") if caller else None
-            caller_symbol_id = caller.get("symbol_id") if caller else None
 
             # Step 2: Generate candidates from the callee name. A
             # Terraform reference is one name, such as var.region, and a
@@ -1255,44 +1326,35 @@ def resolve_calls(
             else:
                 candidates = _generate_candidates(callee_name)
 
+            qualifier = call.get("qualifier")
+            if on is not None and candidates:
+                typed = receivers.resolve(file_path, call, call_line, enclosing_class)
+                if typed is not None:
+                    for target_info in typed:
+                        _append_call(results, file_path, caller, target_info)
+                    continue
+                # A module qualifier takes the bare-name tiers below.
+                qualifier = qualifier or on
+
             # Step 3: Resolve candidates (first hit wins)
-            target_info = None
-            for candidate in candidates:
-                target_info = _resolve_call_candidate(
-                    candidate,
-                    file_path,
-                    imported_targets,
-                    symbols_by_file_and_name,
-                    methods,
-                    imports_by_importer,
-                    enclosing_class,
-                    qualifier=call.get("qualifier"),
-                    exact_targets=exact_targets,
-                )
-                if target_info:
-                    break
+            target_info = _resolve_name(
+                candidates,
+                call,
+                file_path,
+                enclosing_class,
+                qualifier,
+                receivers,
+                imported_targets,
+                exact_targets,
+                symbols_by_file_and_name,
+                methods,
+                imports_by_importer,
+            )
             if target_info is None and candidates:
                 target_info = _unique_owner(candidates[0], file_path, owners_by_name)
 
             if target_info:
-                target_file = target_info["file"]
-                target_symbol = target_info["symbol"]
-                confidence = target_info["confidence"]
-
-                # Never emit self-recursion (same symbol in same
-                # file)
-                if not (file_path == target_file and caller_symbol == target_symbol):
-                    results.append(
-                        {
-                            "caller_file": file_path,
-                            "caller_symbol": caller_symbol,
-                            "caller_symbol_id": caller_symbol_id,
-                            "target_file": target_file,
-                            "target_symbol": target_symbol,
-                            "target_symbol_id": target_info.get("symbol_id"),
-                            "confidence": confidence,
-                        }
-                    )
+                _append_call(results, file_path, caller, target_info)
 
     # Sort deterministically by (caller_file, caller_symbol,
     # target_file, target_symbol)
@@ -1306,6 +1368,436 @@ def resolve_calls(
     )
 
     return results
+
+
+def _append_call(results: list[dict], file_path: str, caller: dict | None, target_info: dict):
+    """Record one resolved call, unless a symbol calls itself."""
+    caller_symbol = caller.get("name") if caller else None
+    caller_symbol_id = caller.get("symbol_id") if caller else None
+    target_file = target_info["file"]
+    target_symbol = target_info["symbol"]
+    # Never emit self-recursion (same symbol in same file)
+    if file_path == target_file and caller_symbol == target_symbol:
+        return
+    results.append(
+        {
+            "caller_file": file_path,
+            "caller_symbol": caller_symbol,
+            "caller_symbol_id": caller_symbol_id,
+            "target_file": target_file,
+            "target_symbol": target_symbol,
+            "target_symbol_id": target_info.get("symbol_id"),
+            "confidence": target_info["confidence"],
+            "by": target_info["by"],
+        }
+    )
+
+
+# Receiver-typed resolution (#686). A call on a receiver goes to the
+# method of the receiver's declared type, through that type's bases,
+# and for an interface through its implementers. A receiver whose type
+# is unknown reaches methods only, never a module-level function.
+_TYPE_KINDS = frozenset(("class", "interface", "type", "enum", "struct", "record"))
+_BASE_DEPTH = 5
+_REEXPORT_DEPTH = 3
+_FANOUT_LIMIT = 5
+_BARREL_FILES = frozenset(
+    ("__init__.py", "index.ts", "index.tsx", "index.js", "index.jsx", "index.mjs", "index.cjs")
+)
+
+
+def _target(path: str, symbol: dict, confidence: str, by: str) -> dict:
+    return {
+        "file": path,
+        "symbol": symbol.get("name"),
+        "symbol_id": symbol.get("symbol_id"),
+        "confidence": confidence,
+        "by": by,
+    }
+
+
+def _one_per_scope(records: list[dict]) -> dict[tuple, str]:
+    """(name, line_start, line_end, field) -> type. A name given two
+    types in one scope is dropped, so a conflict declines."""
+    seen: dict[tuple, set] = {}
+    for record in records:
+        key = (record["name"], record["line_start"], record["line_end"], record["field"])
+        seen.setdefault(key, set()).add(record["type"])
+    return {key: next(iter(types)) for key, types in seen.items() if len(types) == 1}
+
+
+class _Receivers:
+    """What a call on a receiver resolves to: the type its name is
+    declared with, the class that type names, and the methods of that
+    class through its bases and implementers."""
+
+    def __init__(
+        self,
+        symbols_by_file,
+        symbols_by_file_and_name,
+        imports,
+        exact,
+        declared,
+        inheritance,
+        methods,
+    ):
+        self.symbols_by_file_and_name = symbols_by_file_and_name
+        self.imports = imports
+        self.exact = exact
+        self.methods = methods
+        self.types: dict[str, dict[str, list[dict]]] = {}
+        self.owners: dict[str, list[tuple[str, dict]]] = {}
+        self.dir_files: dict[str, list[str]] = {}
+        self.go_type_files: dict[tuple, str] = {}
+        for path, symbols in symbols_by_file.items():
+            self.dir_files.setdefault(posixpath.dirname(path), []).append(path)
+            by_name = self.types.setdefault(path, {})
+            for symbol in symbols:
+                name = symbol.get("name")
+                if name and symbol.get("kind") in _TYPE_KINDS:
+                    by_name.setdefault(name, []).append(symbol)
+                    self.owners.setdefault(name, []).append((path, symbol))
+                    self.go_type_files[(posixpath.dirname(path), name)] = path
+
+        self.locals: dict[str, dict[str, list[tuple]]] = {}
+        self.fields: dict[tuple, str] = {}
+        for path, records in declared.get("types", {}).items():
+            for (name, start, end, field), type_name in _one_per_scope(records).items():
+                if field:
+                    self.fields[(path, start, end, name)] = type_name
+                else:
+                    self.locals.setdefault(path, {}).setdefault(name, []).append(
+                        (start, end, type_name)
+                    )
+
+        # Go methods sit outside their type: (directory, type, name) ->
+        # the method's file and symbol. A Go method is a method for the
+        # unknown-receiver tier too.
+        self.go_methods: dict[tuple, list[tuple[str, dict]]] = {}
+        self.go_method_names: dict[tuple, set] = {}
+        for path, entries in declared.get("go_methods", {}).items():
+            folder = posixpath.dirname(path)
+            by_line = {
+                (s.get("name"), s.get("line_start")): s for s in symbols_by_file.get(path, ())
+            }
+            for entry in entries:
+                symbol = by_line.get((entry["name"], entry["line_start"]))
+                if symbol is None:
+                    continue
+                methods.add(id(symbol))
+                key = (folder, entry["type"], entry["name"])
+                self.go_methods.setdefault(key, []).append((path, symbol))
+                self.go_method_names.setdefault((folder, entry["type"]), set()).add(entry["name"])
+        self.go_interfaces: dict[tuple, set] = {}
+        for path, entries in declared.get("go_interfaces", {}).items():
+            for entry in entries:
+                key = (posixpath.dirname(path), entry["name"])
+                self.go_interfaces[key] = set(entry["methods"])
+
+        self.bases: dict[tuple, list[tuple]] = {}
+        self.children: dict[tuple, list[tuple]] = {}
+        for edge in inheritance:
+            child = (edge["child_file"], edge["child_symbol"])
+            base = (edge["base_file"], edge["base_symbol"])
+            self.bases.setdefault(child, []).append((*base, edge["confidence"]))
+            self.children.setdefault(base, []).append((*child, edge["confidence"]))
+
+    def _one_type(self, path: str, name: str) -> dict | None:
+        found = self.types.get(path, {}).get(name, [])
+        return found[0] if len(found) == 1 else None
+
+    def _symbols_named(self, path: str, name: str) -> list[dict]:
+        return self.symbols_by_file_and_name.get(path, {}).get(name, [])
+
+    def class_of(self, name: str, file: str) -> tuple[str, dict, str] | None:
+        """(file, class, confidence) for the type ``name`` in ``file``.
+
+        The same file, else the one imported file that defines it, else
+        the one owner of that name in the language."""
+        same = self.types.get(file, {}).get(name, [])
+        if len(same) == 1:
+            return file, same[0], "EXTRACTED"
+        if same:
+            return None
+        targets = self.imports.get(file, set())
+        if language_for(file) == "go":
+            targets = (targets | set(self.dir_files.get(posixpath.dirname(file), ()))) - {file}
+        definers = sorted(t for t in targets if self.types.get(t, {}).get(name))
+        if len(definers) == 1:
+            path = definers[0]
+            symbol = self._one_type(path, name)
+            if symbol is None:
+                return None
+            confidence = "EXTRACTED" if path in self.exact.get(file, ()) else "INFERRED"
+            return path, symbol, confidence
+        if definers:
+            return None
+        reached = self._reexported(name, file)
+        if len(reached) == 1:
+            path = next(iter(reached))
+            symbol = self._one_type(path, name)
+            return (path, symbol, "INFERRED") if symbol else None
+        if reached:
+            return None
+        owners = [
+            (path, symbol)
+            for path, symbol in self.owners.get(name, ())
+            if language_for(path) == language_for(file)
+        ]
+        if len(owners) == 1:
+            return owners[0][0], owners[0][1], "INFERRED"
+        return None
+
+    def _reexported(self, name: str, file: str) -> set[str]:
+        """Files defining ``name`` behind the barrels ``file`` imports.
+
+        Barrels are followed up to _REEXPORT_DEPTH levels."""
+        found: set[str] = set()
+        seen = {file}
+        frontier = [t for t in sorted(self.imports.get(file, ())) if _is_barrel(t)]
+        for _ in range(_REEXPORT_DEPTH):
+            next_frontier = []
+            for barrel in frontier:
+                if barrel in seen:
+                    continue
+                seen.add(barrel)
+                for target in sorted(self.imports.get(barrel, ())):
+                    if self.types.get(target, {}).get(name):
+                        found.add(target)
+                    elif _is_barrel(target):
+                        next_frontier.append(target)
+            frontier = next_frontier
+        return found
+
+    def methods_of(self, file: str, cls: dict, name: str) -> list[tuple[str, dict]]:
+        """(file, symbol) of the methods named ``name`` in ``cls``."""
+        if language_for(file) == "go":
+            return self.go_methods.get((posixpath.dirname(file), cls["name"], name), [])
+        return [
+            (file, symbol)
+            for symbol in self._symbols_named(file, name)
+            if id(symbol) in self.methods and _contains(cls, symbol)
+        ]
+
+    def _bases_of(self, file: str, cls: dict, confidence: str) -> list[tuple[str, dict, str]]:
+        """The classes ``cls`` inherits from, nearest first, as (file,
+        class, confidence). Cycle safe, up to _BASE_DEPTH levels."""
+        found = []
+        seen = {(file, cls["name"])}
+        frontier = [(file, cls, confidence)]
+        for _ in range(_BASE_DEPTH):
+            next_frontier = []
+            for path, symbol, level in frontier:
+                for base_file, base_name, base_conf in self.bases.get((path, symbol["name"]), ()):
+                    if (base_file, base_name) in seen:
+                        continue
+                    seen.add((base_file, base_name))
+                    base = self._one_type(base_file, base_name)
+                    if base is None:
+                        continue
+                    link = "EXTRACTED" if level == base_conf == "EXTRACTED" else "INFERRED"
+                    found.append((base_file, base, link))
+                    next_frontier.append((base_file, base, link))
+            frontier = next_frontier
+        return found
+
+    def _find_method(self, file, cls, confidence, name, include_own=True):
+        """(target, owner file, owner class) of the method ``name`` of
+        ``cls``, its own or the first base's, or None."""
+        levels = [(file, cls, confidence)] if include_own else []
+        levels += self._bases_of(file, cls, confidence)
+        for path, owner, level in levels:
+            found = self.methods_of(path, owner, name)
+            if not found:
+                continue
+            if len({f for f, _ in found}) != 1:
+                return None
+            symbol = _pick_best_symbol([s for _, s in found])
+            return _target(found[0][0], symbol, level, "type"), path, owner
+        return None
+
+    def self_method(self, file, cls, name) -> dict | None:
+        """A self, this or cls call: own method first, then a base."""
+        if cls is None:
+            return None
+        own = [s for _, s in self.methods_of(file, cls, name)]
+        if own:
+            return _target(file, _pick_best_symbol(own), "EXTRACTED", "scope")
+        found = self._find_method(file, cls, "EXTRACTED", name, include_own=False)
+        return found[0] if found else None
+
+    def _is_interface(self, path: str, cls: dict, name: str) -> bool:
+        if language_for(path) == "go":
+            key = (posixpath.dirname(path), cls["name"])
+            return name in self.go_interfaces.get(key, ())
+        return cls.get("kind") == "interface"
+
+    def _implementers(self, path: str, cls: dict, name: str) -> list[tuple[str, dict]]:
+        """The types that implement ``cls``: its children by inherits,
+        nearest first, or for Go every type whose methods include the
+        interface's."""
+        if language_for(path) == "go":
+            key = (posixpath.dirname(path), cls["name"])
+            wanted = self.go_interfaces.get(key, set())
+            if not wanted:
+                return []
+            out = []
+            for (folder, type_name), names in sorted(self.go_method_names.items()):
+                if (folder, type_name) == key or not wanted <= names:
+                    continue
+                file = self.go_type_files.get((folder, type_name))
+                symbol = self._one_type(file, type_name) if file else None
+                if symbol is not None:
+                    out.append((file, symbol))
+            return out
+        out = []
+        seen = {(path, cls["name"])}
+        frontier = [(path, cls)]
+        for _ in range(_BASE_DEPTH):
+            next_frontier = []
+            for parent_file, parent in frontier:
+                for child_file, child_name, _conf in self.children.get(
+                    (parent_file, parent["name"]), ()
+                ):
+                    if (child_file, child_name) in seen:
+                        continue
+                    seen.add((child_file, child_name))
+                    child = self._one_type(child_file, child_name)
+                    if child is not None:
+                        out.append((child_file, child))
+                        next_frontier.append((child_file, child))
+            frontier = next_frontier
+        return out
+
+    def typed(self, file: str, cls: dict, confidence: str, name: str) -> list[dict]:
+        """The targets of ``name`` called on a value of class ``cls``.
+
+        An interface links its own method and the same method of each
+        implementer. Past _FANOUT_LIMIT implementers it links only the
+        interface's method."""
+        found = self._find_method(file, cls, confidence, name)
+        target, owner_file, owner = found if found else (None, file, cls)
+        if not self._is_interface(owner_file, owner, name):
+            return [target] if target else []
+        targets = [target] if target else []
+        fanned = []
+        for impl_file, impl in self._implementers(owner_file, owner, name):
+            method = self._find_method(impl_file, impl, "INFERRED", name)
+            if method is None or method[0] == target:
+                continue
+            fanned.append({**method[0], "confidence": "INFERRED"})
+        if len(fanned) <= _FANOUT_LIMIT:
+            targets += fanned
+        return targets
+
+    def _var_type(self, name: str, file: str, line, enclosing) -> tuple[str, str] | None:
+        """(type, file) of the local or field ``name`` at ``line``.
+
+        The innermost local wins over a field."""
+        best = None
+        for start, end, type_name in self.locals.get(file, {}).get(name, ()):
+            if line is not None and start <= line <= end and (best is None or start > best[0]):
+                best = (start, type_name)
+        if best is not None:
+            return best[1], file
+        if enclosing is None:
+            return None
+        return self._field_of(file, enclosing, name)
+
+    def _field_of(self, file: str, cls: dict, name: str) -> tuple[str, str] | None:
+        """(type, file) of field ``name`` of ``cls`` or of a base."""
+        levels = [(file, cls)] + [(f, c) for f, c, _ in self._bases_of(file, cls, "EXTRACTED")]
+        for path, owner in levels:
+            key = (path, owner.get("line_start"), owner.get("line_end"), name)
+            if key in self.fields:
+                return self.fields[key], path
+        return None
+
+    def _receiver_class(self, on: str, file: str, line, enclosing) -> tuple[str, object]:
+        """What a receiver names.
+
+        ("class", (file, symbol, confidence)) for a type the repo
+        defines, ("external", None) for a known type it does not,
+        ("unknown", None), or ("module", None) for a module."""
+        if on == "?":
+            return "unknown", None
+        if on.startswith("new "):
+            cls = self.class_of(on[4:], file)
+            return ("class", cls) if cls else ("external", None)
+        if on.startswith("."):
+            declared = self._field_of(file, enclosing, on[1:]) if enclosing else None
+        elif "." in on:
+            head, member = on.split(".", 1)
+            state, value = self._receiver_class(head, file, line, enclosing)
+            if state != "class":
+                return ("unknown" if state == "unknown" else "external"), None
+            path, owner, _ = value
+            declared = self._field_of(path, owner, member)
+        else:
+            declared = self._var_type(on, file, line, enclosing)
+            if declared is None:
+                cls = self.class_of(on, file)
+                if cls:
+                    return "class", cls
+                if self._is_module(on, file):
+                    return "module", None
+                return "unknown", None
+        if declared is None:
+            return "unknown", None
+        cls = self.class_of(declared[0], declared[1])
+        return ("class", cls) if cls else ("external", None)
+
+    def _is_module(self, name: str, file: str) -> bool:
+        for target in self.imports.get(file, ()):
+            if _module_name(target) == name:
+                return True
+            if (
+                language_for(file) == "go"
+                and posixpath.basename(posixpath.dirname(target)) == name
+            ):
+                return True
+        return False
+
+    def unknown(self, file: str, name: str) -> list[dict]:
+        """A call whose receiver's type is unknown: a method of the
+        caller's file, else of the one imported file that has one. Only
+        methods, by name, never a module-level function."""
+        own = [s for s in self._symbols_named(file, name) if id(s) in self.methods]
+        if own:
+            return [_target(file, own[0], "INFERRED", "name")] if len(own) == 1 else []
+        holders = sorted(
+            f
+            for f in self.imports.get(file, ())
+            if any(id(s) in self.methods for s in self._symbols_named(f, name))
+        )
+        if len(holders) != 1:
+            return []
+        found = [s for s in self._symbols_named(holders[0], name) if id(s) in self.methods]
+        return [_target(holders[0], found[0], "INFERRED", "name")] if len(found) == 1 else []
+
+    def resolve(self, file: str, call: dict, line, enclosing) -> list[dict] | None:
+        """The targets of a call on a receiver.
+
+        None when the receiver is a module and the bare-name tiers take
+        the call."""
+        on, name = call["on"], call["name"]
+        if on == "super":
+            if enclosing is None:
+                return []
+            found = self._find_method(file, enclosing, "EXTRACTED", name, include_own=False)
+            return [found[0]] if found else []
+        state, value = self._receiver_class(on, file, line, enclosing)
+        if state == "module":
+            return None
+        if state == "unknown":
+            return self.unknown(file, name)
+        if state == "external" or value is None:
+            return []
+        return self.typed(*value, name)
+
+
+def _is_barrel(path: str) -> bool:
+    return posixpath.basename(path) in _BARREL_FILES
 
 
 def _method_ids(symbols_by_file: dict[str, list[dict]]) -> set[int]:
@@ -1388,9 +1880,9 @@ def _resolve_call_candidate(
     if enclosing_class is not None:
         own = [s for s in local if id(s) in methods and _contains(enclosing_class, s)]
         if own:
-            return _found(caller_file, own, "EXTRACTED")
+            return _found(caller_file, own, "EXTRACTED", "scope")
     if module_level(caller_file):
-        return _found(caller_file, module_level(caller_file), "EXTRACTED")
+        return _found(caller_file, module_level(caller_file), "EXTRACTED", "scope")
 
     definers = {path for path in imported_targets if module_level(path)}
     via_reexport = False
@@ -1410,16 +1902,17 @@ def _resolve_call_candidate(
     if len(definers) == 1:
         path = next(iter(definers))
         exact = not via_reexport and not narrowed and path in exact_targets
-        return _found(path, module_level(path), "EXTRACTED" if exact else "INFERRED")
+        confidence = "EXTRACTED" if exact else "INFERRED"
+        return _found(path, module_level(path), confidence, "import")
     if len(definers) > 1:
         return None
 
     if local:
-        return _found(caller_file, local, "EXTRACTED")
+        return _found(caller_file, local, "EXTRACTED", "scope")
     method_files = {path for path in imported_targets if named(path)}
     if len(method_files) == 1:
         path = next(iter(method_files))
-        return _found(path, named(path), "INFERRED")
+        return _found(path, named(path), "INFERRED", "import")
     return None
 
 
@@ -1432,13 +1925,14 @@ def _module_name(path: str) -> str:
     return posixpath.splitext(name)[0]
 
 
-def _found(path: str, symbols: list[dict], confidence: str) -> dict:
+def _found(path: str, symbols: list[dict], confidence: str, by: str) -> dict:
     symbol = _pick_best_symbol(symbols)
     return {
         "file": path,
         "symbol": symbol.get("name"),
         "symbol_id": symbol.get("symbol_id"),
         "confidence": confidence,
+        "by": by,
     }
 
 
@@ -1470,6 +1964,7 @@ def _unique_owner(name: str, caller_file: str, owners_by_name: dict) -> dict | N
         "symbol": symbol.get("name", name),
         "symbol_id": symbol.get("symbol_id"),
         "confidence": "INFERRED",
+        "by": "name",
     }
 
 

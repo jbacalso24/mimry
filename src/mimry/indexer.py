@@ -721,10 +721,14 @@ def _import_graph_edges(import_edges, file_id_of) -> list[dict]:
     return edges
 
 
-def _call_graph_edges(calls, symbols_by_file, import_edges, symbol_ids) -> list[dict]:
+def _call_graph_edges(
+    calls, symbols_by_file, import_edges, symbol_ids, declared=None, inheritance=None
+) -> list[dict]:
     """symbol -> symbol."""
     edges = []
-    for e in resolve_calls(calls, symbols_by_file, import_edges):
+    for e in resolve_calls(
+        calls, symbols_by_file, import_edges, declared=declared, inheritance=inheritance
+    ):
         if e.get("caller_symbol") is None or e.get("target_symbol") is None:
             continue
         caller = e.get("caller_symbol_id") or symbol_ids.get(
@@ -734,14 +738,16 @@ def _call_graph_edges(calls, symbols_by_file, import_edges, symbol_ids) -> list[
             (e["target_file"], e["target_symbol"])
         )
         if caller and target:
-            edges.append(_edge(f"symbol:{caller}", f"symbol:{target}", "calls", e["confidence"]))
+            edge = _edge(f"symbol:{caller}", f"symbol:{target}", "calls", e["confidence"])
+            edge["resolved_by"] = e["by"]
+            edges.append(edge)
     return edges
 
 
-def _inheritance_graph_edges(inherits, symbols_by_file, import_edges, symbol_ids) -> list[dict]:
-    """symbol -> symbol, child to base."""
+def _inheritance_graph_edges(resolved, symbol_ids) -> list[dict]:
+    """symbol -> symbol, child to base, from resolve_inheritance."""
     edges = []
-    for e in resolve_inheritance(inherits, symbols_by_file, import_edges):
+    for e in resolved:
         child = symbol_ids.get((e["child_file"], e["child_symbol"]))
         base = symbol_ids.get((e["base_file"], e["base_symbol"]))
         if child and base and child != base:
@@ -889,10 +895,18 @@ def _build_core_graph(
     )
 
     graph["edges"] += _import_graph_edges(import_edges, file_id_of)
-    graph["edges"] += _call_graph_edges(calls, symbols_by_file, import_edges, symbol_ids)
-    graph["edges"] += _inheritance_graph_edges(
-        split_refs["inherits"], symbols_by_file, import_edges, symbol_ids
+    # Resolved once: the call resolver reads the bases of each class.
+    inheritance = resolve_inheritance(split_refs["inherits"], symbols_by_file, import_edges)
+    declared = {key: split_refs[key] for key in ("types", "go_methods", "go_interfaces")}
+    graph["edges"] += _call_graph_edges(
+        calls,
+        symbols_by_file,
+        import_edges,
+        symbol_ids,
+        declared=declared,
+        inheritance=inheritance,
     )
+    graph["edges"] += _inheritance_graph_edges(inheritance, symbol_ids)
     graph["edges"] += _doc_link_graph_edges(split_refs["doc_links"], rel_paths, file_id_of)
     graph["edges"] += _sql_ref_graph_edges(
         resolve_table_refs(split_refs["table_refs"], _sql_object_symbols(files, symbols)),

@@ -110,6 +110,10 @@ def validate_edge_identity(edges: list[dict]) -> list[dict]:
     return sorted(survivors + passthrough, key=raw_edge_sort_key)
 
 
+# How a call reached its target, surest first (see resolve_calls).
+_BY_RANK = {"type": 0, "scope": 1, "import": 2, "name": 3}
+
+
 def canonicalize_edges(edges: list[dict]) -> list[dict]:
     """Deduplicate equivalent edges and return them in total order.
 
@@ -117,9 +121,10 @@ def canonicalize_edges(edges: list[dict]) -> list[dict]:
     edges share that identity, EXTRACTED evidence wins over INFERRED,
     because EXTRACTED means the relation was read directly from source
     rather than guessed. Edges identical in every field are collapsed.
-    Edges that differ in a field other than confidence are NOT merged --
-    they are kept and separated by the total sort key, so no genuine
-    conflict is hidden.
+    Edges that differ in a field other than confidence and resolved_by
+    are NOT merged -- they are kept and separated by the total sort key,
+    so no genuine conflict is hidden. Two calls that give the same edge
+    by different routes keep the surest route (see _BY_RANK).
     """
     # Group edges by (source, target, relation)
     groups = {}
@@ -132,16 +137,23 @@ def canonicalize_edges(edges: list[dict]) -> list[dict]:
     # Deduplicate within each group
     result = []
     for group in groups.values():
-        # Sort by confidence: EXTRACTED first, then INFERRED
-        group.sort(key=lambda e: (e.get("confidence") != "EXTRACTED", edge_sort_key(e)))
+        # Sort by confidence: EXTRACTED first, then the surest route
+        group.sort(
+            key=lambda e: (
+                e.get("confidence") != "EXTRACTED",
+                _BY_RANK.get(e.get("resolved_by"), len(_BY_RANK)),
+                edge_sort_key(e),
+            )
+        )
 
-        # Keep track of seen edges (excluding confidence) to deduplicate
-        # identical ones
+        # Keep track of seen edges (excluding confidence and route) to
+        # deduplicate identical ones
         seen = set()
         for edge in group:
             # Create a hashable version of the edge excluding confidence
             edge_copy = dict(edge)
             edge_copy.pop("confidence", None)
+            edge_copy.pop("resolved_by", None)
             edge_tuple = tuple(sorted(edge_copy.items()))
 
             if edge_tuple not in seen:
