@@ -1213,7 +1213,9 @@ def run_path(a, found: list | None = None):
         # Each relation sits between the two nodes it joins.
         ui.detail(_node_text(steps[0]["from"]))
         for step in steps:
-            relation = _relation_text(_step_relation(step)) + inferred_mark(step["confidence"])
+            relation = _relation_text(_step_relation(step)) + inferred_mark(
+                step["confidence"], step["edge"].get("resolved_by")
+            )
             ui.detail(relation, indent=4)
             ui.detail(_node_text(step["to"]))
         if any(step["confidence"] == "INFERRED" for step in steps):
@@ -1250,8 +1252,11 @@ def _step_relation(step: dict) -> str:
     return str(step["edge"].get("relation") or step["edge"].get("type") or "relates")
 
 
-def inferred_mark(confidence: str) -> str:
-    """The suffix that marks an inferred row in the CLI tables."""
+def inferred_mark(confidence: str, resolved_by: str | None = None) -> str:
+    """The suffix that marks an inferred row in the CLI tables. A name
+    only match says so: its receiver's type was not known."""
+    if resolved_by == "name":
+        return " (name only)"
     return " (inferred)" if confidence == "INFERRED" else ""
 
 
@@ -1271,6 +1276,7 @@ def path_payload(result: dict) -> dict:
                 "relation": _step_relation(step),
                 "to": _node_name(step["to"]),
                 "confidence": step["confidence"],
+                "resolved_by": step["edge"].get("resolved_by"),
             }
             for step in result["steps"]
         ],
@@ -1959,7 +1965,8 @@ def _print_impact(payload: dict) -> None:
         ui.title(f"{heading} ({counts})")
         ui.listing(
             [
-                f"{r['name']} ({_at(r['path'], r['line'])}){inferred_mark(r['confidence'])}"
+                f"{r['name']} ({_at(r['path'], r['line'])})"
+                f"{inferred_mark(r['confidence'], r.get('resolved_by'))}"
                 for r in source
             ],
             IMPACT_SHOWN,
