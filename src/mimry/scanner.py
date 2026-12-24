@@ -774,6 +774,8 @@ def _python_receiver_on(value: ast.expr) -> str:
     if isinstance(value, ast.Attribute) and isinstance(value.value, ast.Name):
         if value.value.id == "self":
             return "." + value.attr
+        # A field of a typed name, or a module: `import a.b; a.b.f()`.
+        return f"{value.value.id}.{value.attr}"
     if isinstance(value, ast.Call) and isinstance(value.func, ast.Name):
         if value.func.id == "super":
             return "super"
@@ -853,10 +855,6 @@ def _python_call(node: ast.Call) -> dict | None:
     call = {"name": callee_name, "line": getattr(node, "lineno", None)}
     if receiver:
         call["receiver"] = receiver
-    # `service.create()` names its module, so the resolver can tell two
-    # files defining `create` apart.
-    if isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name):
-        call["qualifier"] = node.func.value.id
     if isinstance(node.func, ast.Attribute) and not receiver:
         call["on"] = _python_receiver_on(node.func.value)
     return call
@@ -866,31 +864,35 @@ def _python_types(tree: ast.Module) -> list[dict]:
     """Declared types of names, by scope.
 
     A parameter or local belongs to its function, a field (self.x, or a
-    class-level x: T) to its class. Each function is visited with its
-    own span, so a local belongs to the innermost function declaring it.
+    name in a class body) to its class, and a module-level name to the
+    whole file. A name set to something with no known type gets the
+    type "", so it does not take the type of an outer name; that is
+    kept only for names another record types.
     """
     types: list[dict] = []
+    last_line = max((n.end_lineno or 1 for n in tree.body), default=1)
 
-    def add(name: str, type_name: str | None, scope: ast.AST, field: bool) -> None:
-        if type_name:
-            types.append(
-                {
-                    "name": name,
-                    "type": type_name,
-                    "line_start": scope.lineno,
-                    "line_end": scope.end_lineno,
-                    "field": field,
-                }
-            )
+    def add(name: str, type_name: str | None, scope: ast.AST | None, field: bool) -> None:
+        types.append(
+            {
+                "name": name,
+                "type": type_name or "",
+                "line_start": scope.lineno if scope else 1,
+                "line_end": scope.end_lineno if scope else last_line,
+                "field": field,
+            }
+        )
 
     def assigned(target: ast.expr, type_name: str | None, fn, klass) -> None:
         if isinstance(target, ast.Name):
-            if fn is not None:
+            if fn is None and klass is not None:
+                if type_name:
+                    add(target.id, type_name, klass, True)
+            else:
                 add(target.id, type_name, fn, False)
-            elif klass is not None:
-                add(target.id, type_name, klass, True)
         elif (
-            isinstance(target, ast.Attribute)
+            type_name
+            and isinstance(target, ast.Attribute)
             and isinstance(target.value, ast.Name)
             and target.value.id == "self"
             and fn is not None
@@ -898,29 +900,51 @@ def _python_types(tree: ast.Module) -> list[dict]:
         ):
             add(target.attr, type_name, klass, True)
 
-    def visit(node: ast.AST, fn, klass, params: dict) -> None:
-        for child in ast.iter_child_nodes(node):
-            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                args = [*child.args.posonlyargs, *child.args.args, *child.args.kwonlyargs]
-                fn_params = {a.arg: _python_type_name(a.annotation) for a in args}
-                for name, type_name in fn_params.items():
-                    add(name, type_name, child, False)
-                visit(child, child, klass, fn_params)
-            elif isinstance(child, ast.ClassDef):
-                visit(child, None, child, {})
-            else:
-                if isinstance(child, ast.AnnAssign):
-                    assigned(child.target, _python_type_name(child.annotation), fn, klass)
-                elif isinstance(child, ast.Assign) and fn is not None:
-                    type_name = _python_constructed_type(child.value)
-                    if isinstance(child.value, ast.Name):
-                        type_name = params.get(child.value.id)
-                    for target in child.targets:
-                        assigned(target, type_name, fn, klass)
-                visit(child, fn, klass, params)
+    # An explicit stack: a long chain of `+` nests past the recursion
+    # limit.
+    stack: list[tuple] = [(tree, None, None, {})]
+    while stack:
+        node, fn, klass, params = stack.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            args = [*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs]
+            fn, params = node, {a.arg: _python_type_name(a.annotation) for a in args}
+            for name, type_name in params.items():
+                add(name, type_name, fn, False)
+        elif isinstance(node, ast.ClassDef):
+            fn, klass, params = None, node, {}
+        elif isinstance(node, ast.AnnAssign):
+            assigned(node.target, _python_type_name(node.annotation), fn, klass)
+        elif isinstance(node, ast.Assign) and not _is_none_literal(node.value):
+            type_name = _python_constructed_type(node.value)
+            if isinstance(node.value, ast.Name):
+                type_name = params.get(node.value.id)
+            for target in node.targets:
+                assigned(target, type_name, fn, klass)
+        stack.extend((child, fn, klass, params) for child in ast.iter_child_nodes(node))
+    typed = {record["name"] for record in types if record["type"]}
+    return [record for record in types if record["name"] in typed]
 
-    visit(tree, None, None, {})
-    return types
+
+def _python_is_abstract(node: ast.ClassDef) -> bool:
+    """An ABC, a Protocol, or a class with an abstract method."""
+    named = [*node.bases, *(k.value for k in node.keywords)]
+    for item in node.body:
+        if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            named += item.decorator_list
+    named = [n.value if isinstance(n, ast.Subscript) else n for n in named]
+    names = {getattr(n, "attr", getattr(n, "id", None)) for n in named}
+    return bool(names & {"ABC", "ABCMeta", "Protocol", "abstractmethod"})
+
+
+def _python_bound_modules(node: ast.AST) -> list[list[str]]:
+    """[name, module or object] for each name an import binds."""
+    if not isinstance(node, (ast.Import, ast.ImportFrom)):
+        return []
+    return [
+        [alias.asname or alias.name, alias.name.rpartition(".")[2]]
+        for alias in node.names
+        if alias.name != "*"
+    ]
 
 
 def _populate_references(ext, data, references, inherits, path, root, rel_path):
@@ -1296,6 +1320,9 @@ def adapt(
                         calls.append(call)
                 elif isinstance(node, (ast.Import, ast.ImportFrom)):
                     imports += _python_imports(node)
+                    references.setdefault("bound", []).extend(_python_bound_modules(node))
+                if isinstance(node, ast.ClassDef) and _python_is_abstract(node):
+                    references.setdefault("abstract", []).append(node.name)
             references["types"] = _python_types(tree)
         except SyntaxError as e:
             f = file_record(

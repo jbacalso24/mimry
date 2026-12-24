@@ -1264,3 +1264,263 @@ def test_facts_python_annotations_unwrap_or_drop():
         "c": ("Repo", False),
         "h": ("Made", False),
     }
+
+
+def test_a_graph_without_routes_is_not_called_sure():
+    from mimry.core.artifacts import call_lookup
+
+    nodes = [_symbol(n, n, "function", "a.py", i) for i, n in enumerate("abc", 1)]
+    graph = _graph(nodes, [("a", "b", "EXTRACTED", "scope"), ("b", "c", "EXTRACTED", None)])
+    rows = call_lookup(graph, "a", "callees", 2)["results"]
+    assert [(r["name"], r["resolved_by"]) for r in rows] == [("b", "scope"), ("c", None)]
+
+
+# Imported modules and objects -----------------------------------------
+
+PY_STORE = """def find(key):
+    return key
+
+
+class Store:
+    def load(self, key):
+        return key
+"""
+
+
+def test_python_module_aliases_reach_the_module(tmp_path, monkeypatch):
+    graph = _index(
+        tmp_path,
+        monkeypatch,
+        {
+            "pkg/__init__.py": "",
+            "pkg/store.py": PY_STORE,
+            "pkg/use.py": (
+                "import pkg.store\n"
+                "import pkg.store as st\n"
+                "from pkg import store as other\n"
+                "\n\n"
+                "def find(key):\n"
+                "    return None\n"
+                "\n\n"
+                "def dotted(key):\n"
+                "    return pkg.store.find(key)\n"
+                "\n\n"
+                "def aliased(key):\n"
+                "    return st.find(key)\n"
+                "\n\n"
+                "def from_import(key):\n"
+                "    return other.find(key)\n"
+            ),
+        },
+    )
+    for caller in ("dotted", "aliased", "from_import"):
+        assert _names(_calls(graph, caller)) == {("pkg/store.py", "find")}, caller
+
+
+def test_python_module_level_and_class_level_names_are_typed(tmp_path, monkeypatch):
+    graph = _index(
+        tmp_path,
+        monkeypatch,
+        {
+            "pkg/__init__.py": "",
+            "pkg/store.py": PY_STORE,
+            "pkg/use.py": (
+                "from .store import Store\n"
+                "\n"
+                "shared = Store()\n"
+                "\n\n"
+                "def by_global(key):\n"
+                "    return shared.load(key)\n"
+                "\n\n"
+                "class Holder:\n"
+                "    inner = Store()\n"
+                "\n"
+                "    def by_field(self, key):\n"
+                "        return self.inner.load(key)\n"
+            ),
+        },
+    )
+    expected = {("pkg/store.py", "load", "EXTRACTED", "type")}
+    assert _calls(graph, "by_global") == expected
+    assert _calls(graph, "by_field") == expected
+
+
+def test_python_untyped_param_hides_the_typed_global(tmp_path, monkeypatch):
+    graph = _index(
+        tmp_path,
+        monkeypatch,
+        {
+            "pkg/__init__.py": "",
+            "pkg/store.py": PY_STORE,
+            "pkg/use.py": (
+                "from .store import Store\n"
+                "\n"
+                "shared = Store()\n"
+                "\n\n"
+                "def go(shared, key):\n"
+                "    return shared.load(key)\n"
+            ),
+        },
+    )
+    assert _calls(graph, "go") == {("pkg/store.py", "load", "INFERRED", "name")}
+
+
+def test_python_method_calling_the_same_name_on_another_class(tmp_path, monkeypatch):
+    graph = _index(
+        tmp_path,
+        monkeypatch,
+        {
+            "use.py": (
+                "class Inner:\n"
+                "    def load(self, key):\n"
+                "        return key\n"
+                "\n\n"
+                "class Outer:\n"
+                "    def __init__(self):\n"
+                "        self.inner = Inner()\n"
+                "\n"
+                "    def load(self, key):\n"
+                "        return self.inner.load(key)\n"
+            ),
+        },
+    )
+    assert _calls(graph, "load") == {("use.py", "load", "EXTRACTED", "type")}
+
+
+def test_python_self_never_reaches_a_module_function(tmp_path, monkeypatch):
+    graph = _index(
+        tmp_path,
+        monkeypatch,
+        {
+            "use.py": (
+                "def ghost():\n"
+                "    return 1\n"
+                "\n\n"
+                "class A:\n"
+                "    def run(self):\n"
+                "        return self.ghost()\n"
+            ),
+        },
+    )
+    assert _calls(graph, "run") == set()
+
+
+def test_python_long_expression_does_not_stop_the_index(tmp_path, monkeypatch):
+    chain = " + ".join(["'a'"] * 3000)
+    source = f"def deep():\n    return 1\n\n\nBIG = {chain}\n\n\ndef after():\n    return deep()\n"
+    graph = _index(tmp_path, monkeypatch, {"deep.py": source})
+    assert _names(_calls(graph, "after")) == {("deep.py", "deep")}
+
+
+TS_CLIENT = """export function get(key: string) { return key }
+
+export const orders = {
+  charge(id: string) { return id },
+}
+"""
+
+
+def test_ts_namespace_and_object_imports(tmp_path, monkeypatch):
+    graph = _index(
+        tmp_path,
+        monkeypatch,
+        {
+            "web/client.ts": TS_CLIENT,
+            "web/page.ts": (
+                "import * as api from './client'\n"
+                "import { orders } from './client'\n"
+                "\n"
+                "export function get(key: string) { return null }\n"
+                "\n"
+                "export function load(key: string) { return api.get(key) }\n"
+                "\n"
+                "export function pay(id: string) { return orders.charge(id) }\n"
+            ),
+        },
+    )
+    assert _names(_calls(graph, "load")) == {("web/client.ts", "get")}
+    assert _names(_calls(graph, "pay")) == {("web/client.ts", "charge")}
+
+
+def test_csharp_null_conditional_call_uses_the_field_type(tmp_path, monkeypatch):
+    graph = _index(
+        tmp_path,
+        monkeypatch,
+        {
+            "src/Repo.cs": 'public class Repo {\n    public string Find() { return ""; }\n}\n',
+            "src/Other.cs": 'public class Other {\n    public string Find() { return ""; }\n}\n',
+            "src/Run.cs": (
+                "public class Run {\n"
+                "    private readonly Repo _repo;\n"
+                "    public string Go() { return _repo?.Find(); }\n"
+                "}\n"
+            ),
+        },
+    )
+    assert _names(_calls(graph, "Go")) == {("src/Repo.cs", "Find")}
+
+
+def test_go_root_package_is_reached_by_its_module_name(tmp_path, monkeypatch):
+    graph = _index(
+        tmp_path,
+        monkeypatch,
+        {
+            "go.mod": "module example.com/disk\n\ngo 1.22\n",
+            "disk.go": "package disk\n\nfunc Open(p string) string { return p }\n",
+            "cmd/main.go": (
+                "package main\n"
+                "\n"
+                'import "example.com/disk"\n'
+                "\n"
+                'func run() string { return disk.Open("a") }\n'
+            ),
+        },
+    )
+    assert _names(_calls(graph, "run")) == {("disk.go", "Open")}
+
+
+ABSTRACT = {
+    "python": {
+        "repo.py": (
+            "from abc import ABC, abstractmethod\n"
+            "\n\n"
+            "class Repo(ABC):\n"
+            "    @abstractmethod\n"
+            "    def find(self): ...\n"
+        ),
+        "sql.py": (
+            "from repo import Repo\n"
+            "\n\n"
+            "class SqlRepo(Repo):\n"
+            "    def find(self):\n"
+            "        return 1\n"
+        ),
+        "run.py": "from repo import Repo\n\n\ndef go(repo: Repo):\n    return repo.find()\n",
+    },
+    "typescript": {
+        "repo.ts": "export abstract class Repo {\n  abstract find(): number\n}\n",
+        "sql.ts": (
+            "import { Repo } from './repo'\n"
+            "export class SqlRepo extends Repo {\n"
+            "  find() { return 1 }\n"
+            "}\n"
+        ),
+        "run.ts": (
+            "import { Repo } from './repo'\n"
+            "export function go(repo: Repo) { return repo.find() }\n"
+        ),
+    },
+    "csharp": {
+        "repo.cs": "public abstract class Repo {\n    public abstract int Find();\n}\n",
+        "sql.cs": (
+            "public class SqlRepo : Repo {\n    public override int Find() { return 1; }\n}\n"
+        ),
+        "run.cs": "public class Run {\n    public int go(Repo repo) { return repo.Find(); }\n}\n",
+    },
+}
+
+
+@pytest.mark.parametrize("lang", ABSTRACT)
+def test_an_abstract_class_links_its_implementers(tmp_path, monkeypatch, lang):
+    graph = _index(tmp_path, monkeypatch, ABSTRACT[lang])
+    assert any(path.startswith("sql.") for path, _ in _names(_calls(graph, "go")))

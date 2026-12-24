@@ -498,7 +498,7 @@ def call_relations(graph: dict, target_ids: set[str], direction: str, depth: int
     nodes = {str(n["id"]): n for n in graph.get("nodes") or [] if n.get("id") is not None}
     # Symbols of each name, for the same_name count of a by-name result.
     name_counts = Counter(_symbol_label(n) for n in nodes.values() if n.get("kind") in _CALLABLE)
-    # adjacency[a][b]: confidence of the calls edge from a to b.
+    # adjacency[a][b]: (confidence, resolved_by) of the calls edge.
     adjacency: dict[str, dict[str, tuple[str, str | None]]] = defaultdict(dict)
     for edge in graph.get("links") or graph.get("edges") or []:
         source, target = _edge_endpoints(edge)
@@ -531,16 +531,12 @@ def call_relations(graph: dict, target_ids: set[str], direction: str, depth: int
             break
         seen.update(reached)
         frontier = reached
-        for node_id in sorted(reached):
+        for node_id, (conf, by) in sorted(reached.items()):
             node = nodes[node_id]
-            hit = {"node": node, "depth": hop, "confidence": reached[node_id][0]}
-            hit["resolved_by"] = reached[node_id][1]
-            if hit["resolved_by"] == "name":
-                same = name_counts[_symbol_label(node)] - (
-                    1 if node.get("kind") in _CALLABLE else 0
-                )
-                if same:
-                    hit["same_name"] = same
+            hit = {"node": node, "depth": hop, "confidence": conf, "resolved_by": by}
+            same = name_counts[_symbol_label(node)] - (node.get("kind") in _CALLABLE)
+            if by == "name" and same:
+                hit["same_name"] = same
             found.append(hit)
     return found
 
@@ -555,10 +551,9 @@ def _route_key(route: tuple[str, str | None]) -> tuple[int, int]:
 
 
 def _least_sure(first: str | None, second: str | None) -> str | None:
-    """The less sure of two ways: a path is as sure as its weakest."""
-    if BY_RANK.get(first, -1) >= BY_RANK.get(second, -1):
-        return first
-    return second
+    """The less sure of two ways: a path is as sure as its weakest. A
+    graph from before MIMRY recorded the way has None."""
+    return max(first, second, key=lambda by: BY_RANK.get(by, len(BY_RANK)))
 
 
 def call_rows(hits: list[dict]) -> list[dict]:

@@ -253,7 +253,7 @@ def parse_ts_like(
         exported = "export_statement" in parents
         if kind == "function_declaration":
             add_symbol(_first_identifier(node, source), "function", node, exported)
-        elif kind == "class_declaration":
+        elif kind in ("class_declaration", "abstract_class_declaration"):
             add_symbol(_first_identifier(node, source), "class", node, exported)
         elif kind == "interface_declaration":
             # A receiver's declared type, read by the call resolver.

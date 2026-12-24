@@ -25,6 +25,7 @@ from .core.languages import (
     grammar_failure_reason,
     language_for,
 )
+from .core.receiver_types import RECEIVER_KEYS
 from .core.report import build_manifest, render_report
 from .core.resolve import (
     resolve_calls,
@@ -209,6 +210,8 @@ _REFERENCE_KEYS = (
     "ts_config",
     "groovy_package",
     "types",
+    "bound",
+    "abstract",
     "go_methods",
     "go_interfaces",
 )
@@ -897,7 +900,7 @@ def _build_core_graph(
     graph["edges"] += _import_graph_edges(import_edges, file_id_of)
     # Resolved once: the call resolver reads the bases of each class.
     inheritance = resolve_inheritance(split_refs["inherits"], symbols_by_file, import_edges)
-    declared = {key: split_refs[key] for key in ("types", "go_methods", "go_interfaces")}
+    declared = {key: split_refs[key] for key in RECEIVER_KEYS}
     graph["edges"] += _call_graph_edges(
         calls,
         symbols_by_file,

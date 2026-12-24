@@ -12,6 +12,8 @@ Facts never hold source text beyond the names and forms below.
 from __future__ import annotations
 
 RECEIVER_LANGUAGES = frozenset({"typescript", "tsx", "javascript", "csharp", "java", "go"})
+# The per-file facts the call resolver reads.
+RECEIVER_KEYS = ("types", "bound", "abstract", "go_methods", "go_interfaces")
 
 _FUNCTION_KINDS = frozenset(
     {
@@ -222,6 +224,53 @@ _DECLARATIONS = {
 }
 
 
+def _string(source: bytes, node) -> str:
+    return _text(source, node).strip("\"'`") if node is not None else ""
+
+
+def _last_part(module: str) -> str:
+    """`client` from `./api/client.js` or `example.com/api/client`."""
+    name = module.rstrip("/").rpartition("/")[2]
+    stem, dot, extension = name.rpartition(".")
+    return stem if dot and extension in ("js", "ts", "mjs", "cjs", "jsx", "tsx") else name
+
+
+# Java and C# import types, which the resolver finds by name.
+_BINDING_LANGUAGES = frozenset({"typescript", "tsx", "javascript", "go"})
+
+
+def _bound_names(lang: str, node, source: bytes):
+    """(name, module or object) for each name an import binds."""
+    if lang == "go":
+        if node.type == "import_spec":
+            module = _last_part(_string(source, node.child_by_field_name("path")))
+            alias = node.child_by_field_name("name")
+            yield (_text(source, alias) if alias is not None else module), module
+    elif node.type == "variable_declarator":
+        name, value = node.child_by_field_name("name"), node.child_by_field_name("value")
+        if name is None or name.type != "identifier" or value is None:
+            return
+        if value.type == "call_expression" and _text(source, value).startswith("require("):
+            args = value.child_by_field_name("arguments")
+            if args is not None and args.named_child_count == 1:
+                yield _text(source, name), _last_part(_string(source, args.named_children[0]))
+    elif node.type == "import_statement":
+        module = _last_part(_string(source, node.child_by_field_name("source")))
+        clause = next((c for c in node.named_children if c.type == "import_clause"), None)
+        for part in clause.named_children if clause is not None else ():
+            if part.type == "identifier":
+                yield _text(source, part), module
+            elif part.type == "namespace_import" and part.named_child_count:
+                yield _text(source, part.named_children[0]), module
+            elif part.type == "named_imports":
+                for spec in part.named_children:
+                    name = spec.child_by_field_name("name")
+                    alias = spec.child_by_field_name("alias")
+                    if name is not None:
+                        bound = alias if alias is not None else name
+                        yield _text(source, bound), _text(source, name)
+
+
 def call_receiver(lang: str, node, source: bytes) -> str | None:
     """The receiver form of a call node, or None.
 
@@ -232,6 +281,11 @@ def call_receiver(lang: str, node, source: bytes) -> str | None:
         callee, obj = node.child_by_field_name("function"), None
         if callee is not None and callee.type == "member_access_expression":
             obj = callee.child_by_field_name("expression")
+        elif callee is not None and callee.type == "conditional_access_expression":
+            # `repo?.Find()`. In `a?.b.Find()` the receiver is a chain.
+            if callee.named_children[-1].type != "member_binding_expression":
+                return "?"
+            obj = callee.child_by_field_name("condition")
     elif lang == "go":
         callee = node.child_by_field_name("function")
         obj = callee.child_by_field_name("operand") if callee is not None else None
@@ -281,14 +335,19 @@ def declared_types(lang: str, root, source: bytes) -> dict:
     """The types a file declares, by scope, and the Go method and
     interface facts the resolver needs.
 
-    Returns {"types", "go_methods", "go_interfaces"}, each a list that
-    is empty when the file has none. A type record is {"name", "type",
-    "line_start", "line_end", "field"}. Its scope is the function
-    (locals, parameters) or the class (fields) it sits in; module-level
-    names get the whole file.
+    Returns a list per RECEIVER_KEYS, empty when the file has none. A
+    type record is {"name", "type", "line_start", "line_end", "field"}.
+    Its scope is the function (locals, parameters) or the class (fields)
+    it sits in; module-level names get the whole file. A local with no
+    known type has the type "", so it does not take the type of an outer
+    name; that is kept only for names another record types. "bound" is
+    [name, module or object] for each name an import binds, and
+    "abstract" the names of the abstract classes.
     """
     declare = _DECLARATIONS[lang]
     types: list[dict] = []
+    bound: list[list[str]] = []
+    abstract: list[str] = []
     go_methods: list[dict] = []
     go_interfaces: list[dict] = []
     names: dict[tuple, dict[str, str | None]] = {}
@@ -302,13 +361,15 @@ def declared_types(lang: str, root, source: bytes) -> dict:
             fn = node
         elif node.type in _CLASS_KINDS:
             klass, fn = node, None
+            if _is_abstract(node, source):
+                abstract.append(_text(source, node.child_by_field_name("name")))
         scope_of = {
             False: _span(fn) if fn is not None else file_scope,
             True: _span(klass) if klass is not None else None,
         }
         fn_key = (fn.start_byte, fn.end_byte) if fn is not None else None
         for name, type_name, is_field in declare(node, source, names.get(fn_key, {})):
-            if type_name is None or (is_field and klass is None):
+            if is_field and (type_name is None or klass is None):
                 continue
             # A parameter outside a function is an interface method's
             # signature, not a name in scope.
@@ -322,21 +383,36 @@ def declared_types(lang: str, root, source: bytes) -> dict:
             types.append(
                 {
                     "name": name,
-                    "type": type_name,
+                    "type": type_name or "",
                     "line_start": span[0],
                     "line_end": span[1],
                     "field": is_field,
                 }
             )
+        if lang in _BINDING_LANGUAGES:
+            bound.extend([name, module] for name, module in _bound_names(lang, node, source))
         if lang == "go":
             _go_facts(node, source, go_methods, go_interfaces)
         for child in reversed(node.children):
             stack.append((child, fn, klass))
+    typed = {record["name"] for record in types if record["type"]}
     return {
-        "types": types,
+        "types": [record for record in types if record["name"] in typed],
+        "bound": bound,
+        "abstract": abstract,
         "go_methods": go_methods,
         "go_interfaces": go_interfaces,
     }
+
+
+def _is_abstract(node, source: bytes) -> bool:
+    if node.type == "abstract_class_declaration":
+        return True
+    # Java groups its modifiers in one node, C# has a node for each.
+    return node.type == "class_declaration" and any(
+        child.type in ("modifiers", "modifier") and "abstract" in _text(source, child).split()
+        for child in node.children
+    )
 
 
 def _span(node) -> tuple[int, int]:
