@@ -77,9 +77,15 @@ BRAND_MARK = (
     '<rect x="10" y="3" width="2" height="6" rx="1" fill="url(#mimry-b)"/>'
     '<rect x="13" y="2" width="2" height="12" rx="1" fill="url(#mimry-b)"/></svg>'
 )
-FONTS = (
-    "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600"
-    "&family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap"
+
+# Restores the homepage theme before first paint. Kept out of the
+# template so its braces need no escaping and the line fits the limit.
+THEME_SCRIPT = (
+    "<script>\n"
+    'try { var t = localStorage.getItem("theme");'
+    ' if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; }'
+    " catch (e) {}\n"
+    "</script>"
 )
 
 PAGE = """<!doctype html>
@@ -101,10 +107,10 @@ PAGE = """<!doctype html>
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://raw.githubusercontent.com/jbacalso24/mimry/main/assets/social-preview.png">
 <link rel="icon" href="{favicon}">
+{theme_script}
 <link rel="stylesheet" href="../guide.css">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="{fonts}" rel="stylesheet">
+<link rel="preload" href="../fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/space-mono.woff2" as="font" type="font/woff2" crossorigin>
 <script type="application/ld+json">
 {json_ld}
 </script>
@@ -291,8 +297,8 @@ def render(markdown: str) -> str:
         description=DESCRIPTION,
         url=URL,
         favicon=FAVICON,
+        theme_script=THEME_SCRIPT,
         brand_mark=BRAND_MARK,
-        fonts=FONTS,
         json_ld=json_ld,
         lede=lede,
         jump=jump,

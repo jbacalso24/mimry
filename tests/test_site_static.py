@@ -137,9 +137,9 @@ def test_sitemap_lists_each_canonical_and_llms_with_current_lastmod() -> None:
         )
         for item in tree.findall("sm:url", namespace)
     }
-    expected = {BASE + key: "2026-10-10" for key in PAGES} | {BASE + "llms.txt": "2026-10-10"}
+    expected = {BASE + key: "2026-12-24" for key in PAGES} | {BASE + "llms.txt": "2026-12-24"}
     # The changelog changes with each release, so it has its own date.
-    expected[BASE + "changelog/"] = "2026-10-13"
+    expected[BASE + "changelog/"] = "2026-12-24"
     assert entries == expected
 
 
