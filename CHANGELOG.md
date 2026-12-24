@@ -2,6 +2,43 @@
 
 Notable user-facing changes are recorded here. MIMRY is pre-1.0; compatibility changes may still occur, but the supported release floor is tested before a release is tagged.
 
+## 0.10.0 - 2026-12-25
+
+### Upgrade notes
+
+- The first query after upgrading rebuilds the index, because calls are now stored with how each one was resolved.
+- `mimry callers`, `callees` and `impact` can list fewer rows than before.
+  A call that only shared a name with a function no longer links to it ([#706](https://github.com/jbacalso24/mimry/pull/706)).
+
+### New features
+
+- Calls go by the type of the receiver, not only by the name ([#706](https://github.com/jbacalso24/mimry/pull/706)).
+  `self.repo.find()` links to the `find` of the class `repo` is declared as, in Python, TypeScript, JavaScript, C#, Java and Go.
+  It follows `super`, base classes in other files, module aliases, and names re-exported through `__init__.py` or `index.ts`.
+  A call through an interface or an abstract class links to the classes that implement it, up to five.
+- `mimry callers`, `callees`, `impact` and `path` mark a row `(name only)` when the receiver's type could not be read and only the name matched ([#706](https://github.com/jbacalso24/mimry/pull/706)).
+  `--json` and the MCP tools add `resolved_by`: `type`, `scope`, `import` or `name`.
+- `mimry impact --base origin/main` shows what a whole branch can break: every symbol it changed, their callers and the tests to run ([#706](https://github.com/jbacalso24/mimry/pull/706)).
+- `mimry outline <file>` lists a file's symbols with their line ranges, so an agent can read one part instead of the whole file ([#706](https://github.com/jbacalso24/mimry/pull/706)).
+  It is also the MCP tool `mimry_outline`, in the full tool set.
+- Context packs list the tests that exercise the symbols they name ([#680](https://github.com/jbacalso24/mimry/pull/680)).
+- The `Why:` line of each file in a context pack names the evidence: the symbols it has, what it calls, and the words it matches ([#682](https://github.com/jbacalso24/mimry/pull/682)).
+- `mimry stats` shows the share of searches that went through MIMRY ([#681](https://github.com/jbacalso24/mimry/pull/681)).
+- The search hook answers PowerShell searches, and reads `-g`, `--glob`, `--include` and `--exclude` ([#679](https://github.com/jbacalso24/mimry/pull/679)).
+
+### Security
+
+- Passwords in connection strings, `Password=` or `Pwd=` between semicolons, are redacted in code files, and a config file that holds one is left out of the index ([#685](https://github.com/jbacalso24/mimry/pull/685)).
+- Passwords passed to `mysql` with `--password` or `-p` are redacted ([#683](https://github.com/jbacalso24/mimry/pull/683)).
+
+### Fixes
+
+- `mimry impact`, `callers` and `callees` can pick a FastAPI endpoint again; they asked for a line number and then refused it ([#706](https://github.com/jbacalso24/mimry/pull/706)).
+- A Python file with a very long expression no longer stops the whole index ([#706](https://github.com/jbacalso24/mimry/pull/706)).
+- TypeScript interfaces and abstract classes are in the index, so `mimry symbol` finds them ([#706](https://github.com/jbacalso24/mimry/pull/706)).
+- The session rules, MCP instructions, skill and always-on block now give agents the same MIMRY rules ([#678](https://github.com/jbacalso24/mimry/pull/678)).
+- `mimry install` says what its hooks do, and no longer treats another tool's hook with a similar name as its own ([#683](https://github.com/jbacalso24/mimry/pull/683)).
+
 ## 0.9.0 - 2026-11-05
 
 ### Upgrade notes

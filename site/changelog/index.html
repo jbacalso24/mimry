@@ -41,11 +41,31 @@ try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") 
 <p class="breadcrumb"><a href="../">MIMRY</a> / Changelog</p>
 <h1>Changelog</h1>
 <p class="lede">Notable user-facing changes are recorded here. MIMRY is pre-1.0; compatibility changes may still occur, but the supported release floor is tested before a release is tagged.</p>
-<nav class="jump" aria-label="Jump to a release"><span>Jump to</span><a href="#v0.9.0">0.9.0</a><a href="#v0.8.4">0.8.4</a><a href="#v0.8.3">0.8.3</a><a href="#v0.8.2">0.8.2</a><a href="#v0.8.1">0.8.1</a><a href="#v0.8.0">0.8.0</a><a href="#v0.7.0">0.7.0</a><a href="#v0.6.4">0.6.4</a><a href="#v0.6.3">0.6.3</a><a href="#v0.6.2">0.6.2</a><a href="#v0.6.1">0.6.1</a><a href="#v0.6.0">0.6.0</a><a href="#v0.5.0">0.5.0</a><a href="#v0.4.1">0.4.1</a><a href="#v0.4.0">0.4.0</a><a href="#v0.3.4">0.3.4</a><a href="#v0.3.3">0.3.3</a><a href="#v0.3.2">0.3.2</a><a href="#v0.3.1">0.3.1</a><a href="#v0.3.0">0.3.0</a><a href="#v0.2.1">0.2.1</a><a href="#v0.2.0">0.2.0</a><a href="#v0.1.0">0.1.0</a></nav>
+<nav class="jump" aria-label="Jump to a release"><span>Jump to</span><a href="#v0.10.0">0.10.0</a><a href="#v0.9.0">0.9.0</a><a href="#v0.8.4">0.8.4</a><a href="#v0.8.3">0.8.3</a><a href="#v0.8.2">0.8.2</a><a href="#v0.8.1">0.8.1</a><a href="#v0.8.0">0.8.0</a><a href="#v0.7.0">0.7.0</a><a href="#v0.6.4">0.6.4</a><a href="#v0.6.3">0.6.3</a><a href="#v0.6.2">0.6.2</a><a href="#v0.6.1">0.6.1</a><a href="#v0.6.0">0.6.0</a><a href="#v0.5.0">0.5.0</a><a href="#v0.4.1">0.4.1</a><a href="#v0.4.0">0.4.0</a><a href="#v0.3.4">0.3.4</a><a href="#v0.3.3">0.3.3</a><a href="#v0.3.2">0.3.2</a><a href="#v0.3.1">0.3.1</a><a href="#v0.3.0">0.3.0</a><a href="#v0.2.1">0.2.1</a><a href="#v0.2.0">0.2.0</a><a href="#v0.1.0">0.1.0</a></nav>
+<article class="release" id="v0.10.0">
+<header class="release-meta">
+<h2>0.10.0</h2>
+<p class="release-date"><time datetime="2026-12-25">25 Dec 2026</time> <span class="tag">Latest</span></p>
+<ul class="release-links">
+<li><a href="https://github.com/jbacalso24/mimry/releases/tag/v0.10.0">Release notes on GitHub</a></li>
+<li><a href="https://pypi.org/project/mimry/0.10.0/">PyPI</a></li>
+</ul>
+</header>
+<div class="release-notes">
+<h3>Upgrade notes</h3>
+<ul><li>The first query after upgrading rebuilds the index, because calls are now stored with how each one was resolved.</li><li><code>mimry callers</code>, <code>callees</code> and <code>impact</code> can list fewer rows than before. A call that only shared a name with a function no longer links to it (<a href="https://github.com/jbacalso24/mimry/pull/706">#706</a>).</li></ul>
+<h3>New features</h3>
+<ul><li>Calls go by the type of the receiver, not only by the name (<a href="https://github.com/jbacalso24/mimry/pull/706">#706</a>). <code>self.repo.find()</code> links to the <code>find</code> of the class <code>repo</code> is declared as, in Python, TypeScript, JavaScript, C#, Java and Go. It follows <code>super</code>, base classes in other files, module aliases, and names re-exported through <code>__init__.py</code> or <code>index.ts</code>. A call through an interface or an abstract class links to the classes that implement it, up to five.</li><li><code>mimry callers</code>, <code>callees</code>, <code>impact</code> and <code>path</code> mark a row <code>(name only)</code> when the receiver's type could not be read and only the name matched (<a href="https://github.com/jbacalso24/mimry/pull/706">#706</a>). <code>--json</code> and the MCP tools add <code>resolved_by</code>: <code>type</code>, <code>scope</code>, <code>import</code> or <code>name</code>.</li><li><code>mimry impact --base origin/main</code> shows what a whole branch can break: every symbol it changed, their callers and the tests to run (<a href="https://github.com/jbacalso24/mimry/pull/706">#706</a>).</li><li><code>mimry outline &lt;file&gt;</code> lists a file's symbols with their line ranges, so an agent can read one part instead of the whole file (<a href="https://github.com/jbacalso24/mimry/pull/706">#706</a>). It is also the MCP tool <code>mimry_outline</code>, in the full tool set.</li><li>Context packs list the tests that exercise the symbols they name (<a href="https://github.com/jbacalso24/mimry/pull/680">#680</a>).</li><li>The <code>Why:</code> line of each file in a context pack names the evidence: the symbols it has, what it calls, and the words it matches (<a href="https://github.com/jbacalso24/mimry/pull/682">#682</a>).</li><li><code>mimry stats</code> shows the share of searches that went through MIMRY (<a href="https://github.com/jbacalso24/mimry/pull/681">#681</a>).</li><li>The search hook answers PowerShell searches, and reads <code>-g</code>, <code>--glob</code>, <code>--include</code> and <code>--exclude</code> (<a href="https://github.com/jbacalso24/mimry/pull/679">#679</a>).</li></ul>
+<h3>Security</h3>
+<ul><li>Passwords in connection strings, <code>Password=</code> or <code>Pwd=</code> between semicolons, are redacted in code files, and a config file that holds one is left out of the index (<a href="https://github.com/jbacalso24/mimry/pull/685">#685</a>).</li><li>Passwords passed to <code>mysql</code> with <code>--password</code> or <code>-p</code> are redacted (<a href="https://github.com/jbacalso24/mimry/pull/683">#683</a>).</li></ul>
+<h3>Fixes</h3>
+<ul><li><code>mimry impact</code>, <code>callers</code> and <code>callees</code> can pick a FastAPI endpoint again; they asked for a line number and then refused it (<a href="https://github.com/jbacalso24/mimry/pull/706">#706</a>).</li><li>A Python file with a very long expression no longer stops the whole index (<a href="https://github.com/jbacalso24/mimry/pull/706">#706</a>).</li><li>TypeScript interfaces and abstract classes are in the index, so <code>mimry symbol</code> finds them (<a href="https://github.com/jbacalso24/mimry/pull/706">#706</a>).</li><li>The session rules, MCP instructions, skill and always-on block now give agents the same MIMRY rules (<a href="https://github.com/jbacalso24/mimry/pull/678">#678</a>).</li><li><code>mimry install</code> says what its hooks do, and no longer treats another tool's hook with a similar name as its own (<a href="https://github.com/jbacalso24/mimry/pull/683">#683</a>).</li></ul>
+</div>
+</article>
 <article class="release" id="v0.9.0">
 <header class="release-meta">
 <h2>0.9.0</h2>
-<p class="release-date"><time datetime="2026-11-05">5 Nov 2026</time> <span class="tag">Latest</span></p>
+<p class="release-date"><time datetime="2026-11-05">5 Nov 2026</time></p>
 <ul class="release-links">
 <li><a href="https://github.com/jbacalso24/mimry/releases/tag/v0.9.0">Release notes on GitHub</a></li>
 <li><a href="https://pypi.org/project/mimry/0.9.0/">PyPI</a></li>
