@@ -1406,10 +1406,17 @@ def test_python_self_never_reaches_a_module_function(tmp_path, monkeypatch):
 
 
 def test_python_long_expression_does_not_stop_the_index(tmp_path, monkeypatch):
+    # Python 3.11 cannot parse this chain at all; later versions can.
     chain = " + ".join(["'a'"] * 3000)
-    source = f"def deep():\n    return 1\n\n\nBIG = {chain}\n\n\ndef after():\n    return deep()\n"
-    graph = _index(tmp_path, monkeypatch, {"deep.py": source})
-    assert _names(_calls(graph, "after")) == {("deep.py", "deep")}
+    graph = _index(
+        tmp_path,
+        monkeypatch,
+        {
+            "deep.py": f"def deep():\n    return 1\n\n\nBIG = {chain}\n",
+            "app.py": "from deep import deep\n\n\ndef go():\n    return deep()\n",
+        },
+    )
+    assert _names(_calls(graph, "go")) == {("deep.py", "deep")}
 
 
 TS_CLIENT = """export function get(key: string) { return key }

@@ -50,6 +50,7 @@ ALL_TOOL_NAMES = [
     "mimry_explain",
     "mimry_path",
     "mimry_impact",
+    "mimry_outline",
     "mimry_why",
     "mimry_history",
     "mimry_feedback",

@@ -207,7 +207,7 @@ def fastapi_endpoint_facts(
         return []
     try:
         tree = ast.parse(source)
-    except SyntaxError:
+    except (SyntaxError, RecursionError, MemoryError):
         return []
     app_names: set[str] = set()
     router_names: set[str] = {"router"}
@@ -582,7 +582,7 @@ def alembic_migration(source: str) -> dict | None:
 
     try:
         tree = ast.parse(source)
-    except SyntaxError:
+    except (SyntaxError, RecursionError, MemoryError):
         return None
 
     has_import = False

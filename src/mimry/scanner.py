@@ -804,7 +804,7 @@ def _python_type_name(node: ast.expr | None) -> str | None:
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         try:
             node = ast.parse(node.value, mode="eval").body
-        except SyntaxError:
+        except (SyntaxError, RecursionError, MemoryError):
             return None
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
         sides = [s for s in (node.left, node.right) if not _is_none_literal(s)]
@@ -1324,7 +1324,8 @@ def adapt(
                 if isinstance(node, ast.ClassDef) and _python_is_abstract(node):
                     references.setdefault("abstract", []).append(node.name)
             references["types"] = _python_types(tree)
-        except SyntaxError as e:
+        except (SyntaxError, RecursionError, MemoryError) as e:
+            # The last two: Python's own parser on a very deep nesting.
             f = file_record(
                 path, root, "python-ast", f"parse_error:{e.__class__.__name__}", hint, snapshot
             )
