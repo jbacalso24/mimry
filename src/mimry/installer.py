@@ -177,7 +177,7 @@ _REFERENCES: dict[str, str] = {
         """  relations \"callers\" or \"callees\" lists the calls around a symbol; each """
         """result's `confidence` is `EXTRACTED` or `INFERRED`; check INFERRED ones first\n"""
         """- `mimry_path(source, target, root?)`\n"""
-        """- `mimry_impact(target?, file?, changed?, depth?, root?)`\n"""
+        """- `mimry_impact(target?, file?, changed?, base?, depth?, root?)`\n"""
         """- `mimry_why(surface, query, root?, limit?)`\n"""
         """\n"""
         """Feedback/tooling tools:\n"""

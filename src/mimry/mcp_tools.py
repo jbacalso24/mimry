@@ -880,6 +880,7 @@ def mimry_impact(
     depth: int = 3,
     root: str | None = None,
     line: int | None = None,
+    base: str | None = None,
 ) -> dict[str, Any]:
     """What a change touches: callers, importers, referencing files and
     tests to run.
@@ -887,6 +888,8 @@ def mimry_impact(
     target is a symbol name (file picks one when several share it, and
     line picks by the line it starts on or spans) or a repo-relative
     file path. changed=True uses the working tree against HEAD instead.
+    base=REF uses the working tree against the merge base of REF and
+    HEAD instead, uncommitted work included.
     depth is 1 to 5, how many calls back to follow.
     """
     if not 1 <= depth <= IMPACT_MAX_DEPTH:
@@ -909,6 +912,7 @@ def mimry_impact(
         changed=changed,
         depth=depth,
         line=line,
+        base=sanitize_query(base) if base is not None else None,
     )
     return sanitize_data(payload)
 

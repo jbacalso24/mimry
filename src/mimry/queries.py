@@ -1420,13 +1420,19 @@ _OPEN_END = 10**9
 
 
 def impact_usage(
-    target: str | None, file: str | None, changed: bool, line: int | None = None
+    target: str | None,
+    file: str | None,
+    changed: bool,
+    line: int | None = None,
+    base: str | None = None,
 ) -> str | None:
     """Why these arguments cannot go together, or None when they can."""
-    if changed and (target or file or line is not None):
-        return "Pass a symbol or file, or --changed, not both."
-    if not changed and not target:
-        return "Name a symbol or file to check, or pass --changed."
+    if changed and base is not None:
+        return "Pass --changed or --base, not both."
+    if (changed or base is not None) and (target or file or line is not None):
+        return "Pass a symbol or file, or --changed or --base, not both."
+    if not changed and base is None and not target:
+        return "Name a symbol or file to check, or pass --changed or --base."
     return None
 
 
@@ -1446,11 +1452,30 @@ def _git_stdout(root: Path, *args: str) -> str | None:
     return done.stdout if done.returncode == 0 else None
 
 
-def _working_tree_changes(root: Path) -> dict | None:
-    """Changed paths against HEAD, with each file's changed line ranges
-    on the new side. None when git cannot make that comparison."""
-    names = _git_stdout(root, "diff", "HEAD", "--relative", "--name-only")
-    diff = _git_stdout(root, "diff", "HEAD", "--relative", "-U0", "--no-color", "--no-ext-diff")
+def _merge_base(root: Path, ref: str) -> tuple[str, tuple[str, str] | None]:
+    """The commit ``ref`` and HEAD share, as (sha, None), or as
+    ("", (code, message)) when ``ref`` is unknown or shares no history.
+    """
+    commit = _git_stdout(
+        root, "rev-parse", "--verify", "--quiet", "--end-of-options", f"{ref}^{{commit}}"
+    )
+    if commit is None:
+        message = f'No commit, branch or tag named "{ref}".'
+        if _git_stdout(root, "rev-parse", "--verify", "--quiet", f"origin/{ref}^{{commit}}"):
+            message += f" Did you mean origin/{ref}?"
+        return "", ("unknown_ref", message)
+    base = _git_stdout(root, "merge-base", commit.strip(), "HEAD")
+    if base is None:
+        return "", ("no_merge_base", f'No common ancestor between "{ref}" and HEAD.')
+    return base.strip(), None
+
+
+def _working_tree_changes(root: Path, since: str = "HEAD") -> dict | None:
+    """Changed paths against ``since``, with each file's changed line
+    ranges on the new side. None when git cannot make that comparison.
+    """
+    names = _git_stdout(root, "diff", since, "--relative", "--name-only")
+    diff = _git_stdout(root, "diff", since, "--relative", "-U0", "--no-color", "--no-ext-diff")
     untracked = _git_stdout(root, "ls-files", "--others", "--exclude-standard")
     if names is None or diff is None or untracked is None:
         return None
@@ -1755,12 +1780,14 @@ def impact_payload(
     changed: bool,
     depth: int,
     line: int | None = None,
+    base: str | None = None,
 ) -> dict:
     """What a change touches, for ``mimry impact`` and MCP alike.
 
     ``target`` is a symbol name (narrowed by ``file`` and ``line``) or a
     repo-relative file path; ``changed`` uses the working tree against
-    HEAD instead.
+    HEAD instead, and ``base`` the working tree against the merge base
+    of that ref and HEAD.
     Callers are followed ``depth`` calls back. Importers are the files
     that import a target file directly. Tests are the test files among
     the callers and importers. With ``changed``, a file whose changed
@@ -1777,7 +1804,7 @@ def impact_payload(
         "test_command": None,
         "summary": "",
     }
-    usage = impact_usage(target, file, changed, line)
+    usage = impact_usage(target, file, changed, line, base)
     if usage:
         return _impact_error(payload, "usage", usage)
     file, line = split_file_line(file, line)
@@ -1794,17 +1821,24 @@ def impact_payload(
 
     # Each pick is (path, symbol record) for one target symbol.
     picks: list[tuple[str, dict]] = []
-    if changed:
-        changes = _working_tree_changes(root)
+    if changed or base is not None:
+        since = "HEAD"
+        if base is not None:
+            since, miss = _merge_base(root, base)
+            if miss:
+                return _impact_error(payload, *miss)
+        changes = _working_tree_changes(root, since)
         if changes is None:
             message = (
-                "Git could not compare the working tree with HEAD, so there is nothing to check"
+                f"Git could not compare the working tree with {since}, "
+                "so there is nothing to check"
             )
             return _impact_error(payload, "no_git", message)
         touched = changes["names"] | (changes["untracked"] & indexed)
         if not touched:
             # An answer, not a failure: there is nothing to check.
-            payload.update(summary=NO_CHANGES_MESSAGE, no_changes=True)
+            message = NO_CHANGES_MESSAGE if base is None else f"No changes since {base}."
+            payload.update(summary=message, no_changes=True)
             return payload
         for rel in sorted(touched):
             syms = _targetable(symbols_by_path.get(rel, []))
@@ -1817,7 +1851,8 @@ def impact_payload(
                 for sym, start, end in _symbol_spans(syms)
                 if any(start <= hi and lo <= end for lo, hi in ranges)
             ]
-        target_files, label = touched, "The working tree"
+        target_files = touched
+        label = "The working tree" if base is None else f"Changes since {base}"
     elif not file and line is None and (rel := normalize_file_filter(target, root)) in indexed:
         picks = _file_picks(symbols_by_path, rel) + _file_sql_objects(fresh, rel)
         target_files, label = {rel}, rel
@@ -2008,6 +2043,7 @@ def run_impact(a):
         changed=a.changed,
         depth=a.depth,
         line=getattr(a, "line", None),
+        base=sanitize_query(a.base) if getattr(a, "base", None) is not None else None,
     )
     if getattr(a, "json", False):
         print(json.dumps(payload, indent=2, sort_keys=True))

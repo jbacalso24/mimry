@@ -457,6 +457,12 @@ def build_parser():
         help="Use the symbols and files changed in the working tree against HEAD, instead",
     )
     s.add_argument(
+        "--base",
+        metavar="REF",
+        help="Use the symbols and files changed since REF's merge base with HEAD, instead,"
+        " including uncommitted work",
+    )
+    s.add_argument(
         "--file",
         help="Keep only the symbol defined in this file, when the name is shared"
         " (path:N also picks a line)",
