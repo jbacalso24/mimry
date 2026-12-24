@@ -202,6 +202,7 @@ Each agent's files, the [install options](docs/agents.md#install-options) and [m
 mimry preflight "<task>"            # list the files and lines to read first, and write a context pack
 mimry find "<query>"                # rank files for a query
 mimry symbol <name>                 # find where a function, class or heading is defined
+mimry outline <file>                # list a file's symbols with their line ranges, without reading it
 mimry callers <name>                # list the functions that call a function, from the graph
 mimry callees <name>                # list the functions a function calls, from the graph
 mimry related "<query>"             # list files connected through imports and calls

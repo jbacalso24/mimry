@@ -55,6 +55,7 @@ from mimry.queries import (
     calls_payload,
     explain_payload,
     impact_payload,
+    outline_payload,
     oversized_message,
     path_payload,
     run_path,
@@ -915,6 +916,18 @@ def mimry_impact(
         base=sanitize_query(base) if base is not None else None,
     )
     return sanitize_data(payload)
+
+
+@tool
+@_state_guard
+@_index_operation(refresh=True)
+def mimry_outline(file: str, root: str | None = None) -> dict[str, Any]:
+    """A file's symbols in line order, nested by line span, with their
+    line ranges. Read from the index; the file itself is not opened.
+    """
+    root_path = _root(root)
+    ptr = require(root_path)
+    return sanitize_data(outline_payload(root_path, ptr, sanitize_query(file)))
 
 
 @tool

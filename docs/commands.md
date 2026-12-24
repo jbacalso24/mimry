@@ -19,6 +19,7 @@ Add `--verbose` (`-v`) to any command for paths, scores, and raw ranking reasons
 | `mimry callers <name>` | Functions that call a function, from the graph (`--depth` follows the chain up to 3 calls, `--file` picks one of several, `--line N` picks the symbol that starts on line N or spans it, `--file path:N` does the same, `--json` for tools) |
 | `mimry callees <name>` | Functions that a function calls, with the same options |
 | `mimry impact <name-or-path>` | What a change touches: callers by depth, the files that import it, and the tests to run (`--changed` checks the working tree against HEAD, `--base REF` checks it against the merge base of REF and HEAD, `--depth` follows up to 5 calls, `--file` and `--line` pick one of several as for `callers`, `--json` for tools) |
+| `mimry outline <file>` | A file's symbols in line order, nested by line span, with their line ranges, read from the index so the file is not opened (`--json` for tools) |
 | `mimry history "<query>"` | Find the commits that added, removed or renamed files matching a query (`--limit N`, `--json` for tools) |
 | `mimry why <file> --query "<task>"` | Why a file ranks for a query |
 | `mimry route "<task>"` | Recommend an agent role (`--json` for tools) |

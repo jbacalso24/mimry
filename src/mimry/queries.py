@@ -2059,6 +2059,91 @@ def _impact_exit_code(payload: dict) -> int:
     return 2 if error["code"] == "usage" else 1
 
 
+def outline_payload(root: Path, ptr: dict, file: str) -> dict:
+    """A file's symbols in line order, nested by line span, for
+    ``mimry outline`` and MCP alike. It reads the index, never the file.
+    """
+    fresh = index_freshness(root, ptr)
+    payload: dict = {"path": None, "language": None, "symbols": []}
+    wanted = normalize_file_filter(file, root)
+    paths = sorted(f["rel_path"] for f in fresh["files"])
+    matches = [p for p in paths if p == wanted] or [p for p in paths if p.endswith("/" + wanted)]
+    if not matches:
+        miss = _unindexed_file_error(file, root, fresh)
+        payload["error"] = {
+            "code": miss["code"],
+            "message": miss["message"],
+            "suggestions": miss["suggestions"],
+        }
+        return payload
+    if len(matches) > 1:
+        message = f"{file} matches {ui.count(len(matches), 'indexed file')}."
+        payload["error"] = {"code": "ambiguous_file", "message": message, "candidates": matches}
+        return payload
+    rel = payload["path"] = matches[0]
+    file_id = next(f["file_id"] for f in fresh["files"] if f["rel_path"] == rel)
+    file_syms = [s for s in fresh["symbols"] if s.get("file_id") == file_id]
+    payload["language"] = next((s["language"] for s in file_syms if s.get("language")), None)
+    # Non-code kinds are kept only for a file with no code, such as SQL.
+    if any(s.get("kind") not in NON_CODE_KINDS for s in file_syms):
+        file_syms = [
+            s for s in file_syms if s.get("kind") not in NON_CODE_KINDS or s["kind"] == "heading"
+        ]
+    # An adapter's symbol repeats the parser's (#695): one row each.
+    chosen: dict[tuple, dict] = {}
+    for sym in sorted(_targetable(file_syms), key=lambda s: symbol_selection_key(s, rel)):
+        chosen.setdefault((sym["name"], sym.get("line_start")), sym)
+    spans = sorted(_symbol_spans(list(chosen.values())), key=lambda t: (t[1], -t[2], t[0]["name"]))
+    enclosing: list[int] = []
+    for sym, start, end in spans:
+        while enclosing and enclosing[-1] < start:
+            enclosing.pop()
+        payload["symbols"].append(
+            {
+                "name": sym["name"],
+                "kind": sym["kind"],
+                "line_start": start,
+                "line_end": None if end == _OPEN_END else end,
+                "depth": len(enclosing),
+            }
+        )
+        enclosing.append(end)
+    return payload
+
+
+def _print_outline(payload: dict) -> None:
+    error = payload.get("error")
+    if error:
+        print(error["message"])
+        if error.get("candidates"):
+            ui.table([(c,) for c in error["candidates"]], indent=4)
+        elif error.get("suggestions"):
+            ui.detail("Did you mean:")
+            ui.table([(c,) for c in error["suggestions"]], indent=4)
+        return
+    symbols = payload["symbols"]
+    if not symbols:
+        print(f"No symbols in {payload['path']}.")
+        return
+    print(f"{payload['path']} ({ui.count(len(symbols), 'symbol')})")
+    print()
+    for row in symbols:
+        span = f"{row['line_start']}-{row['line_end']}" if row["line_end"] else row["line_start"]
+        print(f"{'  ' * (row['depth'] + 1)}{row['kind']} {row['name']}  {span}")
+
+
+def run_outline(a):
+    """The file outline, for a caller that holds the index lock."""
+    root = Path(a.root).resolve()
+    ptr = require(root)
+    payload = outline_payload(root, ptr, sanitize_query(a.file))
+    if getattr(a, "json", False):
+        print(json.dumps(payload, indent=2, sort_keys=True))
+    else:
+        _print_outline(payload)
+    return 1 if "error" in payload else 0
+
+
 def _indexed_as(surface: str, rel_path: str) -> bool:
     """Whether a why surface names this indexed path."""
     needle = surface.replace("\\", "/").lower()

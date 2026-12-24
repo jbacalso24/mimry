@@ -90,6 +90,7 @@ from .queries import (
     print_verification,
     run_explain,
     run_impact,
+    run_outline,
     run_path,
     run_preflight,
     run_why,
@@ -956,6 +957,12 @@ def cmd_path(a):
 @_index_reader
 def cmd_impact(a):
     return run_impact(a)
+
+
+@_fresh_index
+@_index_reader
+def cmd_outline(a):
+    return run_outline(a)
 
 
 HISTORY_PATHS_SHOWN = 8
