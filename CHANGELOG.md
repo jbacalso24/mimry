@@ -29,6 +29,7 @@ Notable user-facing changes are recorded here. MIMRY is pre-1.0; compatibility c
 ### Security
 
 - Passwords in connection strings, `Password=` or `Pwd=` between semicolons, are redacted in code files, and a config file that holds one is left out of the index ([#685](https://github.com/jbacalso24/mimry/pull/685)).
+- pypdf is now required at 7.2.0 or later, which fixes a flaw that let a crafted PDF use a lot of memory while indexing, CVE-2026-150312 ([#707](https://github.com/jbacalso24/mimry/issues/707)).
 - Passwords passed to `mysql` with `--password` or `-p` are redacted ([#683](https://github.com/jbacalso24/mimry/pull/683)).
 
 ### Fixes
