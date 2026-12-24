@@ -1397,6 +1397,9 @@ def _append_call(results: list[dict], file_path: str, caller: dict | None, targe
 # method of the receiver's declared type, through that type's bases,
 # and for an interface through its implementers. A receiver whose type
 # is unknown reaches methods only, never a module-level function.
+# How a call reached its target, surest first. Rows and edges carry it
+# as resolved_by.
+BY_RANK = {"type": 0, "scope": 1, "import": 2, "name": 3}
 _TYPE_KINDS = frozenset(("class", "interface", "type", "enum", "struct", "record"))
 _BASE_DEPTH = 5
 _REEXPORT_DEPTH = 3
@@ -1494,6 +1497,9 @@ class _Receivers:
                 key = (posixpath.dirname(path), entry["name"])
                 self.go_interfaces[key] = set(entry["methods"])
 
+        # Walks of the class graph, memoized: many calls share a class.
+        self._bases_memo: dict[tuple, list] = {}
+        self._implementers_memo: dict[tuple, list] = {}
         self.bases: dict[tuple, list[tuple]] = {}
         self.children: dict[tuple, list[tuple]] = {}
         for edge in inheritance:
@@ -1582,6 +1588,12 @@ class _Receivers:
     def _bases_of(self, file: str, cls: dict, confidence: str) -> list[tuple[str, dict, str]]:
         """The classes ``cls`` inherits from, nearest first, as (file,
         class, confidence). Cycle safe, up to _BASE_DEPTH levels."""
+        key = (file, cls["name"], cls.get("line_start"), confidence)
+        if key not in self._bases_memo:
+            self._bases_memo[key] = self._walk_bases(file, cls, confidence)
+        return self._bases_memo[key]
+
+    def _walk_bases(self, file: str, cls: dict, confidence: str) -> list[tuple[str, dict, str]]:
         found = []
         seen = {(file, cls["name"])}
         frontier = [(file, cls, confidence)]
@@ -1595,7 +1607,10 @@ class _Receivers:
                     base = self._one_type(base_file, base_name)
                     if base is None:
                         continue
-                    link = "EXTRACTED" if level == base_conf == "EXTRACTED" else "INFERRED"
+                    # A base reached by an EXTRACTED import is as sure
+                    # as a same-file one.
+                    exact_base = base_conf == "EXTRACTED" or base_file in self.exact.get(path, ())
+                    link = "EXTRACTED" if level == "EXTRACTED" and exact_base else "INFERRED"
                     found.append((base_file, base, link))
                     next_frontier.append((base_file, base, link))
             frontier = next_frontier
@@ -1632,10 +1647,16 @@ class _Receivers:
             return name in self.go_interfaces.get(key, ())
         return cls.get("kind") == "interface"
 
-    def _implementers(self, path: str, cls: dict, name: str) -> list[tuple[str, dict]]:
+    def _implementers(self, path: str, cls: dict) -> list[tuple[str, dict]]:
         """The types that implement ``cls``: its children by inherits,
         nearest first, or for Go every type whose methods include the
         interface's."""
+        key = (path, cls["name"], cls.get("line_start"))
+        if key not in self._implementers_memo:
+            self._implementers_memo[key] = self._walk_implementers(path, cls)
+        return self._implementers_memo[key]
+
+    def _walk_implementers(self, path: str, cls: dict) -> list[tuple[str, dict]]:
         if language_for(path) == "go":
             key = (posixpath.dirname(path), cls["name"])
             wanted = self.go_interfaces.get(key, set())
@@ -1681,7 +1702,7 @@ class _Receivers:
             return [target] if target else []
         targets = [target] if target else []
         fanned = []
-        for impl_file, impl in self._implementers(owner_file, owner, name):
+        for impl_file, impl in self._implementers(owner_file, owner):
             method = self._find_method(impl_file, impl, "INFERRED", name)
             if method is None or method[0] == target:
                 continue

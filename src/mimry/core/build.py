@@ -4,6 +4,8 @@ import json
 import re
 from collections import defaultdict
 
+from .resolve import BY_RANK
+
 
 class DuplicateIdentityError(ValueError):
     """Raised when duplicate IDs have conflicting field values."""
@@ -110,10 +112,6 @@ def validate_edge_identity(edges: list[dict]) -> list[dict]:
     return sorted(survivors + passthrough, key=raw_edge_sort_key)
 
 
-# How a call reached its target, surest first (see resolve_calls).
-_BY_RANK = {"type": 0, "scope": 1, "import": 2, "name": 3}
-
-
 def canonicalize_edges(edges: list[dict]) -> list[dict]:
     """Deduplicate equivalent edges and return them in total order.
 
@@ -124,7 +122,7 @@ def canonicalize_edges(edges: list[dict]) -> list[dict]:
     Edges that differ in a field other than confidence and resolved_by
     are NOT merged -- they are kept and separated by the total sort key,
     so no genuine conflict is hidden. Two calls that give the same edge
-    by different routes keep the surest route (see _BY_RANK).
+    by different routes keep the surest route (see BY_RANK).
     """
     # Group edges by (source, target, relation)
     groups = {}
@@ -141,7 +139,7 @@ def canonicalize_edges(edges: list[dict]) -> list[dict]:
         group.sort(
             key=lambda e: (
                 e.get("confidence") != "EXTRACTED",
-                _BY_RANK.get(e.get("resolved_by"), len(_BY_RANK)),
+                BY_RANK.get(e.get("resolved_by"), len(BY_RANK)),
                 edge_sort_key(e),
             )
         )

@@ -255,6 +255,9 @@ def parse_ts_like(
             add_symbol(_first_identifier(node, source), "function", node, exported)
         elif kind == "class_declaration":
             add_symbol(_first_identifier(node, source), "class", node, exported)
+        elif kind == "interface_declaration":
+            # A receiver's declared type, read by the call resolver.
+            add_symbol(_first_identifier(node, source), "interface", node, exported)
         elif kind == "method_definition":
             # A method is the real call unit in OO JS/TS. Without it,
             # calls inside a method attribute to the enclosing class and

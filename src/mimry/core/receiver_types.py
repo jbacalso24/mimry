@@ -312,7 +312,7 @@ def declared_types(lang: str, root, source: bytes) -> dict:
                 continue
             # A parameter outside a function is an interface method's
             # signature, not a name in scope.
-            if fn is None and node.type in _PARAMETER_KINDS:
+            if fn is None and node.type in _PARAMETER_KINDS and not is_field:
                 continue
             # A parameter names its function, even as a field, so that
             # `this.x = param` can read its type.
