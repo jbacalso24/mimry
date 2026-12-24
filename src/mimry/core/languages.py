@@ -20,6 +20,7 @@ from .data_files import (
     is_requirements_name,
     loads_jsonc,
 )
+from .receiver_types import RECEIVER_LANGUAGES, call_receiver, declared_types
 from .sql_files import (
     extract_statement,
     new_result,
@@ -3778,11 +3779,7 @@ def extract(path: str | Path, source: str, language: str | None = None) -> dict:
         if category in (None, "calls") and kind in node_types["calls"]:
             call_name = _call_name(lang, node, source)
             if call_name:
-                call = {"name": call_name, "line": _line(node)}
-                receiver = _self_receiver(node, source)
-                if receiver:
-                    call["receiver"] = receiver
-                calls.append(call)
+                calls.append(_call_fact(lang, node, source, call_name))
 
     if lang in ("haskell", "elixir"):
         definitions = _merge_equations(
@@ -3807,10 +3804,29 @@ def extract(path: str | Path, source: str, language: str | None = None) -> dict:
             "status": "parse_error:tree_sitter_has_error",
         }
 
-    return {
+    result = {
         "definitions": definitions,
         "imports": imports,
         "calls": calls,
         "inherits": inherits,
         "status": "ok",
     }
+    if lang in RECEIVER_LANGUAGES:
+        result["receivers"] = declared_types(lang, root_node, source)
+    return result
+
+
+def _call_fact(lang: str, node: Any, source: bytes, name: str) -> dict:
+    """A call with its receiver.
+
+    self, this and cls are the receiver key. Other receivers get `on`,
+    in the receiver languages only."""
+    call = {"name": name, "line": _line(node)}
+    receiver = _self_receiver(node, source)
+    if receiver:
+        call["receiver"] = receiver
+    elif lang in RECEIVER_LANGUAGES:
+        on = call_receiver(lang, node, source)
+        if on:
+            call["on"] = on
+    return call

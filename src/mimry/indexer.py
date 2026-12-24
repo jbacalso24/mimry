@@ -208,6 +208,9 @@ _REFERENCE_KEYS = (
     "go_module",
     "ts_config",
     "groovy_package",
+    "types",
+    "go_methods",
+    "go_interfaces",
 )
 
 
