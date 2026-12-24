@@ -119,6 +119,10 @@ h1, h2, h3 { text-wrap: balance; }
 p { text-wrap: pretty; }
 a { color: inherit; text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
 @media (hover: hover) and (pointer: fine) { a:hover { text-decoration-thickness: 2px; } }
+button {
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  -webkit-user-select: none; user-select: none;
+}
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
 code, pre, .term { font-family: "JetBrains Mono", ui-monospace, monospace; }
 code { font-size: 0.88em; background: var(--panel); padding: 0.12em 0.38em; border-radius: 5px; }
@@ -174,7 +178,8 @@ h1 {
 .btn {
   font: 600 0.92rem "Schibsted Grotesk", system-ui, sans-serif;
   color: var(--paper); background: var(--ink);
-  border: 0; border-radius: 6px; margin: 5px; padding: 0 16px; cursor: pointer;
+  border: 0; border-radius: 6px; margin: 5px; padding: 0 12px; cursor: pointer;
+  min-width: 88px; /* fits "Selected", so the label can change in place */
   transition: transform 160ms var(--ease-out);
 }
 .btn:active { transform: scale(0.97); }
@@ -211,11 +216,9 @@ h1 {
 .term .row { display: block; }
 .caption { font-size: 0.88rem; color: var(--slate); margin: 12px 0 0; }
 @media (prefers-reduced-motion: no-preference) {
-  .term.is-entering .row { animation: row-in 260ms var(--ease-out) both; animation-delay: calc(var(--i) * 40ms); }
-  .term.is-entering .pick { animation: sweep 520ms var(--ease-out) both; animation-delay: 260ms; }
+  .term.is-entering .pick { animation: sweep 240ms var(--ease-out) both; }
   .term.is-loading .pick { animation: sweep 760ms var(--ease-out) both; animation-delay: 450ms; }
 }
-@keyframes row-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes sweep { from { background-size: 0% 100%; color: #FFFFFF; } to { background-size: 100% 100%; color: #14223A; } }
 
 /* Sections */
@@ -270,6 +273,7 @@ h2 { font-weight: 800; font-size: clamp(1.8rem, 3.4vw, 2.6rem); letter-spacing: 
 }
 .tablist button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--mark); }
 @media (hover: hover) and (pointer: fine) { .tablist button:hover { color: var(--ink); } }
+.tablist button:active { color: var(--ink); }
 .panel { padding: 22px 0 0; }
 .panel pre { background: var(--panel); border-radius: var(--r-ctl); padding: 18px 20px; margin: 0 0 14px; overflow-x: auto; font-size: 0.9rem; }
 .panel pre code { background: none; padding: 0; }
@@ -315,6 +319,7 @@ footer nav { display: flex; flex-wrap: wrap; gap: 24px; }
   .hero { padding-block: 16px 72px; }
   h1 { margin-bottom: 28px; }
   .lede { font-size: 1.12rem; }
+  .install code { padding-inline: 12px; }
   section { padding-block: 64px; }
   .bento { grid-template-columns: minmax(0, 1fr); }
   .c-pack, .c-graph, .c-langs { grid-column: auto; }
@@ -566,21 +571,21 @@ var SAMPLES = [
     ["backend/tests/test_auth.py", "connected to other matches · content matches"]] }
 ];
 var sample = document.getElementById("sample");
-function row(cls, html, i) {
-  return '<span class="row ' + cls + '" style="--i:' + i + '">' + html + "</span>";
+function row(cls, html) {
+  return '<span class="row ' + cls + '">' + html + "</span>";
 }
 function render(s) {
   var rows = [
-    row("cmd", '$ mimry preflight "' + s.task + '"', 0),
-    row("", '<span class="ok">✓</span> Context ready for "' + s.task + '"', 1),
-    row("dim", "  Index is up to date (17 files, indexed just now)", 2),
-    row("dim", "  Context pack: .mimry/mimry-out/context/latest.md", 3),
-    row("", " ", 4),
-    row("", "Start with", 5)
+    row("cmd", '$ mimry preflight "' + s.task + '"'),
+    row("", '<span class="ok">✓</span> Context ready for "' + s.task + '"'),
+    row("dim", "  Index is up to date (17 files, indexed just now)"),
+    row("dim", "  Context pack: .mimry/mimry-out/context/latest.md"),
+    row("", " "),
+    row("", "Start with")
   ];
   s.files.forEach(function (f, n) {
-    rows.push(row("", "   " + (n + 1) + '  <span class="f' + (n ? "" : " pick") + '">' + f[0] + "</span>", 6 + n * 2));
-    rows.push(row("dim", "      " + f[1], 7 + n * 2));
+    rows.push(row("", "   " + (n + 1) + '  <span class="f' + (n ? "" : " pick") + '">' + f[0] + "</span>"));
+    rows.push(row("dim", "      " + f[1]));
   });
   sample.innerHTML = rows.join("");
   sample.classList.remove("is-loading", "is-entering");
@@ -597,9 +602,11 @@ document.querySelectorAll(".task").forEach(function (button) {
 
 document.querySelectorAll("[data-copy]").forEach(function (button) {
   var code = document.getElementById(button.dataset.copy);
+  var timer;
   function flash(label) {
     button.textContent = label;
-    setTimeout(function () { button.textContent = "Copy"; }, 1600);
+    clearTimeout(timer);
+    timer = setTimeout(function () { button.textContent = "Copy"; }, 1600);
   }
   function selectCode() {
     var range = document.createRange();
@@ -624,6 +631,9 @@ function syncThemeButton() {
   var label = isDark() ? "Switch to light mode" : "Switch to dark mode";
   themeButton.setAttribute("aria-label", label);
   themeButton.title = label;
+  document.querySelectorAll('meta[name="theme-color"]').forEach(function (meta) {
+    meta.content = isDark() ? "#0E1828" : "#F5F7F6";
+  });
 }
 themeButton.hidden = false;
 syncThemeButton();
