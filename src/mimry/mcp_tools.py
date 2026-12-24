@@ -55,6 +55,7 @@ from mimry.queries import (
     calls_payload,
     explain_payload,
     impact_payload,
+    outline_payload,
     oversized_message,
     path_payload,
     run_path,
@@ -880,6 +881,7 @@ def mimry_impact(
     depth: int = 3,
     root: str | None = None,
     line: int | None = None,
+    base: str | None = None,
 ) -> dict[str, Any]:
     """What a change touches: callers, importers, referencing files and
     tests to run.
@@ -887,6 +889,8 @@ def mimry_impact(
     target is a symbol name (file picks one when several share it, and
     line picks by the line it starts on or spans) or a repo-relative
     file path. changed=True uses the working tree against HEAD instead.
+    base=REF uses the working tree against the merge base of REF and
+    HEAD instead, uncommitted work included.
     depth is 1 to 5, how many calls back to follow.
     """
     if not 1 <= depth <= IMPACT_MAX_DEPTH:
@@ -909,8 +913,22 @@ def mimry_impact(
         changed=changed,
         depth=depth,
         line=line,
+        base=sanitize_query(base) if base is not None else None,
     )
     return sanitize_data(payload)
+
+
+@tool
+@_state_guard
+@_requires_text("file", "file path", '"src/app.py"')
+@_index_operation(refresh=True)
+def mimry_outline(file: str, root: str | None = None) -> dict[str, Any]:
+    """A file's symbols in line order, nested by line span, with their
+    line ranges. Read from the index; the file itself is not opened.
+    """
+    root_path = _root(root)
+    ptr = require(root_path)
+    return sanitize_data(outline_payload(root_path, ptr, sanitize_query(file)))
 
 
 @tool
