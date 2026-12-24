@@ -1,12 +1,12 @@
 {
-  "canonicalDigest": "ad895506dd00d35fe2607d00e01e23db5ca1f27adce58a9a872181e688d18aed",
-  "contextDigest": "06236e34df81e30f30ced2e4dfff34f032f8ade566a8c98f0c5f07588f31e163",
+  "canonicalDigest": "1cca5bbf7c9933aa8f839d5086fe6b0f407b4b4e51a44300c3f35a395cd9bbdb",
+  "contextDigest": "88079273869a89db085af816b6140c3ebe489ae765b1628564c35d7c8d64e318",
   "contextLines": [
     "# MIMRY Context Pack",
     "## Query",
     "session refresh flow",
     "## Status Summary",
-    "- Index current: 11 files, 22 symbols (indexed <timestamp>)",
+    "- Index current: 11 files, 23 symbols (indexed <timestamp>)",
     "## Summary",
     "MIMRY found 7 relevant file(s). Use this as an agent handoff: read in order, verify source/tests, and avoid unsupported edits.",
     "## Relevant Files",
@@ -106,7 +106,7 @@
       },
       {
         "path": "web/src/lib/payments.ts",
-        "reason": "graph node label match, graph source file match, graph topology boost 15 (degree 2, in a community), intent source boost, corroborated by MIMRY content index; nodes: web/src/lib/payments.ts, redirectToPayment"
+        "reason": "graph node label match, graph source file match, graph topology boost 20 (degree 3, in a community), intent source boost, reached by MIMRY graph relationship, corroborated by MIMRY content index; nodes: web/src/lib/payments.ts, redirectToPayment"
       },
       {
         "path": "docs/auth-design.md",
@@ -188,5 +188,5 @@
       }
     ]
   },
-  "rankingsDigest": "f584bcda5bfe36344909be487ccf243a2bbba76e5a5e8f2fc619d8dddf7e6071"
+  "rankingsDigest": "874211cefde81dc9f232ee712cdec64d80d6b0accd82b9197422b08b57cd8e2a"
 }
