@@ -27,6 +27,7 @@ from ..security import (
     stat_identity,
     text_mentions_ignored_path,
 )
+from .resolve import SYMBOL_KIND_PRIORITY
 
 GRAPH_ARTIFACT_FILES = ("graph.json", "GRAPH_REPORT.md", "manifest.json")
 
@@ -660,6 +661,25 @@ def _starts_or_spans(node: dict, line: int, span_ends: dict[tuple[str, int], int
     return start <= line <= end
 
 
+def _definitions(nodes: list[dict]) -> list[list[dict]]:
+    """Symbol nodes grouped into the definitions they stand for.
+
+    A framework adapter adds its own symbol beside the parser's (a
+    FastAPI endpoint is also a function), so one definition can have two
+    nodes with the same name, file and line (#695). The parser's kind
+    comes first in each group.
+    """
+    groups: dict[tuple, list[dict]] = defaultdict(list)
+    for node in nodes:
+        groups[(_symbol_label(node), node_source_file(node), node.get("line"))].append(node)
+    return [
+        sorted(
+            group, key=lambda n: (SYMBOL_KIND_PRIORITY.get(n.get("kind"), 99), str(n.get("id")))
+        )
+        for group in groups.values()
+    ]
+
+
 def call_lookup(
     graph: dict,
     name: str,
@@ -696,6 +716,9 @@ def call_lookup(
     def by_location(row: dict) -> tuple:
         return (row["path"], row["line"] or 0, row["name"])
 
+    def rows_of(matches: list[dict]) -> list[dict]:
+        return sorted((_symbol_row(d[0]) for d in _definitions(matches)), key=by_location)
+
     targets = [n for n in symbols if _symbol_label(n) == name and in_file(n)]
     if line is not None and targets:
         at_line = [n for n in targets if _starts_or_spans(n, line, span_ends or {})]
@@ -704,24 +727,23 @@ def call_lookup(
         at_line = starts or at_line
         if not at_line:
             payload["line_missed"] = True
-            payload["candidates"] = sorted((_symbol_row(n) for n in targets), key=by_location)
+            payload["candidates"] = rows_of(targets)
             return payload
         targets = at_line
-    if len(targets) > 1:
+    definitions = _definitions(targets)
+    if len(definitions) > 1:
         payload["ambiguous"] = True
-        payload["candidates"] = sorted((_symbol_row(n) for n in targets), key=by_location)
+        payload["candidates"] = rows_of(targets)
         return payload
     if not targets:
         needle = name.lower()
         similar = [n for n in symbols if needle in _symbol_label(n).lower()]
-        payload["candidates"] = sorted((_symbol_row(n) for n in similar), key=by_location)[
-            :_SIMILAR_LIMIT
-        ]
+        payload["candidates"] = rows_of(similar)[:_SIMILAR_LIMIT]
         return payload
 
-    target = targets[0]
-    payload["target"] = _symbol_row(target)
-    hits = call_relations(graph, {str(target["id"])}, relation, depth)
+    target = definitions[0]
+    payload["target"] = _symbol_row(target[0])
+    hits = call_relations(graph, {str(n["id"]) for n in target}, relation, depth)
     rows = call_rows(hits)
     # Files with the most results first, then by path; inside a file by
     # depth, then line.

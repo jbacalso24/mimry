@@ -41,7 +41,7 @@ from .core.artifacts import (
     surface_evidence,
 )
 from .core.languages import EXTENSION_LANGUAGE
-from .core.resolve import BODY_KINDS
+from .core.resolve import BODY_KINDS, symbol_selection_key
 from .freshness import index_freshness
 from .history import history_mentions
 from .indexer import write_index
@@ -1514,13 +1514,15 @@ def _symbol_ends(symbols_by_path: dict[str, list[dict]]) -> dict[tuple[str, int]
     }
 
 
-def _graph_symbol_ids(graph: dict) -> dict[tuple, str]:
-    """Graph symbol node ids, keyed by (path, name, line)."""
-    return {
-        (node_source_file(n), str(n.get("label") or n.get("id")), n.get("line")): str(n["id"])
-        for n in graph.get("nodes") or []
-        if n.get("type") == "symbol" and n.get("id") is not None
-    }
+def _graph_symbol_ids(graph: dict) -> dict[tuple, set[str]]:
+    """Graph symbol node ids, keyed by (path, name, line). A framework
+    adapter's symbol shares its key with the parser's (#695)."""
+    ids: dict[tuple, set[str]] = defaultdict(set)
+    for n in graph.get("nodes") or []:
+        if n.get("type") == "symbol" and n.get("id") is not None:
+            key = (node_source_file(n), str(n.get("label") or n.get("id")), n.get("line"))
+            ids[key].add(str(n["id"]))
+    return ids
 
 
 def _impact_summary(
@@ -1612,14 +1614,14 @@ def _file_sql_objects(fresh: dict, rel: str) -> list[tuple[str, dict]]:
     ]
 
 
-def _picked_ids(ids: dict[tuple, str], picks: list[tuple[str, dict]]) -> set[str]:
+def _picked_ids(ids: dict[tuple, set[str]], picks: list[tuple[str, dict]]) -> set[str]:
     """Graph node ids of picked symbols, found by (path, name, line)."""
     keys = ((rel, sym["name"], sym.get("line_start")) for rel, sym in picks)
-    return {ids[key] for key in keys if key in ids}
+    return {node_id for key in keys for node_id in ids.get(key, ())}
 
 
 def _caller_rows(
-    graph: dict, ids: dict[tuple, str], picks: list[tuple[str, dict]], depth: int
+    graph: dict, ids: dict[tuple, set[str]], picks: list[tuple[str, dict]], depth: int
 ) -> list[dict]:
     """Callers of picked symbols, nearest first, with a test flag."""
     callers = sorted(
@@ -1633,7 +1635,7 @@ def _caller_rows(
 
 def _impact_selection(
     graph: dict,
-    ids: dict[tuple, str],
+    ids: dict[tuple, set[str]],
     picks: list[tuple[str, dict]],
     target_files: set[str],
     depth: int,
@@ -1856,18 +1858,20 @@ def impact_payload(
         ]
         target_files, label = {row["path"]}, row["name"]
 
-    targets = sorted(
-        (
+    # One row per definition: the parser's symbol, not an adapter's
+    # second one for the same function (#695).
+    definitions: dict[tuple, dict] = {}
+    for rel, sym in sorted(picks, key=lambda pick: symbol_selection_key(pick[1], pick[0])):
+        definitions.setdefault(
+            (rel, sym.get("line_start") or 0, sym["name"]),
             {
                 "name": sym["name"],
                 "kind": sym["kind"],
                 "path": rel,
                 "line": sym.get("line_start"),
-            }
-            for rel, sym in picks
-        ),
-        key=lambda t: (t["path"], t["line"] or 0, t["name"]),
-    )
+            },
+        )
+    targets = [definitions[key] for key in sorted(definitions)]
     callers, importers, referencing, tests = _impact_selection(
         graph, ids, picks, target_files, depth
     )

@@ -16,3 +16,8 @@ plugins/** text eol=lf
 # The changelog page is generated and compared byte-for-byte by
 # tests/test_changelog_page.py, so keep it LF on every platform.
 site/changelog/** text eol=lf
+
+# The frozen benchmark tasks are checked against a sha256 in the manifest, so
+# they check out byte-for-byte on every platform (#693).
+benchmarks/repotasks/tasks.jsonl -text
+benchmarks/repotasks/tasks.manifest.json -text
