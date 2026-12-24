@@ -77,7 +77,7 @@ Other MCP clients:
 
 By default the server lists 9 core tools: `mimry_status`, `mimry_preflight`, `mimry_find`, `mimry_related`, `mimry_symbol`, `mimry_path`, `mimry_impact`, `mimry_why` and `mimry_feedback`.
 The other tools stay off by default to keep the tool list small, so use the CLI for them unless you ask for them.
-Set `MIMRY_MCP_TOOLS=all` in the server's environment to list all 24 tools, or give a comma-separated list of tool names, such as `MIMRY_MCP_TOOLS=mimry_find,mimry_path`.
+Set `MIMRY_MCP_TOOLS=all` in the server's environment to list all 25 tools, or give a comma-separated list of tool names, such as `MIMRY_MCP_TOOLS=mimry_find,mimry_path`.
 Commands with no tool, such as `mimry callers`, `mimry callees`, `mimry bench`, `mimry doctor`, `mimry report` and `mimry install`, stay CLI-only.
 An unknown name prints one line to stderr and falls back to the core tools.
 

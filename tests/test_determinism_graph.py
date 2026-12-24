@@ -539,8 +539,8 @@ class TestCallConfidence:
 
         assert [(r["target_symbol"], r["confidence"]) for r in result] == [("run", "INFERRED")]
 
-    def test_qualifier_tie_break_between_two_imports_is_inferred(self):
-        calls = {"app/main.py": [{"name": "create", "line": 4, "qualifier": "service"}]}
+    def test_two_imports_defining_the_name_decline(self):
+        calls = {"app/main.py": [{"name": "create", "line": 4}]}
         symbols = {
             "app/main.py": [self._sym("run", "function", 3, 4, "s3")],
             "app/service.py": [self._sym("create", "function", 1, 2, "s1")],
@@ -551,11 +551,7 @@ class TestCallConfidence:
             self._imp("app/main.py", "app/other.py", "EXTRACTED"),
         ]
 
-        result = self._resolve(calls, symbols, imports)
-
-        assert [(r["target_file"], r["confidence"]) for r in result] == [
-            ("app/service.py", "INFERRED")
-        ]
+        assert self._resolve(calls, symbols, imports) == []
 
     def test_call_within_the_same_file_stays_extracted(self):
         calls = {"app/main.py": [{"name": "helper", "line": 4}]}

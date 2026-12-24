@@ -67,6 +67,9 @@ Raster images (PNG, JPG) require OCR or vision models and are out of scope.
 Resolution never guesses.
 A target that is ambiguous, or defined outside the repo, produces no edge rather than a plausible one.
 `inherits` additionally resolves a base type by name across the repo when exactly one file defines that name, because C# reaches base types through `using <namespace>` rather than a path import.
+A call on a receiver is resolved by the type the receiver is declared with, where MIMRY can read it: a Python annotation or constructor call, a TypeScript or JavaScript type or `new`, a C# or Java declaration, and a Go declaration or method receiver.
+The call then goes to that type's method, through its bases, and for an interface or an abstract class to each implementer's method.
+A receiver whose type is unknown reaches only methods, matched by name.
 Nodes are grouped into communities by deterministic label propagation, and `graph.json` is byte-identical across rebuilds of unchanged sources.
 Adding a language is a table entry in `core/languages.py`; the pinned `tree-sitter-language-pack` fetches each grammar the first time it is needed and caches it.
 

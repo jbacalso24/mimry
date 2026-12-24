@@ -41,7 +41,7 @@ from .core.artifacts import (
     surface_evidence,
 )
 from .core.languages import EXTENSION_LANGUAGE
-from .core.resolve import BODY_KINDS
+from .core.resolve import BODY_KINDS, symbol_selection_key
 from .freshness import index_freshness
 from .history import history_mentions
 from .indexer import write_index
@@ -1213,7 +1213,9 @@ def run_path(a, found: list | None = None):
         # Each relation sits between the two nodes it joins.
         ui.detail(_node_text(steps[0]["from"]))
         for step in steps:
-            relation = _relation_text(_step_relation(step)) + inferred_mark(step["confidence"])
+            relation = _relation_text(_step_relation(step)) + inferred_mark(
+                step["confidence"], step["edge"].get("resolved_by")
+            )
             ui.detail(relation, indent=4)
             ui.detail(_node_text(step["to"]))
         if any(step["confidence"] == "INFERRED" for step in steps):
@@ -1250,8 +1252,11 @@ def _step_relation(step: dict) -> str:
     return str(step["edge"].get("relation") or step["edge"].get("type") or "relates")
 
 
-def inferred_mark(confidence: str) -> str:
-    """The suffix that marks an inferred row in the CLI tables."""
+def inferred_mark(confidence: str, resolved_by: str | None = None) -> str:
+    """The suffix that marks an inferred row in the CLI tables. A name
+    only match says so: its receiver's type was not known."""
+    if resolved_by == "name":
+        return " (name only)"
     return " (inferred)" if confidence == "INFERRED" else ""
 
 
@@ -1271,6 +1276,7 @@ def path_payload(result: dict) -> dict:
                 "relation": _step_relation(step),
                 "to": _node_name(step["to"]),
                 "confidence": step["confidence"],
+                "resolved_by": step["edge"].get("resolved_by"),
             }
             for step in result["steps"]
         ],
@@ -1420,13 +1426,19 @@ _OPEN_END = 10**9
 
 
 def impact_usage(
-    target: str | None, file: str | None, changed: bool, line: int | None = None
+    target: str | None,
+    file: str | None,
+    changed: bool,
+    line: int | None = None,
+    base: str | None = None,
 ) -> str | None:
     """Why these arguments cannot go together, or None when they can."""
-    if changed and (target or file or line is not None):
-        return "Pass a symbol or file, or --changed, not both."
-    if not changed and not target:
-        return "Name a symbol or file to check, or pass --changed."
+    if changed and base is not None:
+        return "Pass --changed or --base, not both."
+    if (changed or base is not None) and (target or file or line is not None):
+        return "Pass a symbol or file, or --changed or --base, not both."
+    if not changed and base is None and not target:
+        return "Name a symbol or file to check, or pass --changed or --base."
     return None
 
 
@@ -1446,11 +1458,30 @@ def _git_stdout(root: Path, *args: str) -> str | None:
     return done.stdout if done.returncode == 0 else None
 
 
-def _working_tree_changes(root: Path) -> dict | None:
-    """Changed paths against HEAD, with each file's changed line ranges
-    on the new side. None when git cannot make that comparison."""
-    names = _git_stdout(root, "diff", "HEAD", "--relative", "--name-only")
-    diff = _git_stdout(root, "diff", "HEAD", "--relative", "-U0", "--no-color", "--no-ext-diff")
+def _merge_base(root: Path, ref: str) -> tuple[str, tuple[str, str] | None]:
+    """The commit ``ref`` and HEAD share, as (sha, None), or as
+    ("", (code, message)) when ``ref`` is unknown or shares no history.
+    """
+    commit = _git_stdout(
+        root, "rev-parse", "--verify", "--quiet", "--end-of-options", f"{ref}^{{commit}}"
+    )
+    if commit is None:
+        message = f'No commit, branch or tag named "{ref}".'
+        if _git_stdout(root, "rev-parse", "--verify", "--quiet", f"origin/{ref}^{{commit}}"):
+            message += f" Did you mean origin/{ref}?"
+        return "", ("unknown_ref", message)
+    base = _git_stdout(root, "merge-base", commit.strip(), "HEAD")
+    if base is None:
+        return "", ("no_merge_base", f'No common ancestor between "{ref}" and HEAD.')
+    return base.strip(), None
+
+
+def _working_tree_changes(root: Path, since: str = "HEAD") -> dict | None:
+    """Changed paths against ``since``, with each file's changed line
+    ranges on the new side. None when git cannot make that comparison.
+    """
+    names = _git_stdout(root, "diff", since, "--relative", "--name-only")
+    diff = _git_stdout(root, "diff", since, "--relative", "-U0", "--no-color", "--no-ext-diff")
     untracked = _git_stdout(root, "ls-files", "--others", "--exclude-standard")
     if names is None or diff is None or untracked is None:
         return None
@@ -1514,13 +1545,15 @@ def _symbol_ends(symbols_by_path: dict[str, list[dict]]) -> dict[tuple[str, int]
     }
 
 
-def _graph_symbol_ids(graph: dict) -> dict[tuple, str]:
-    """Graph symbol node ids, keyed by (path, name, line)."""
-    return {
-        (node_source_file(n), str(n.get("label") or n.get("id")), n.get("line")): str(n["id"])
-        for n in graph.get("nodes") or []
-        if n.get("type") == "symbol" and n.get("id") is not None
-    }
+def _graph_symbol_ids(graph: dict) -> dict[tuple, set[str]]:
+    """Graph symbol node ids, keyed by (path, name, line). A framework
+    adapter's symbol shares its key with the parser's (#695)."""
+    ids: dict[tuple, set[str]] = defaultdict(set)
+    for n in graph.get("nodes") or []:
+        if n.get("type") == "symbol" and n.get("id") is not None:
+            key = (node_source_file(n), str(n.get("label") or n.get("id")), n.get("line"))
+            ids[key].add(str(n["id"]))
+    return ids
 
 
 def _impact_summary(
@@ -1612,14 +1645,14 @@ def _file_sql_objects(fresh: dict, rel: str) -> list[tuple[str, dict]]:
     ]
 
 
-def _picked_ids(ids: dict[tuple, str], picks: list[tuple[str, dict]]) -> set[str]:
+def _picked_ids(ids: dict[tuple, set[str]], picks: list[tuple[str, dict]]) -> set[str]:
     """Graph node ids of picked symbols, found by (path, name, line)."""
     keys = ((rel, sym["name"], sym.get("line_start")) for rel, sym in picks)
-    return {ids[key] for key in keys if key in ids}
+    return {node_id for key in keys for node_id in ids.get(key, ())}
 
 
 def _caller_rows(
-    graph: dict, ids: dict[tuple, str], picks: list[tuple[str, dict]], depth: int
+    graph: dict, ids: dict[tuple, set[str]], picks: list[tuple[str, dict]], depth: int
 ) -> list[dict]:
     """Callers of picked symbols, nearest first, with a test flag."""
     callers = sorted(
@@ -1633,7 +1666,7 @@ def _caller_rows(
 
 def _impact_selection(
     graph: dict,
-    ids: dict[tuple, str],
+    ids: dict[tuple, set[str]],
     picks: list[tuple[str, dict]],
     target_files: set[str],
     depth: int,
@@ -1753,12 +1786,14 @@ def impact_payload(
     changed: bool,
     depth: int,
     line: int | None = None,
+    base: str | None = None,
 ) -> dict:
     """What a change touches, for ``mimry impact`` and MCP alike.
 
     ``target`` is a symbol name (narrowed by ``file`` and ``line``) or a
     repo-relative file path; ``changed`` uses the working tree against
-    HEAD instead.
+    HEAD instead, and ``base`` the working tree against the merge base
+    of that ref and HEAD.
     Callers are followed ``depth`` calls back. Importers are the files
     that import a target file directly. Tests are the test files among
     the callers and importers. With ``changed``, a file whose changed
@@ -1775,7 +1810,7 @@ def impact_payload(
         "test_command": None,
         "summary": "",
     }
-    usage = impact_usage(target, file, changed, line)
+    usage = impact_usage(target, file, changed, line, base)
     if usage:
         return _impact_error(payload, "usage", usage)
     file, line = split_file_line(file, line)
@@ -1792,17 +1827,24 @@ def impact_payload(
 
     # Each pick is (path, symbol record) for one target symbol.
     picks: list[tuple[str, dict]] = []
-    if changed:
-        changes = _working_tree_changes(root)
+    if changed or base is not None:
+        since = "HEAD"
+        if base is not None:
+            since, miss = _merge_base(root, base)
+            if miss:
+                return _impact_error(payload, *miss)
+        changes = _working_tree_changes(root, since)
         if changes is None:
             message = (
-                "Git could not compare the working tree with HEAD, so there is nothing to check"
+                f"Git could not compare the working tree with {since}, "
+                "so there is nothing to check"
             )
             return _impact_error(payload, "no_git", message)
         touched = changes["names"] | (changes["untracked"] & indexed)
         if not touched:
             # An answer, not a failure: there is nothing to check.
-            payload.update(summary=NO_CHANGES_MESSAGE, no_changes=True)
+            message = NO_CHANGES_MESSAGE if base is None else f"No changes since {base}."
+            payload.update(summary=message, no_changes=True)
             return payload
         for rel in sorted(touched):
             syms = _targetable(symbols_by_path.get(rel, []))
@@ -1815,7 +1857,8 @@ def impact_payload(
                 for sym, start, end in _symbol_spans(syms)
                 if any(start <= hi and lo <= end for lo, hi in ranges)
             ]
-        target_files, label = touched, "The working tree"
+        target_files = touched
+        label = "The working tree" if base is None else f"Changes since {base}"
     elif not file and line is None and (rel := normalize_file_filter(target, root)) in indexed:
         picks = _file_picks(symbols_by_path, rel) + _file_sql_objects(fresh, rel)
         target_files, label = {rel}, rel
@@ -1856,18 +1899,20 @@ def impact_payload(
         ]
         target_files, label = {row["path"]}, row["name"]
 
-    targets = sorted(
-        (
+    # One row per definition: the parser's symbol, not an adapter's
+    # second one for the same function (#695).
+    definitions: dict[tuple, dict] = {}
+    for rel, sym in sorted(picks, key=lambda pick: symbol_selection_key(pick[1], pick[0])):
+        definitions.setdefault(
+            (rel, sym.get("line_start") or 0, sym["name"]),
             {
                 "name": sym["name"],
                 "kind": sym["kind"],
                 "path": rel,
                 "line": sym.get("line_start"),
-            }
-            for rel, sym in picks
-        ),
-        key=lambda t: (t["path"], t["line"] or 0, t["name"]),
-    )
+            },
+        )
+    targets = [definitions[key] for key in sorted(definitions)]
     callers, importers, referencing, tests = _impact_selection(
         graph, ids, picks, target_files, depth
     )
@@ -1955,7 +2000,8 @@ def _print_impact(payload: dict) -> None:
         ui.title(f"{heading} ({counts})")
         ui.listing(
             [
-                f"{r['name']} ({_at(r['path'], r['line'])}){inferred_mark(r['confidence'])}"
+                f"{r['name']} ({_at(r['path'], r['line'])})"
+                f"{inferred_mark(r['confidence'], r.get('resolved_by'))}"
                 for r in source
             ],
             IMPACT_SHOWN,
@@ -2004,6 +2050,7 @@ def run_impact(a):
         changed=a.changed,
         depth=a.depth,
         line=getattr(a, "line", None),
+        base=sanitize_query(a.base) if getattr(a, "base", None) is not None else None,
     )
     if getattr(a, "json", False):
         print(json.dumps(payload, indent=2, sort_keys=True))
@@ -2017,6 +2064,91 @@ def _impact_exit_code(payload: dict) -> int:
     if not error:
         return 0
     return 2 if error["code"] == "usage" else 1
+
+
+def outline_payload(root: Path, ptr: dict, file: str) -> dict:
+    """A file's symbols in line order, nested by line span, for
+    ``mimry outline`` and MCP alike. It reads the index, never the file.
+    """
+    fresh = index_freshness(root, ptr)
+    payload: dict = {"path": None, "language": None, "symbols": []}
+    wanted = normalize_file_filter(file, root)
+    paths = sorted(f["rel_path"] for f in fresh["files"])
+    matches = [p for p in paths if p == wanted] or [p for p in paths if p.endswith("/" + wanted)]
+    if not matches:
+        miss = _unindexed_file_error(file, root, fresh)
+        payload["error"] = {
+            "code": miss["code"],
+            "message": miss["message"],
+            "suggestions": miss["suggestions"],
+        }
+        return payload
+    if len(matches) > 1:
+        message = f"{file} matches {ui.count(len(matches), 'indexed file')}."
+        payload["error"] = {"code": "ambiguous_file", "message": message, "candidates": matches}
+        return payload
+    rel = payload["path"] = matches[0]
+    file_id = next(f["file_id"] for f in fresh["files"] if f["rel_path"] == rel)
+    file_syms = [s for s in fresh["symbols"] if s.get("file_id") == file_id]
+    payload["language"] = next((s["language"] for s in file_syms if s.get("language")), None)
+    # Non-code kinds are kept only for a file with no code, such as SQL.
+    if any(s.get("kind") not in NON_CODE_KINDS for s in file_syms):
+        file_syms = [
+            s for s in file_syms if s.get("kind") not in NON_CODE_KINDS or s["kind"] == "heading"
+        ]
+    # An adapter's symbol repeats the parser's (#695): one row each.
+    chosen: dict[tuple, dict] = {}
+    for sym in sorted(_targetable(file_syms), key=lambda s: symbol_selection_key(s, rel)):
+        chosen.setdefault((sym["name"], sym.get("line_start")), sym)
+    spans = sorted(_symbol_spans(list(chosen.values())), key=lambda t: (t[1], -t[2], t[0]["name"]))
+    enclosing: list[int] = []
+    for sym, start, end in spans:
+        while enclosing and enclosing[-1] < start:
+            enclosing.pop()
+        payload["symbols"].append(
+            {
+                "name": sym["name"],
+                "kind": sym["kind"],
+                "line_start": start,
+                "line_end": None if end == _OPEN_END else end,
+                "depth": len(enclosing),
+            }
+        )
+        enclosing.append(end)
+    return payload
+
+
+def _print_outline(payload: dict) -> None:
+    error = payload.get("error")
+    if error:
+        print(error["message"])
+        if error.get("candidates"):
+            ui.table([(c,) for c in error["candidates"]], indent=4)
+        elif error.get("suggestions"):
+            ui.detail("Did you mean:")
+            ui.table([(c,) for c in error["suggestions"]], indent=4)
+        return
+    symbols = payload["symbols"]
+    if not symbols:
+        print(f"No symbols in {payload['path']}.")
+        return
+    print(f"{payload['path']} ({ui.count(len(symbols), 'symbol')})")
+    print()
+    for row in symbols:
+        span = f"{row['line_start']}-{row['line_end']}" if row["line_end"] else row["line_start"]
+        print(f"{'  ' * (row['depth'] + 1)}{row['kind']} {row['name']}  {span}")
+
+
+def run_outline(a):
+    """The file outline, for a caller that holds the index lock."""
+    root = Path(a.root).resolve()
+    ptr = require(root)
+    payload = outline_payload(root, ptr, sanitize_query(a.file))
+    if getattr(a, "json", False):
+        print(json.dumps(payload, indent=2, sort_keys=True))
+    else:
+        _print_outline(payload)
+    return 1 if "error" in payload else 0
 
 
 def _indexed_as(surface: str, rel_path: str) -> bool:

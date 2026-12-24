@@ -407,12 +407,12 @@ $ mimry callers helper
   app.py
     run (inferred)  function  :4
 
-  Calls are matched by name, so dynamic calls (callbacks, decorators, reflection) can be missing. Inferred means MIMRY picked the target without an exact import to back it (a re-export, a method of an imported file, or a name match); check it before relying on it.
+  Calls are read from the source, so dynamic calls (callbacks, decorators, reflection) can be missing. Inferred means MIMRY picked the target without an exact import to back it (a re-export, a method of an imported file, or a name match); check it before relying on it. A name only link means the receiver's type is unknown, so only the name matched.
 ```
 
-`(inferred)` means MIMRY matched the call by name.
-It did not find an exact import that proves the call goes to that function.
-Rows without the mark come from an exact import or a call inside the same file.
+`(inferred)` means MIMRY did not find an exact import that proves the call goes to that function.
+`(name only)` means the call's receiver has a type MIMRY could not read, so only the method's name matched.
+Rows without a mark come from a call on a receiver of a known type, an exact import, or a call inside the same file.
 
 **Check**
 

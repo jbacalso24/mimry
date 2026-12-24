@@ -263,7 +263,8 @@ def test_json_has_the_documented_shape(tmp_path):
         "summary",
     }
     assert all(
-        set(row) == {"name", "kind", "path", "line", "depth", "confidence", "test"}
+        set(row) - {"same_name"}
+        == {"name", "kind", "path", "line", "depth", "confidence", "test", "resolved_by"}
         for row in payload["callers"]
     )
 
@@ -448,3 +449,139 @@ def test_python_nested_def_is_not_a_target_but_methods_are(tmp_path):
     names = {t["name"] for t in _json(repo, cache, "app/box.py")["targets"]}
 
     assert names == {"Box", "size", "top"}
+
+
+def _branch_repo(tmp_path: Path, files: dict[str, str]) -> tuple[Path, Path]:
+    repo, cache = _repo(tmp_path, files)
+    _git(repo, "branch", "-M", "main")
+    _git(repo, "checkout", "-q", "-b", "feature")
+    return repo, cache
+
+
+def test_base_covers_branch_commits_and_uncommitted_work(tmp_path):
+    repo, cache = _branch_repo(tmp_path, FILES)
+    (repo / "app" / "chain.py").write_text(CHAIN.replace("return 1", "return 2"), encoding="utf-8")
+    _git(repo, "commit", "-q", "-am", "Change a")
+    (repo / "app" / "lonely.py").write_text("def solo():\n    return 4\n", encoding="utf-8")
+    _git(repo, "commit", "-q", "-am", "Change solo")
+    # main moves ahead after the branch point; that change stays out.
+    _git(repo, "checkout", "-q", "main")
+    (repo / "app" / "chain.py").write_text(
+        CHAIN.replace("return b()", "return b() + 9"), encoding="utf-8"
+    )
+    _git(repo, "commit", "-q", "-am", "Change c on main")
+    _git(repo, "checkout", "-q", "feature")
+    (repo / "app" / "importer.py").write_text(
+        IMPORTER.replace("return 2", "return 3"), encoding="utf-8"
+    )
+
+    payload = _json(repo, cache, "--base", "main")
+
+    assert {t["name"] for t in payload["targets"]} == {"a", "solo", "uses_import"}
+    assert payload["summary"].startswith("Changes since main: ")
+
+
+def test_base_with_nothing_changed_says_so(tmp_path):
+    repo, cache = _branch_repo(tmp_path, FILES)
+
+    res = _mimry(repo, cache, "impact", "--base", "main")
+    payload = _json(repo, cache, "--base", "main")
+
+    assert res.returncode == 0, res.stderr
+    assert "No changes since main." in res.stdout
+    assert payload["no_changes"] is True
+    assert payload["targets"] == []
+
+
+def test_base_counts_a_caller_shared_by_two_changed_functions_once(tmp_path):
+    repo, cache = _branch_repo(tmp_path, FILES)
+    # c calls b and b calls a: c reaches both.
+    changed = CHAIN.replace("return 1", "return 5").replace("return a()", "return a() + 2")
+    (repo / "app" / "chain.py").write_text(changed, encoding="utf-8")
+    _git(repo, "commit", "-q", "-am", "Change a and b")
+
+    payload = _json(repo, cache, "--base", "main")
+
+    names = [row["name"] for row in payload["callers"]]
+    assert {t["name"] for t in payload["targets"]} == {"a", "b"}
+    assert names.count("c") == 1
+
+
+def test_base_deleted_file_adds_no_targets(tmp_path):
+    repo, cache = _branch_repo(tmp_path, FILES)
+    (repo / "app" / "lonely.py").unlink()
+    _git(repo, "commit", "-q", "-am", "Remove lonely")
+
+    res = _mimry(repo, cache, "impact", "--base", "main", "--json")
+
+    assert res.returncode == 0, res.stderr
+    assert json.loads(res.stdout)["targets"] == []
+
+
+def test_base_unknown_ref_is_an_error(tmp_path):
+    repo, cache = _branch_repo(tmp_path, FILES)
+
+    res = _mimry(repo, cache, "impact", "--base", "nope", "--json")
+
+    assert res.returncode == 1, res.stderr
+    error = json.loads(res.stdout)["error"]
+    assert error["code"] == "unknown_ref"
+    assert error["message"] == 'No commit, branch or tag named "nope".'
+
+
+def test_base_unknown_ref_suggests_the_origin_branch(tmp_path):
+    repo, cache = _branch_repo(tmp_path, FILES)
+    _git(repo, "update-ref", "refs/remotes/origin/topic", "HEAD")
+
+    res = _mimry(repo, cache, "impact", "--base", "topic")
+
+    assert res.returncode == 1, res.stderr
+    assert 'No commit, branch or tag named "topic". Did you mean origin/topic?' in res.stdout
+
+
+def test_base_ref_that_looks_like_an_option_is_an_unknown_ref(tmp_path):
+    repo, cache = _branch_repo(tmp_path, FILES)
+    before = sorted(p.name for p in repo.iterdir())
+
+    res = _mimry(repo, cache, "impact", "--base=--output=x", "--json")
+
+    assert res.returncode == 1, res.stderr
+    assert json.loads(res.stdout)["error"]["code"] == "unknown_ref"
+    assert sorted(p.name for p in repo.iterdir()) == before
+
+
+def test_base_with_no_common_ancestor_is_an_error(tmp_path):
+    repo, cache = _branch_repo(tmp_path, FILES)
+    _git(repo, "checkout", "-q", "--orphan", "lone")
+    _git(repo, "commit", "-q", "-m", "Unrelated history")
+
+    res = _mimry(repo, cache, "impact", "--base", "main", "--json")
+
+    assert res.returncode == 1, res.stderr
+    assert json.loads(res.stdout)["error"]["code"] == "no_merge_base"
+
+
+def test_base_usage_errors_exit_2(tmp_path):
+    repo, cache = _branch_repo(tmp_path, FILES)
+
+    for args in (
+        ("--base", "main", "--changed"),
+        ("a", "--base", "main"),
+        ("--base", "main", "--file", "app/chain.py"),
+        ("--base", "main", "--line", "2"),
+    ):
+        res = _mimry(repo, cache, "impact", *args)
+        assert res.returncode == 2, args
+        assert "not both" in res.stdout + res.stderr, args
+
+
+def test_mcp_base_returns_the_same_payload_as_the_cli(tmp_path, monkeypatch):
+    repo, cache = _branch_repo(tmp_path, FILES)
+    (repo / "app" / "chain.py").write_text(CHAIN.replace("return 1", "return 2"), encoding="utf-8")
+    monkeypatch.setenv("MIMRY_CACHE_HOME", str(cache))
+    via_cli = _json(repo, cache, "--base", "main")
+
+    via_mcp = mcp_tools.mimry_impact(base="main", root=str(repo))
+
+    assert via_mcp == via_cli
+    assert {t["name"] for t in via_mcp["targets"]} == {"a"}

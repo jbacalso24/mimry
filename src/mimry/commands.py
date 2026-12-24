@@ -90,6 +90,7 @@ from .queries import (
     print_verification,
     run_explain,
     run_impact,
+    run_outline,
     run_path,
     run_preflight,
     run_why,
@@ -958,6 +959,13 @@ def cmd_impact(a):
     return run_impact(a)
 
 
+@_requires_text("file", "file path", "mimry outline src/app.py")
+@_fresh_index
+@_index_reader
+def cmd_outline(a):
+    return run_outline(a)
+
+
 HISTORY_PATHS_SHOWN = 8
 HISTORY_SHALLOW_NOTE = "shallow history: only the commits this clone has are searched"
 
@@ -1116,7 +1124,7 @@ def _print_calls(a, relation: str) -> int:
 
 
 def _call_row(result: dict, depth: int) -> tuple:
-    name = result["name"] + inferred_mark(result["confidence"])
+    name = result["name"] + inferred_mark(result["confidence"], result.get("resolved_by"))
     cells = [name, result["kind"], f"line {result['line']}" if result["line"] else ""]
     if depth > 1:
         cells.append("direct" if result["depth"] == 1 else f"{result['depth']} calls away")

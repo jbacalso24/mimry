@@ -237,7 +237,7 @@ MIMRY_SUBCOMMANDS = frozenset(
     adapters bench brief cache callees callers context digest doctor
     embed explain export feedback find git-hooks history hook-check
     hook-compact hook-prompt hook-refresh hook-session hook-stop
-    hook-subagent impact index init install mcp path plan preflight
+    hook-subagent impact index init install mcp outline path plan preflight
     refresh reindex related report roots route semantic stats status
     symbol uninstall update upgrade watch why
     """.split()
@@ -1593,7 +1593,7 @@ def _outline_text(rel_path: str, lines: int, symbols: list[tuple[int, str, str]]
     shown = [f"L{line} {kind} {name}" for line, kind, name in symbols[:BIG_READ_SYMBOLS]]
     more = len(symbols) - len(shown)
     if more > 0:
-        shown.append(f"and {more} more")
+        shown.append(f'and {more} more (`mimry outline "{rel_path}"` lists them all)')
     return (
         f"{rel_path} is {lines} lines. Its symbols: {', '.join(shown)}."
         " Read the part you need with offset and limit."

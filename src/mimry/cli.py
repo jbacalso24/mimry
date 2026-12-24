@@ -51,6 +51,7 @@ def build_parser():
         cmd_impact,
         cmd_index,
         cmd_init,
+        cmd_outline,
         cmd_path,
         cmd_plan_check,
         cmd_plan_digest,
@@ -457,6 +458,12 @@ def build_parser():
         help="Use the symbols and files changed in the working tree against HEAD, instead",
     )
     s.add_argument(
+        "--base",
+        metavar="REF",
+        help="Use the symbols and files changed since REF's merge base with HEAD, instead,"
+        " including uncommitted work",
+    )
+    s.add_argument(
         "--file",
         help="Keep only the symbol defined in this file, when the name is shared"
         " (path:N also picks a line)",
@@ -475,6 +482,13 @@ def build_parser():
     )
     s.add_argument("--json", action="store_true", help="Print the structured answer as JSON")
     s.set_defaults(func=cmd_impact)
+    s = sub.add_parser(
+        "outline",
+        help="List a file's symbols with their line ranges, from the index, without reading it",
+    )
+    s.add_argument("file", help="A repo-relative file path, or the end of one")
+    s.add_argument("--json", action="store_true", help="Print the structured answer as JSON")
+    s.set_defaults(func=cmd_outline)
     s = sub.add_parser(
         "history",
         help="Find the commits whose message or changed files match a query",
@@ -830,6 +844,7 @@ Find code:
   mimry find "<query>"       files that match a query, best first
   mimry symbol <name>        where a function or class is defined
   mimry impact <name>        what a change to it reaches
+  mimry outline <file>       a file's symbols with their line ranges
 
 Check:
   mimry status               whether the index is current
