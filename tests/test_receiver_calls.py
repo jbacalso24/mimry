@@ -1524,3 +1524,35 @@ ABSTRACT = {
 def test_an_abstract_class_links_its_implementers(tmp_path, monkeypatch, lang):
     graph = _index(tmp_path, monkeypatch, ABSTRACT[lang])
     assert any(path.startswith("sql.") for path, _ in _names(_calls(graph, "go")))
+
+
+def test_go_package_name_tells_two_types_apart(tmp_path, monkeypatch):
+    graph = _index(
+        tmp_path,
+        monkeypatch,
+        {
+            "go.mod": "module example.com/disk\n\ngo 1.22\n",
+            "disk.go": "package disk\n\nfunc Remove(p string) {}\n",
+            "fat/fat.go": "package fat\n\ntype File struct{}\n\nfunc (f *File) Close() {}\n",
+            "ext/ext.go": "package ext\n\ntype File struct{}\n\nfunc (f *File) Close() {}\n",
+            "cmd/main.go": (
+                "package main\n"
+                "\n"
+                "import (\n"
+                '\t"os"\n'
+                '\t"example.com/disk"\n'
+                '\t"example.com/disk/ext"\n'
+                '\t"example.com/disk/fat"\n'
+                ")\n"
+                "\n"
+                "func one(f *fat.File) { f.Close() }\n"
+                "func two(f *ext.File) { f.Close() }\n"
+                "func std(f *os.File) { f.Close(); os.Remove(f.Name()) }\n"
+                'func root() { disk.Remove("a") }\n'
+            ),
+        },
+    )
+    assert _names(_calls(graph, "one")) == {("fat/fat.go", "Close")}
+    assert _names(_calls(graph, "two")) == {("ext/ext.go", "Close")}
+    assert _calls(graph, "std") == set()
+    assert _names(_calls(graph, "root")) == {("disk.go", "Remove")}

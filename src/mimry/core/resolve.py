@@ -1500,6 +1500,14 @@ class _Receivers:
 
         The same file, else the one imported file that defines it, else
         the one owner of that name in the language."""
+        if "." in name:
+            package, name = name.rsplit(".", 1)
+            files = self._go_package(file, self.bound.get(file, {}).get(package, ""))
+            found = [(t, s) for t in files for s in self.types.get(t, {}).get(name, [])]
+            if len(found) != 1:
+                return None
+            exact = found[0][0] in self.exact.get(file, ())
+            return *found[0], "EXTRACTED" if exact else "INFERRED"
         same = self.types.get(file, {}).get(name, [])
         if len(same) == 1:
             return file, same[0], "EXTRACTED"
@@ -1766,13 +1774,7 @@ class _Receivers:
         exact = self.exact.get(file, ())
         modules = [t for t in imports if _module_name(t) == source]
         if language_for(file) == "go":
-            folders = {t: posixpath.basename(posixpath.dirname(t)) for t in imports}
-            modules = [t for t in imports if folders[t] == source]
-            if not modules:
-                # A module's root package, or a path that ends in /v2,
-                # has a folder no import is named after.
-                named = set(self.bound[file].values())
-                modules = [t for t in imports if folders[t] not in named]
+            modules = self._go_package(file, source)
         reached = {t for t in modules if self._functions(t, name)}
         direct = bool(reached)
         if modules and not reached:
@@ -1799,6 +1801,18 @@ class _Receivers:
                 return [_target(path, found[0], "INFERRED", "name")] if len(found) == 1 else []
             found = inside
         return [_target(path, _pick_best_symbol(found), confidence, "import")]
+
+    def _go_package(self, file: str, path: str) -> list[str]:
+        """The imported files of the package at an import path."""
+        imports = self.imports.get(file, set())
+        folders = {t: posixpath.basename(posixpath.dirname(t)) for t in imports}
+        found = [t for t in imports if folders[t] == posixpath.basename(path)]
+        if found or "." not in path.split("/")[0]:
+            return found
+        # A module's root package, or a path that ends in /v2, has a
+        # folder no import is named after.
+        named = {posixpath.basename(p) for p in self.bound[file].values()}
+        return [t for t in imports if folders[t] not in named]
 
     def _functions(self, path: str, name: str) -> list[dict]:
         """The symbols named ``name`` outside any class of ``path``."""

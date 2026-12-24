@@ -77,6 +77,9 @@ def _type_name(source: bytes, node) -> str | None:
         return None
     if node.type in _NAME_KINDS:
         return _text(source, node)
+    if node.type == "qualified_type":
+        # Go: `pkg.Type`. The package tells two types of a name apart.
+        return _text(source, node)
     if node.type not in _TYPE_WRAPPERS:
         return None
     children = [c for c in node.named_children if "argument" not in c.type]
@@ -206,8 +209,9 @@ def _go_declarations(node, source: bytes, args: dict):
             return
         names = [c for c in left.named_children if c.type == "identifier"]
         values = right.named_children
-        if len(names) == 1 and len(values) == 1:
-            yield _text(source, names[0]), _new_type(source, values[0]), False
+        paired = len(names) == len(values)
+        for i, name in enumerate(names):
+            yield _text(source, name), _new_type(source, values[i]) if paired else None, False
     elif kind == "field_declaration":
         declared = _type_name(source, node.child_by_field_name("type"))
         for name in node.children_by_field_name("name"):
@@ -243,9 +247,9 @@ def _bound_names(lang: str, node, source: bytes):
     """(name, module or object) for each name an import binds."""
     if lang == "go":
         if node.type == "import_spec":
-            module = _last_part(_string(source, node.child_by_field_name("path")))
+            path = _string(source, node.child_by_field_name("path"))
             alias = node.child_by_field_name("name")
-            yield (_text(source, alias) if alias is not None else module), module
+            yield (_text(source, alias) if alias is not None else _last_part(path)), path
     elif node.type == "variable_declarator":
         name, value = node.child_by_field_name("name"), node.child_by_field_name("value")
         if name is None or name.type != "identifier" or value is None:
@@ -341,7 +345,8 @@ def declared_types(lang: str, root, source: bytes) -> dict:
     it sits in; module-level names get the whole file. A local with no
     known type has the type "", so it does not take the type of an outer
     name; that is kept only for names another record types. "bound" is
-    [name, module or object] for each name an import binds, and
+    [name, module or object] for each name an import binds (in Go, the
+    import path), and
     "abstract" the names of the abstract classes.
     """
     declare = _DECLARATIONS[lang]
