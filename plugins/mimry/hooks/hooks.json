@@ -9,7 +9,7 @@
             "command": "uvx",
             "args": [
               "--from",
-              "mimry==0.10.3",
+              "mimry==0.10.4",
               "mimry",
               "hook-check"
             ]
@@ -26,7 +26,7 @@
             "command": "uvx",
             "args": [
               "--from",
-              "mimry==0.10.3",
+              "mimry==0.10.4",
               "mimry",
               "hook-refresh"
             ],
@@ -42,7 +42,7 @@
             "command": "uvx",
             "args": [
               "--from",
-              "mimry==0.10.3",
+              "mimry==0.10.4",
               "mimry",
               "hook-compact"
             ]
@@ -57,7 +57,7 @@
             "command": "uvx",
             "args": [
               "--from",
-              "mimry==0.10.3",
+              "mimry==0.10.4",
               "mimry",
               "hook-session"
             ]
@@ -74,7 +74,7 @@
             "command": "uvx",
             "args": [
               "--from",
-              "mimry==0.10.3",
+              "mimry==0.10.4",
               "mimry",
               "hook-refresh"
             ],
@@ -91,7 +91,7 @@
             "command": "uvx",
             "args": [
               "--from",
-              "mimry==0.10.3",
+              "mimry==0.10.4",
               "mimry",
               "hook-stop"
             ],
@@ -108,7 +108,7 @@
             "command": "uvx",
             "args": [
               "--from",
-              "mimry==0.10.3",
+              "mimry==0.10.4",
               "mimry",
               "hook-subagent"
             ]

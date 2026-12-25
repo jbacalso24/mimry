@@ -21,6 +21,9 @@ Set `MIMRY_MCP_TOOLS=all` to list every MIMRY tool, or give a comma-separated li
 
 - [Claude Code setup](https://jbacalso24.github.io/mimry/claude-code/): connect the MCP server, install the project workflow and hooks, verify status, and start a task
 - [Codex setup](https://jbacalso24.github.io/mimry/codex/): connect the MCP server, install the Codex project skill and hooks, verify status, and start a task
+- [How to reduce Claude Code token usage](https://jbacalso24.github.io/mimry/reduce-claude-code-tokens/): focused reads, what the scripted benchmark measured, and the setup steps
+- [Local MCP server for code search](https://jbacalso24.github.io/mimry/mcp-code-search/): the nine default tools, how to connect a client, and what stays on the machine
+- [Agent setup](https://jbacalso24.github.io/mimry/agents/): install commands and what they set up for Cursor, GitHub Copilot, Windsurf, Cline, Zed and other agents
 - [How MIMRY retrieves context](https://jbacalso24.github.io/mimry/context-retrieval/): freshness, indexing, ranking evidence, context packs, source verification, and feedback
 - [README](https://github.com/jbacalso24/mimry/blob/main/README.md): what MIMRY is, install, quickstart, agent workflow, MCP setup, and every command
 - [Context packs](https://github.com/jbacalso24/mimry/blob/main/docs/context-packs.md): the section contract of the context pack preflight prints (`.mimry/mimry-out/context/<task>-<hash>.md`)

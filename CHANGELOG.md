@@ -2,6 +2,16 @@
 
 Notable user-facing changes are recorded here. MIMRY is pre-1.0; compatibility changes may still occur, but the supported release floor is tested before a release is tagged.
 
+## 0.10.4 - 2026-12-25
+
+### Documentation
+
+- The website has three new guides: [reducing Claude Code token usage](https://jbacalso24.github.io/mimry/reduce-claude-code-tokens/), [a local MCP server for code search](https://jbacalso24.github.io/mimry/mcp-code-search/), and [setup for Cursor, GitHub Copilot, Gemini CLI and other agents](https://jbacalso24.github.io/mimry/agents/) ([#713](https://github.com/jbacalso24/mimry/issues/713)).
+  Every guide links to the others, and pages carry structured data for search engines and AI assistants.
+- The README and the PyPI page say what MIMRY is in the first lines: local code search and an MCP server for AI coding agents.
+
+The code is the same as in 0.10.3.
+
 ## 0.10.3 - 2026-12-25
 
 ### Upgrade notes
