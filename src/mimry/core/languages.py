@@ -17,6 +17,7 @@ from .data_files import (
     extract_toml,
     extract_xml,
     extract_yaml,
+    is_ci_workflow,
     is_requirements_name,
     loads_jsonc,
 )
@@ -3580,6 +3581,10 @@ def _extract_data(path: Path, lang: str, source: str) -> dict:
         result = extract_xml(root, raw, path.name)
     else:
         result = _DATA_EXTRACTORS[lang](root, raw)
+    if lang == "yaml" and is_ci_workflow(path):
+        from .workflow_links import workflow_imports
+
+        result["imports"] = workflow_imports(root, raw)
     # The grammar recovers from a syntax error, so the tree still has
     # symbols; the file is still a broken file, and says so.
     broken = root.has_error and not (lang == "json" and _jsonc_valid(source))

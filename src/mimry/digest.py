@@ -41,6 +41,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
+from . import __version__
 from .ui import local_time
 
 DIGEST_VERSION = "1"
@@ -219,6 +220,9 @@ def normalize_context(
     if indexed_at:
         # The pack shows the same time as local time with its offset.
         replacements.append((local_time(indexed_at), "<timestamp>"))
+    # The status line names the version that wrote the pack; content
+    # does not depend on it.
+    replacements.append((f", mimry {__version__})", ", mimry <version>)"))
 
     replacements.sort(key=lambda pair: len(pair[0]), reverse=True)
 

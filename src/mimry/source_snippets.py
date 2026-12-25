@@ -37,6 +37,56 @@ def _match_line(lines: list[str], query: str) -> int:
     return best
 
 
+class LiveSource:
+    """Live reads of indexed source, each checked against the index.
+
+    ``check`` and ``read`` are the one safe read that snippets and
+    ``mimry symbol --source`` share.
+    """
+
+    def __init__(self, root: Path, pointer: dict[str, Any]) -> None:
+        self.root = root.resolve()
+        # Stat-based freshness is enough: every read's bytes are hashed
+        # against the indexed hash, so re-hashing the whole repository
+        # on each search would only add cost.
+        self.freshness = index_freshness(self.root, pointer)
+        self.settings = index_settings(self.root)
+        self.changed = set(self.freshness["changed"])
+        self.allowed = {record["rel_path"]: record for record in self.freshness["files"]}
+
+    def check(self, rel: str | None) -> str | None:
+        """The status that keeps ``rel`` from being read, or None."""
+        if rel is None:
+            return "unsafe_path"
+        if rel in self.changed:
+            return "source_changed"
+        if rel not in self.allowed:
+            return "source_unavailable"
+        return None
+
+    def read(self, rel: str) -> tuple[str, str]:
+        """(status, text) for a path ``check`` passed: ``ok`` with the
+        text, or ``sensitive``, ``source_changed`` or
+        ``source_unavailable`` with no text.
+        """
+        native_paths = self.freshness.get("native_paths", {})
+        path = Path(native_paths.get(rel, self.root / Path(rel)))
+        try:
+            if is_sensitive(path):
+                return "sensitive", ""
+            if not is_text(path):
+                raise ValueError("not text")
+            data, _ = read_snapshot(path, root=self.root, settings=self.settings)
+            if has_sensitive_content(path, data=data):
+                return "sensitive", ""
+            expected = self.freshness["verified_hashes"].get(rel) or self.allowed[rel].get("hash")
+            if not expected or hashlib.sha256(data).hexdigest() != expected:
+                return "source_changed", ""
+            return "ok", data.decode("utf-8")
+        except (OSError, UnicodeError, ValueError):
+            return "source_unavailable", ""
+
+
 def with_source_snippets(
     rows: list[dict[str, Any]],
     *,
@@ -57,72 +107,43 @@ def with_source_snippets(
     chars_per_result = _positive("snippet_chars", chars_per_result)
     remaining_lines = _positive("snippet_total_lines", total_lines)
     remaining_chars = _positive("snippet_total_chars", total_chars)
-    root = root.resolve()
-    # Stat-based freshness is enough: every snippet's bytes are hashed
-    # against the indexed hash below, so re-hashing the whole repository
-    # on each search would only add cost.
-    freshness = index_freshness(root, pointer)
-    settings = index_settings(root)
-    changed = set(freshness["changed"])
-    allowed = {record["rel_path"]: record for record in freshness["files"]}
-    native_paths = freshness.get("native_paths", {})
+    live = LiveSource(root, pointer)
     output: list[dict[str, Any]] = []
 
     for original in rows:
         row = dict(original)
         rel = canonical_cached_rel_path(row.get("path"))
-        status = "unavailable"
-        if rel is None:
-            status = "unsafe_path"
-        elif rel in changed:
-            status = "source_changed"
-        elif rel not in allowed:
-            status = "source_unavailable"
-        elif remaining_lines <= 0 or remaining_chars <= 0:
+        status = live.check(rel)
+        if status is None and (remaining_lines <= 0 or remaining_chars <= 0):
             status = "global_limit"
-        else:
-            path = Path(native_paths.get(rel, root / Path(rel)))
-            try:
-                if is_sensitive(path) or not is_text(path):
-                    raise ValueError("sensitive path")
-                data, _ = read_snapshot(path, root=root, settings=settings)
-                if has_sensitive_content(path, data=data):
-                    raise ValueError("sensitive content")
-                expected_hash = freshness["verified_hashes"].get(rel) or allowed[rel].get("hash")
-                if not expected_hash or hashlib.sha256(data).hexdigest() != expected_hash:
-                    status = "source_changed"
-                    raise RuntimeError("source changed after freshness check")
-                text = data.decode("utf-8")
-            except RuntimeError:
-                pass
-            except (OSError, UnicodeError, ValueError):
+        if status is None:
+            status, text = live.read(rel)
+            if status == "sensitive":
                 status = "source_unavailable"
+        if status == "ok":
+            source_lines = text.splitlines()
+            if source_lines:
+                start_index = _match_line(source_lines, query)
+                take = min(lines_per_result, remaining_lines, len(source_lines) - start_index)
+                selected = source_lines[start_index : start_index + take]
+                rendered = "\n".join(selected)
+                char_cap = min(chars_per_result, remaining_chars)
+                clipped = rendered[:char_cap].rstrip("\r\n")
+                # A selected blank first line is still one source line,
+                # even when clipping/rstrip leaves an empty string.
+                used_lines = 1 + clipped.count("\n")
+                end_line = start_index + used_lines
+                truncated = clipped != rendered or start_index + take < len(source_lines)
+                row["snippet"] = {
+                    "start_line": start_index + 1,
+                    "end_line": end_line,
+                    "text": clipped,
+                    "truncated": truncated,
+                }
+                remaining_lines -= used_lines
+                remaining_chars -= len(clipped)
             else:
-                source_lines = text.splitlines()
-                if source_lines:
-                    start_index = _match_line(source_lines, query)
-                    take = min(lines_per_result, remaining_lines, len(source_lines) - start_index)
-                    selected = source_lines[start_index : start_index + take]
-                    rendered = "\n".join(selected)
-                    char_cap = min(chars_per_result, remaining_chars)
-                    clipped = rendered[:char_cap].rstrip("\r\n")
-                    # A selected blank first line is still one source
-                    # line,
-                    # even when clipping/rstrip leaves an empty string.
-                    used_lines = 1 + clipped.count("\n")
-                    end_line = start_index + used_lines
-                    truncated = clipped != rendered or start_index + take < len(source_lines)
-                    row["snippet"] = {
-                        "start_line": start_index + 1,
-                        "end_line": end_line,
-                        "text": clipped,
-                        "truncated": truncated,
-                    }
-                    remaining_lines -= used_lines
-                    remaining_chars -= len(clipped)
-                    status = "ok"
-                else:
-                    status = "source_unavailable"
+                status = "source_unavailable"
         if status != "ok":
             row["snippet"] = {"status": status, "truncated": status == "global_limit"}
         output.append(row)

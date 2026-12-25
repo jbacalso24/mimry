@@ -45,11 +45,27 @@ try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") 
 <p class="breadcrumb"><a href="../">MIMRY</a> / Changelog</p>
 <h1>Changelog</h1>
 <p class="lede">Notable user-facing changes are recorded here. MIMRY is pre-1.0; compatibility changes may still occur, but the supported release floor is tested before a release is tagged.</p>
-<nav class="jump" aria-label="Jump to a release"><span>Jump to</span><a href="#v0.10.4">0.10.4</a><a href="#v0.10.3">0.10.3</a><a href="#v0.10.0">0.10.0</a><a href="#v0.9.0">0.9.0</a><a href="#v0.8.4">0.8.4</a><a href="#v0.8.3">0.8.3</a><a href="#v0.8.2">0.8.2</a><a href="#v0.8.1">0.8.1</a><a href="#v0.8.0">0.8.0</a><a href="#v0.7.0">0.7.0</a><a href="#v0.6.4">0.6.4</a><a href="#v0.6.3">0.6.3</a><a href="#v0.6.2">0.6.2</a><a href="#v0.6.1">0.6.1</a><a href="#v0.6.0">0.6.0</a><a href="#v0.5.0">0.5.0</a><a href="#v0.4.1">0.4.1</a><a href="#v0.4.0">0.4.0</a><a href="#v0.3.4">0.3.4</a><a href="#v0.3.3">0.3.3</a><a href="#v0.3.2">0.3.2</a><a href="#v0.3.1">0.3.1</a><a href="#v0.3.0">0.3.0</a><a href="#v0.2.1">0.2.1</a><a href="#v0.2.0">0.2.0</a><a href="#v0.1.0">0.1.0</a></nav>
+<nav class="jump" aria-label="Jump to a release"><span>Jump to</span><a href="#v0.10.8">0.10.8</a><a href="#v0.10.4">0.10.4</a><a href="#v0.10.3">0.10.3</a><a href="#v0.10.0">0.10.0</a><a href="#v0.9.0">0.9.0</a><a href="#v0.8.4">0.8.4</a><a href="#v0.8.3">0.8.3</a><a href="#v0.8.2">0.8.2</a><a href="#v0.8.1">0.8.1</a><a href="#v0.8.0">0.8.0</a><a href="#v0.7.0">0.7.0</a><a href="#v0.6.4">0.6.4</a><a href="#v0.6.3">0.6.3</a><a href="#v0.6.2">0.6.2</a><a href="#v0.6.1">0.6.1</a><a href="#v0.6.0">0.6.0</a><a href="#v0.5.0">0.5.0</a><a href="#v0.4.1">0.4.1</a><a href="#v0.4.0">0.4.0</a><a href="#v0.3.4">0.3.4</a><a href="#v0.3.3">0.3.3</a><a href="#v0.3.2">0.3.2</a><a href="#v0.3.1">0.3.1</a><a href="#v0.3.0">0.3.0</a><a href="#v0.2.1">0.2.1</a><a href="#v0.2.0">0.2.0</a><a href="#v0.1.0">0.1.0</a></nav>
+<article class="release" id="v0.10.8">
+<header class="release-meta">
+<h2>0.10.8</h2>
+<p class="release-date"><time datetime="2026-12-26">26 Dec 2026</time> <span class="tag">Latest</span></p>
+<ul class="release-links">
+<li><a href="https://github.com/jbacalso24/mimry/releases/tag/v0.10.8">Release notes on GitHub</a></li>
+<li><a href="https://pypi.org/project/mimry/0.10.8/">PyPI</a></li>
+</ul>
+</header>
+<div class="release-notes">
+<h3>Upgrade notes</h3>
+<ul><li>The first query after upgrading rebuilds the index, because GitHub Actions workflows are now linked to the scripts they run.</li><li>The version goes from 0.10.4 to 0.10.8, one step for each of the four changes below. There is no 0.10.5, 0.10.6 or 0.10.7.</li></ul>
+<h3>New features</h3>
+<ul><li><code>mimry symbol &lt;name&gt; --source</code> prints a symbol's code and its direct callers in one call, instead of a lookup, a file read and a <code>callers</code> run (<a href="https://github.com/jbacalso24/mimry/issues/700">#700</a>). The code is read from disk, a file that may hold a secret is withheld, and a long symbol is cut with the lines left out named. <code>--file</code> and <code>--line</code> pick one when several share the name, and the <code>mimry_symbol</code> MCP tool takes <code>source</code>.</li><li><code>mimry preflight "&lt;task&gt;" --files a.py,b.py</code> starts from files you already know (<a href="https://github.com/jbacalso24/mimry/issues/643">#643</a>). The context pack lists them, then the files linked to them and how, instead of ranking the same files again. The <code>mimry_preflight</code> MCP tool takes <code>files</code>.</li><li>A GitHub Actions workflow is linked to the scripts its <code>run:</code> steps call, so <code>mimry impact scripts/release.sh</code> lists the workflows that run it (<a href="https://github.com/jbacalso24/mimry/issues/690">#690</a>).</li><li>Feedback records, context packs and the preflight output name the mimry version that wrote them (<a href="https://github.com/jbacalso24/mimry/issues/645">#645</a>).</li></ul>
+</div>
+</article>
 <article class="release" id="v0.10.4">
 <header class="release-meta">
 <h2>0.10.4</h2>
-<p class="release-date"><time datetime="2026-12-25">25 Dec 2026</time> <span class="tag">Latest</span></p>
+<p class="release-date"><time datetime="2026-12-25">25 Dec 2026</time></p>
 <ul class="release-links">
 <li><a href="https://github.com/jbacalso24/mimry/releases/tag/v0.10.4">Release notes on GitHub</a></li>
 <li><a href="https://pypi.org/project/mimry/0.10.4/">PyPI</a></li>

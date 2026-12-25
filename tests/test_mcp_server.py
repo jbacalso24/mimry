@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from mimry import mcp_protocol, mcp_server
+from mimry import __version__, mcp_protocol, mcp_server
 from mimry.feedback import VALID_OUTCOMES
 from mimry.freshness import index_freshness
 from mimry.indexer import write_index
@@ -290,6 +290,7 @@ def test_mcp_preflight_initializes_and_writes_context(tmp_path: Path, monkeypatc
     assert payload["latest_path"].replace("\\", "/").endswith(".mimry/mimry-out/context/latest.md")
     assert (repo / ".mimry" / "mimry-out" / "context" / "latest.md").exists()
     assert "OK Context ready for" in payload["stdout"]
+    assert payload["mimry_version"] == __version__
 
 
 def test_mcp_refresh_rebuilds_index_and_reports_status(tmp_path: Path, monkeypatch):

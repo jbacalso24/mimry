@@ -1673,6 +1673,7 @@ def test_preflight_skips_refresh_when_current_and_writes_context(tmp_path):
     assert "OK Context ready for" in res.stdout
     assert re.search(r"Context ready for .*\(\d+\.\d+s\)", res.stdout)
     assert "Index is up to date" in res.stdout
+    assert res.stdout.count(f"mimry {__version__}") == 1
     assert "Reindexed first" not in res.stdout and "Built the index" not in res.stdout
     assert "Start with" in res.stdout
     assert "Next: read" in res.stdout

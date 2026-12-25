@@ -9,7 +9,7 @@ import tomllib
 from pathlib import Path, PurePath, PurePosixPath
 from typing import Any
 
-from ..core.data_files import loads_json, loads_jsonc
+from ..core.data_files import is_ci_workflow, loads_json, loads_jsonc
 
 COMMAND_KEYS = ("build", "test", "lint", "typecheck", "dev", "start", "migrate")
 MAKE_FILENAMES = ("Makefile", "GNUmakefile")
@@ -58,17 +58,9 @@ def check_source_rank(path: PurePath) -> int:
         return 1
     if path.name in ("tox.ini", "noxfile.py"):
         return 2
-    if _is_ci_workflow(path):
+    if is_ci_workflow(path):
         return 3
     return 0
-
-
-def _is_ci_workflow(path: PurePath) -> bool:
-    return (
-        path.suffix.lower() in (".yml", ".yaml")
-        and path.parent.name == "workflows"
-        and path.parent.parent.name == ".github"
-    )
 
 
 def is_check_source(path: Path) -> bool:
@@ -128,7 +120,7 @@ def extract_config_metadata(path: Path, root: Path, data: bytes | None = None) -
             parts.extend(_check_lines(_tox_checks(text, rel_dir)))
         elif name == "noxfile.py":
             parts.extend(_check_lines(_nox_checks(text, rel_dir)))
-        elif _is_ci_workflow(path):
+        elif is_ci_workflow(path):
             parts.extend(_check_lines(_workflow_checks(text, rel_dir)))
         elif name in DOC_NAMES:
             parts.extend(_doc_hints(text, name))

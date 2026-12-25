@@ -8,11 +8,11 @@ Add `--verbose` (`-v`) to any command for paths, scores, and raw ranking reasons
 
 | Command | Use it to |
 |---|---|
-| `mimry preflight "<task>"` | Start a task: context pack plus the files to read first (`--semantic` blends in local semantic chunks, building them when missing or stale; `--force-refresh` runs the full refresh first) |
+| `mimry preflight "<task>"` | Start a task: context pack plus the files to read first (`--files a.py,b.py` names files the task already touches, and the pack shows the files around them; `--semantic` blends in local semantic chunks, building them when missing or stale; `--force-refresh` runs the full refresh first) |
 | `mimry find "<query>"` | Rank files in the current indexed directory and its descendants; `--everywhere` searches the whole repository and explicit `--path-glob` overrides the default scope. Repeat `--language`, `--path-glob`, or `--exclude-glob`, and page with `--offset`/`--limit` (`--semantic` blends fuzzy matches; `--snippets` adds bounded, live-source excerpts) |
 | `mimry related "<query>"` | Find files connected through the graph |
 | `mimry semantic "<query>"` | Fuzzy recall for "I remember something like..." |
-| `mimry symbol <name>` | Find where a symbol or Markdown heading is defined, or a file by name |
+| `mimry symbol <name>` | Find where a symbol or Markdown heading is defined, or a file by name (`--source` prints its code, read from disk, with its direct callers; `--file` and `--line` pick one of several and need `--source`) |
 | `mimry context "<task>"` | Write a context pack without the preflight checks |
 | `mimry explain "<task>"` | Files, key symbols, and how they connect |
 | `mimry path <a> <b>` | Shortest relationship path between two files or symbols (`--json` for tools) |
@@ -31,7 +31,7 @@ Add `--verbose` (`-v`) to any command for paths, scores, and raw ranking reasons
 | `mimry doctor` | Read-only install, parser, index, and cache diagnostics (`--json` for tools); common problems and fixes are in [troubleshooting](troubleshooting.md) |
 | `mimry watch` | Poll for changes and refresh when they settle, printing one line per refresh |
 | `mimry git-hooks` | Keep the index fresh with git hooks (`install`/`uninstall`/`status`); the post-commit hook also records feedback from the commit, and re-running `mimry git-hooks` upgrades existing hooks |
-| `mimry feedback ...` | Record what helped; `feedback stats`, `list`, `show <id>` read it back; `feedback stats` also shows, for the last 30 days, how many preflights ran and how many commits had a preflight first, and, only when at least one commit had one, how many of those held a changed file in the preflight's top five; `--from-json FILE` reads a feedback payload from a JSON file, and `--from-commit [REV]` records a commit's changed files against the last preflight before it, when the commit touches a file that preflight suggested or its message or a changed file name shares a task word with it; the hooks also record a session's reads and edits after a find, unless `MIMRY_SESSION_FEEDBACK=0` |
+| `mimry feedback ...` | Record what helped; `feedback stats`, `list`, `show <id>` read it back, and each record names the mimry version that wrote it (`null` for records written before that was stored); `feedback stats` also shows, for the last 30 days, how many preflights ran and how many commits had a preflight first, and, only when at least one commit had one, how many of those held a changed file in the preflight's top five; `--from-json FILE` reads a feedback payload from a JSON file, and `--from-commit [REV]` records a commit's changed files against the last preflight before it, when the commit touches a file that preflight suggested or its message or a changed file name shares a task word with it; the hooks also record a session's reads and edits after a find, unless `MIMRY_SESSION_FEEDBACK=0` |
 | `mimry stats` | Show the tokens MIMRY saved, estimated (characters / 4): ranged Reads of files it named, and searches answered from the index, for this session and all time; the session is the Claude Code session id from `--session` or `MIMRY_SESSION_ID`; `--json` for machine output; `--statusline` reads Claude Code's status line JSON on stdin and prints one line, or nothing; with no hook record in the repo it says the repo is not tracked instead of showing 0 |
 | `mimry roots` | List indexed folders on this machine (`--prune` forgets deleted ones) |
 | `mimry plan ...` | Store and render explicit plan trees |
@@ -230,6 +230,14 @@ Calls that MIMRY knows go to a library are not counted.
 
 The MCP tools `mimry_symbol` (with `relations`), `mimry_path` and `mimry_impact` return the same field.
 For `callers` and `callees` at depth 2 or 3, a result is `EXTRACTED` only when some shortest chain to it uses extracted edges throughout.
+
+## Symbol code and callers
+
+`mimry symbol <name> --source` prints one symbol's code with its direct callers, so an agent needs one call instead of a lookup, a file read and a `callers` run.
+The code is read from disk and checked against the index, and it is capped at 150 lines and 8,000 characters; when it is cut, the output names the lines left out.
+A file that may hold a secret gives no code, but the location and callers are still shown.
+`--file` and `--line` pick one symbol when several share the name, with the same meaning as on `mimry callers`.
+Markdown headings have no callers, so only their code is shown.
 
 ## Impact
 

@@ -18,6 +18,7 @@ from pathlib import Path
 from statistics import median
 from typing import Any
 
+from . import __version__
 from .core.artifacts import graph_health
 
 SCHEMA_VERSION = 1
@@ -309,6 +310,9 @@ def evaluate(
             )
             context_latencies.append(context_ms)
             all_output.extend((context_out, context_err, context_text))
+            # A longer version number is not a longer pack, so a release
+            # leaves the committed report valid.
+            pack = context_text.replace(f"mimry {__version__})", "mimry 0.00.0)")
             grades, decoys = case["grades"], set(case.get("decoys", []))
             case_reports.append(
                 {
@@ -324,7 +328,7 @@ def evaluate(
                     "find_median_ms": median(find_case),
                     "find_token_proxy": token_proxy(find_output),
                     "context_ms": context_ms,
-                    "context_token_proxy": token_proxy(context_text),
+                    "context_token_proxy": token_proxy(pack),
                 }
             )
         _assert_canary_absent(sandbox, planted_file, canary, all_output)

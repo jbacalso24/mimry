@@ -52,7 +52,7 @@ Indexing parses each file once and derives these edges from what it read:
 | relation | shape | from |
 |---|---|---|
 | `defines` | file to symbol | every parsed definition |
-| `imports` | file to file | resolved import/using statements |
+| `imports` | file to file | resolved import/using statements, and the scripts a GitHub Actions workflow's `run:` steps call |
 | `calls` | symbol to symbol | call sites resolved to a definition |
 | `inherits` | symbol to symbol | base classes and implemented interfaces |
 | `references` | file to file, file to symbol | markdown links and SQL table mentions |

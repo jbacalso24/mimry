@@ -4,10 +4,11 @@ import json
 import re
 import sqlite3
 import uuid
-from contextlib import nullcontext
+from contextlib import nullcontext, suppress
 from pathlib import Path
 from typing import Any
 
+from . import __version__
 from .intent import query_terms
 from .paths import now
 from .security import redact_standalone_secrets
@@ -74,13 +75,21 @@ def ensure_feedback_schema(con: sqlite3.Connection) -> None:
             verification_json text not null,
             outcome text not null,
             notes text,
-            schema_version text not null
+            schema_version text not null,
+            mimry_version text
         )
         """
     )
     con.execute(
         "create index if not exists feedback_root_created_idx on feedback(root_id, created_at)"
     )
+    # A database from before the version column keeps its rows, read as
+    # null.
+    if "mimry_version" not in {row[1] for row in con.execute("pragma table_info(feedback)")}:
+        # Another process may add it first, and a read-only cache cannot
+        # take it; reads work without the column.
+        with suppress(sqlite3.OperationalError):
+            con.execute("alter table feedback add column mimry_version text")
 
 
 def _json_list(value: Any) -> list[Any]:
@@ -306,8 +315,8 @@ def record_feedback(
                 insert into feedback(
                     feedback_id, root_id, created_at, query, context_path, suggested_paths,
                     opened_paths, changed_paths, missed_paths, ignored_paths, verification_json,
-                    outcome, notes, schema_version
-                ) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    outcome, notes, schema_version, mimry_version
+                ) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 """,
                     (
                         feedback_id,
@@ -324,6 +333,7 @@ def record_feedback(
                         payload["outcome"],
                         payload.get("notes"),
                         FEEDBACK_SCHEMA_VERSION,
+                        __version__,
                     ),
                 )
         finally:
@@ -333,6 +343,7 @@ def record_feedback(
         "created_at": created_at,
         **payload,
         "schema_version": FEEDBACK_SCHEMA_VERSION,
+        "mimry_version": __version__,
     }
 
 
@@ -347,6 +358,7 @@ def _decode_row(row: sqlite3.Row) -> dict[str, Any]:
     ):
         item[key] = json.loads(item[key] or "[]")
     item["verification"] = json.loads(item.pop("verification_json") or "[]")
+    item.setdefault("mimry_version", None)
     return item
 
 

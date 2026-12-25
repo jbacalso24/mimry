@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import posixpath
 import re
+from pathlib import PurePosixPath
 
+from .data_files import is_ci_workflow
 from .languages import language_for
 from .tsconfig import resolve_ts_alias
 
@@ -221,6 +223,8 @@ def _resolve_import(
         return _resolve_haskell(importer, module, rel_paths, exact_lookup, haskell_modules or {})
     if language == "pascal":
         return _resolve_pascal(importer, module, rel_paths, pascal_units or {})
+    if language == "yaml" and is_ci_workflow(PurePosixPath(importer)):
+        return _resolve_workflow(importer, module, rel_paths)
     if language in _SCRIPT_RESOLVERS:
         return _SCRIPT_RESOLVERS[language](importer, module, rel_paths, exact_lookup)
     if language == "dart":
@@ -326,6 +330,20 @@ def _resolve_bash(
     importer: str, module: str, rel_paths: set[str], exact_lookup: dict
 ) -> dict | None:
     return _resolve_script_path(importer, module, rel_paths)
+
+
+def _resolve_workflow(importer: str, module: str, rel_paths: set[str]) -> dict | None:
+    """A script a workflow's `run` step calls. The path is relative to
+    the folder that holds `.github`, and must exist exactly there and
+    stay inside that folder.
+    """
+    root = posixpath.dirname(posixpath.dirname(posixpath.dirname(importer)))
+    candidate = posixpath.normpath(posixpath.join(root or ".", module))
+    if root and not candidate.startswith(root + "/"):
+        return None
+    if candidate in rel_paths:
+        return {"path": candidate, "confidence": "EXTRACTED"}
+    return None
 
 
 def _resolve_powershell(

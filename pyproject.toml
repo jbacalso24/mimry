@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mimry"
-version = "0.10.4"
+version = "0.10.8"
 description = "Local code search and MCP server for AI coding agents. Ranks the files a coding task touches."
 readme = "README.md"
 requires-python = ">=3.11"

@@ -154,6 +154,12 @@ def build_parser():
         action="store_true",
         help="Blend local-only semantic chunks into context file selection",
     )
+    s.add_argument(
+        "--files",
+        action="append",
+        metavar="PATH[,PATH...]",
+        help="Files the task names; the pack shows the files around them",
+    )
     s.set_defaults(func=cmd_preflight)
     s = sub.add_parser(
         "status",
@@ -347,6 +353,22 @@ def build_parser():
         ),
     )
     s.add_argument("name", help="Function, class or heading name; part of a name works")
+    s.add_argument(
+        "--source",
+        action="store_true",
+        help="Print the symbol's code, read from disk, with its direct callers",
+    )
+    s.add_argument(
+        "--file",
+        help="Keep only the symbol defined in this file, when the name is shared"
+        " (path:N also picks a line); needs --source",
+    )
+    s.add_argument(
+        "--line",
+        type=_positive_int,
+        help="Keep the symbol that starts on this line, or else spans it, when the name"
+        " is shared; needs --source",
+    )
     s.set_defaults(func=cmd_symbol)
     s = sub.add_parser("context", help="Write a context pack for a task, without preflight checks")
     s.add_argument("query", help="The task to write the context pack for")

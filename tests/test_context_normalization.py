@@ -16,6 +16,7 @@ behavior instead.
 
 from __future__ import annotations
 
+from mimry import __version__
 from mimry.digest import normalize_context
 from mimry.ui import local_time
 
@@ -25,6 +26,13 @@ ENVELOPE = {
     "generation_id": "0f9c2b1d4e5a6f7809a1b2c3d4e5f607",
     "indexed_at": "2026-08-09T06:43:45.933916+00:00",
 }
+
+
+def test_the_status_line_version_is_replaced_and_nothing_else():
+    line = f"- Index current: 2 files (indexed now, mimry {__version__})"
+    assert normalize_context(line, **ENVELOPE).endswith("(indexed now, mimry <version>)")
+    prose = f"needs mimry {__version__} or later"
+    assert normalize_context(prose, **ENVELOPE) == prose
 
 
 def test_absolute_root_is_replaced_without_dropping_the_line():

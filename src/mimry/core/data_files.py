@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+from pathlib import PurePath
 from typing import Any
 
 DATA_LANGUAGES = frozenset(("yaml", "json", "toml", "xml", "hcl"))
@@ -45,6 +46,15 @@ _HCL_SINGLE_LABEL = {
     "output": "output",
     "provider": "provider",
 }
+
+
+def is_ci_workflow(path: PurePath) -> bool:
+    """A GitHub Actions workflow: YAML directly in .github/workflows."""
+    return (
+        path.suffix.lower() in (".yml", ".yaml")
+        and path.parent.name == "workflows"
+        and path.parent.parent.name == ".github"
+    )
 
 
 def symbols_allowed(name: str, size: int) -> bool:

@@ -1,15 +1,19 @@
 from __future__ import annotations
 
+import json
 import re
+import sqlite3
 import sys
 from pathlib import Path
 
 import pytest
 from test_mimry_cli import copy_fixture, run_cli
 
+from mimry import __version__
 from mimry.feedback import (
     apply_feedback_to_rows,
     feedback_payload,
+    list_feedback,
     normalize_paths,
     record_feedback,
 )
@@ -264,3 +268,69 @@ def test_a_directory_context_is_not_a_pack(tmp_path: Path):
     )
 
     assert payload["missed_paths"] == []
+
+
+def test_a_new_feedback_row_carries_the_mimry_version(tmp_path):
+    idx = _feedback_index(
+        tmp_path,
+        "stamped",
+        [{"query": FEEDBACK_QUERY, "changed": ["src/a.py"], "outcome": "passed"}],
+    )
+
+    assert list_feedback(idx, "root")[0]["mimry_version"] == __version__
+
+
+def test_an_old_database_without_the_column_keeps_its_rows_as_null(tmp_path):
+    idx = _feedback_index(
+        tmp_path,
+        "old",
+        [{"query": FEEDBACK_QUERY, "changed": ["src/a.py"], "outcome": "passed"}],
+    )
+    con = sqlite3.connect(idx / "mimry.sqlite")
+    con.execute("alter table feedback drop column mimry_version")
+    con.commit()
+    con.close()
+
+    rows = list_feedback(idx, "root")
+    rows_ranked = apply_feedback_to_rows(_rows(("src/a.py", 10)), idx, "root", FEEDBACK_QUERY)
+
+    assert [row["query"] for row in rows] == [FEEDBACK_QUERY]
+    assert rows[0]["mimry_version"] is None
+    assert rows_ranked[0]["path"] == "src/a.py"
+
+
+def test_cli_list_and_show_name_the_version_and_an_old_row_reads_null(tmp_path):
+    repo = copy_fixture(tmp_path)
+    cache = tmp_path / "cache"
+    workflow = repo / ".github" / "workflows" / "ci.yml"
+    workflow.parent.mkdir(parents=True)
+    workflow.write_text("name: ci\n# fix ci workflow\n", encoding="utf-8")
+    assert run_cli(repo, cache, "init", "--skip-graph").returncode == 0
+    assert run_cli(repo, cache, "index").returncode == 0
+    recorded = run_cli(
+        repo, cache, "feedback", "--query", "release pipeline rollout", "--outcome", "passed"
+    )
+    assert recorded.returncode == 0, recorded.stderr
+
+    listed = run_cli(repo, cache, "feedback", "list")
+    feedback_id = re.search(r"[0-9a-f]{8}-[0-9a-f-]{27}", listed.stdout).group(0)
+    shown = json.loads(run_cli(repo, cache, "feedback", "show", feedback_id).stdout)
+
+    assert f"mimry {__version__}" in listed.stdout
+    assert shown["mimry_version"] == __version__
+
+    db = next(cache.rglob("mimry.sqlite"))
+    con = sqlite3.connect(db)
+    con.execute("alter table feedback drop column mimry_version")
+    con.commit()
+    con.close()
+    (repo / "src").mkdir(exist_ok=True)
+    (repo / "src" / "extra.py").write_text("def extra():\n    return 1\n", encoding="utf-8")
+    assert run_cli(repo, cache, "index").returncode == 0
+
+    listed = run_cli(repo, cache, "feedback", "list")
+    shown = json.loads(run_cli(repo, cache, "feedback", "show", feedback_id).stdout)
+
+    assert "release pipeline rollout" in listed.stdout
+    assert shown["query"] == "release pipeline rollout"
+    assert shown["mimry_version"] is None
