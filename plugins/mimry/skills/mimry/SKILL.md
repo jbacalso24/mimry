@@ -7,19 +7,21 @@ description: Use local repo memory at the start of every repo task instead of ex
 
 MIMRY is local repo intelligence for coding agents. It exists to stop blind grep/read loops and give agents a repo map before edits. It is not proof: source files, tests, build output, and user-visible behavior remain final truth.
 
-Platform note: Bundled skill (Claude Code plugin or npx skills): prefer the MIMRY MCP tools when they are loaded. If the `mimry` command is not installed, run CLI commands as `uvx --from mimry==0.10.4 mimry <command>`, or install it with `uv tool install mimry`.
+Platform note: Bundled skill (Claude Code plugin or npx skills): prefer the MIMRY MCP tools when they are loaded. If the `mimry` command is not installed, run CLI commands as `uvx --from mimry==0.10.8 mimry <command>`, or install it with `uv tool install mimry`.
 
 ## Non-negotiable workflow
 
 Use this skill for repo/project work: architecture discovery, debugging, implementation, refactors, audits, reviews, migrations, handoffs, and "where is X?" questions.
 
-Use `mimry symbol "<name>"` for a function or class by name and `mimry find "<query>"` for a topic. Read the files MIMRY already listed (in your prompt, next to a search result or in a context pack) before searching again. Use `rg` (or the harness's Grep tool, or `git grep` when `rg` is missing) for literal text, such as an error message, a config key, or every use of a name before a rename, because they list every match. Never use plain `grep -r`; it descends into `node_modules`, `.git` and build output.
+Use `mimry symbol "<name>"` for a function or class by name, `mimry symbol "<name>" --source` to read its code with its callers in one call, and `mimry find "<query>"` for a topic. Read the files MIMRY already listed (in your prompt, next to a search result or in a context pack) before searching again. Use `rg` (or the harness's Grep tool, or `git grep` when `rg` is missing) for literal text, such as an error message, a config key, or every use of a name before a rename, because they list every match. Never use plain `grep -r`; it descends into `node_modules`, `.git` and build output.
 
 1. Start with preflight, not broad search:
 
 ```bash
 mimry preflight "<user task>"
 ```
+
+If the task already names files, pass them with `--files a.py,b.py`, and the pack shows the files around them.
 
 2. If delegating or handing off, write a focused brief:
 

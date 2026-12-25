@@ -82,6 +82,7 @@ from .plan import (
 )
 from .queries import (
     calls_payload,
+    graph_stale,
     index_and_graph_health,
     inferred_mark,
     mark_uncommitted,
@@ -96,6 +97,7 @@ from .queries import (
     run_preflight,
     run_why,
     symbol_matches,
+    symbol_source,
     write_context_pack,
 )
 from .routing import route_payload, write_brief
@@ -676,6 +678,7 @@ def _cmd_feedback_active(a, root: Path, ptr: dict, action: str | None):
                 (
                     ui.ago(row["created_at"]),
                     row["outcome"],
+                    f"mimry {row['mimry_version']}" if row["mimry_version"] else "-",
                     ui.shorten(row["query"], 60),
                     ui.faint(row["feedback_id"]),
                 )
@@ -1065,8 +1068,7 @@ def _print_calls(a, relation: str) -> int:
         print(json.dumps(payload, indent=2, sort_keys=True))
         return 1 if "error" in payload else 0
     if "error" in payload and payload["error"]["code"] == "graph_not_current":
-        ui.warn(payload["error"]["message"])
-        ui.detail(refresh_hint("Run `mimry refresh`, then try again."))
+        _warn_graph_not_current(payload)
         return 1
     target = payload["target"]
     if target is None:
@@ -1095,6 +1097,16 @@ def _print_calls(a, relation: str) -> int:
                 indent=4,
             )
         return 1
+    _print_call_answer(payload, name, relation, a.depth)
+    return 0
+
+
+def _warn_graph_not_current(payload: dict) -> None:
+    ui.warn(payload["error"]["message"])
+    ui.detail(refresh_hint("Run `mimry refresh`, then try again."))
+
+
+def _print_call_answer(payload: dict, name: str, relation: str, depth: int) -> None:
     results = payload["results"]
     if not results:
         if relation == "callers":
@@ -1110,9 +1122,10 @@ def _print_calls(a, relation: str) -> int:
             )
         if payload.get("unlinked"):
             ui.detail(unlinked_text(payload["unlinked"]))
-        return 0
+        return
     noun = "caller" if relation == "callers" else "callee"
-    within = f" within {a.depth} calls" if a.depth > 1 else ""
+    within = f" within {depth} calls" if depth > 1 else ""
+    target = payload["target"]
     ui.title(
         f"{ui.count(len(results), noun)} of {name}{within}"
         f" ({_location(target['path'], target['line'])})"
@@ -1120,12 +1133,11 @@ def _print_calls(a, relation: str) -> int:
     for path, group in itertools.groupby(results, key=lambda r: r["path"]):
         print()
         ui.detail(path)
-        ui.table([_call_row(r, a.depth) for r in group], indent=4)
+        ui.table([_call_row(r, depth) for r in group], indent=4)
     print()
     if payload.get("unlinked"):
         ui.detail(unlinked_text(payload["unlinked"]))
     ui.detail(ui.faint(payload["note"]))
-    return 0
 
 
 def _call_row(result: dict, depth: int) -> tuple:
@@ -1150,6 +1162,19 @@ SYMBOL_DISPLAY_LIMIT = 50
 def cmd_symbol(a):
     ptr = require(Path(a.root).resolve())
     name = sanitize_query(a.name)
+    # Some callers pass only a name.
+    source = getattr(a, "source", False)
+    file, line = getattr(a, "file", None), getattr(a, "line", None)
+    if (file or line is not None) and not source:
+        ui.fail(
+            "--file and --line only apply with --source",
+            "Add --source to print one symbol's code with its callers.",
+        )
+        return 2
+    if source:
+        answer = symbol_source(Path(a.root).resolve(), ptr, name, file, line)
+        if answer is not None:
+            return _print_symbol_source(answer)
     matches = symbol_matches(ptr, name)
     if not matches:
         size_message = oversized_message(Path(a.root).resolve(), ptr, name)
@@ -1184,6 +1209,56 @@ def cmd_symbol(a):
                 " down"
             )
         )
+    return 0
+
+
+# Why a definition's code is not shown, as the reader sees it.
+_WITHHELD_REASON = {
+    "sensitive": "may hold a secret",
+    "source_changed": "changed since it was indexed",
+    "source_unavailable": "could not be read",
+    "unsafe_path": "is outside the repository",
+}
+
+
+def _print_symbol_source(answer: dict) -> int:
+    if answer["error"]:
+        print(answer["error"]["message"])
+        return 1
+    callers = answer["callers"]
+    if answer["ambiguous"]:
+        if graph_stale(callers):
+            _warn_graph_not_current(callers)
+            return 1
+        print(ambiguity_message(answer["name"], answer["candidates"]))
+        ui.table(
+            [(_location(c["path"], c["line"]), c["kind"]) for c in answer["candidates"]],
+            indent=4,
+        )
+        return 0
+    picked, source = answer["picked"], answer["source"]
+    path, first, last = source["path"], source["start_line"], source["end_line"]
+    ui.title(f"{picked['kind']} {answer['name']} ({path}:{first}-{last})")
+    print()
+    if "status" in source:
+        reason = _WITHHELD_REASON[source["status"]]
+        print(f"The code is withheld: {path} {reason}.")
+    else:
+        # split, not splitlines: a blank last line still counts (#700).
+        shown = source["text"].split("\n") if source["text"] else []
+        for number, text in enumerate(shown, start=first):
+            print(f"{number:>5}  {text}")
+        if source["truncated"]:
+            left_out = source["left_out"]
+            ui.detail(
+                ui.faint(f"Lines {left_out} are left out of this view; read them in {path}.")
+            )
+    if callers is not None:
+        print()
+        if graph_stale(callers):
+            _warn_graph_not_current(callers)
+        else:
+            _print_call_answer(callers, answer["name"], "callers", 1)
     return 0
 
 

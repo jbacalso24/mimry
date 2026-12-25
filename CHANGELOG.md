@@ -2,6 +2,24 @@
 
 Notable user-facing changes are recorded here. MIMRY is pre-1.0; compatibility changes may still occur, but the supported release floor is tested before a release is tagged.
 
+## 0.10.8 - 2026-12-26
+
+### Upgrade notes
+
+- The first query after upgrading rebuilds the index, because GitHub Actions workflows are now linked to the scripts they run.
+- The version goes from 0.10.4 to 0.10.8, one step for each of the four changes below. There is no 0.10.5, 0.10.6 or 0.10.7.
+
+### New features
+
+- `mimry symbol <name> --source` prints a symbol's code and its direct callers in one call, instead of a lookup, a file read and a `callers` run ([#700](https://github.com/jbacalso24/mimry/issues/700)).
+  The code is read from disk, a file that may hold a secret is withheld, and a long symbol is cut with the lines left out named.
+  `--file` and `--line` pick one when several share the name, and the `mimry_symbol` MCP tool takes `source`.
+- `mimry preflight "<task>" --files a.py,b.py` starts from files you already know ([#643](https://github.com/jbacalso24/mimry/issues/643)).
+  The context pack lists them, then the files linked to them and how, instead of ranking the same files again.
+  The `mimry_preflight` MCP tool takes `files`.
+- A GitHub Actions workflow is linked to the scripts its `run:` steps call, so `mimry impact scripts/release.sh` lists the workflows that run it ([#690](https://github.com/jbacalso24/mimry/issues/690)).
+- Feedback records, context packs and the preflight output name the mimry version that wrote them ([#645](https://github.com/jbacalso24/mimry/issues/645)).
+
 ## 0.10.4 - 2026-12-25
 
 ### Documentation

@@ -22,6 +22,7 @@ from pathlib import Path
 
 import pytest
 
+from mimry import __version__
 from mimry.benchmark import DEFAULT_THRESHOLDS, token_proxy
 from mimry.commands import cmd_context, cmd_index, cmd_init
 
@@ -250,3 +251,11 @@ def test_why_line_determinism(indexed_fixture):
     # Both should map to plain-language phrases
     assert len(phrases1) > 0
     assert all(isinstance(p, str) for p in phrases1)
+
+
+def test_status_summary_names_the_mimry_version_once(indexed_fixture):
+    pack = _pack(indexed_fixture, _queries()[0])
+    status = pack.split("## Status Summary", 1)[1].split("##", 1)[0]
+
+    assert status.count(f"mimry {__version__}") == 1
+    assert pack.count(f"mimry {__version__}") == 1

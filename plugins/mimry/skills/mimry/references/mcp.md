@@ -5,13 +5,13 @@ When MCP tools are available, prefer them over shell commands for lookup, prefli
 Primary workflow tools:
 
 - `mimry_status(root?)`
-- `mimry_preflight(query, root?, force_refresh?, semantic?)`
+- `mimry_preflight(query, root?, force_refresh?, semantic?, files?)`
 
 Navigation and explanation tools:
 
 - `mimry_find(query, root?, limit?, semantic?)`
 - `mimry_related(query, root?, limit?)`
-- `mimry_symbol(name, root?, relations?, depth?, file?)`
+- `mimry_symbol(name, root?, relations?, depth?, file?, line?, source?)`
   relations "callers" or "callees" lists the calls around a symbol; each result's `confidence` is `EXTRACTED` or `INFERRED`; check INFERRED ones first
 - `mimry_path(source, target, root?)`
 - `mimry_impact(target?, file?, changed?, base?, depth?, root?)`

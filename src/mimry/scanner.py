@@ -29,7 +29,7 @@ from .adapters.ts_ast import TS_EXTENSIONS, parse_ts_like
 from .adapters.xcode import extract_xcode_targets, parse_pbxproj
 from .constants import SCHEMA_VERSION, SETTINGS_FILE
 from .core import groovy_files
-from .core.data_files import SIZE_LIMITED_LANGUAGES, symbols_allowed
+from .core.data_files import SIZE_LIMITED_LANGUAGES, is_ci_workflow, symbols_allowed
 from .core.documents import (
     DOCUMENT_ADAPTERS,
     DOCUMENT_EXTENSIONS,
@@ -1307,6 +1307,10 @@ def adapt(
         metadata = extract_config_metadata(path, root, data=content)
         f = file_record(path, root, "config-manifest", "ok", hint, snapshot)
         f["metadata_text"] = metadata
+        if is_ci_workflow(path):
+            # The `run:` scripts a workflow calls (#690), as imports.
+            result = extract_language(path, _source_text(content), language="yaml")
+            imports = [i["module"] for i in result.get("imports", [])]
     elif ext == ".py":
         f = file_record(path, root, "python-ast", "ok", hint, snapshot)
         try:

@@ -12,6 +12,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Literal
 
+from mimry import __version__
 from mimry.adapters import list_adapters
 from mimry.cache_safety import (
     CACHE_NOT_WRITABLE_HINT,
@@ -61,6 +62,7 @@ from mimry.queries import (
     run_path,
     run_preflight,
     symbol_matches,
+    symbol_source,
     why_payload,
     write_context_pack,
 )
@@ -555,9 +557,17 @@ def mimry_refresh(root: str | None = None) -> dict[str, Any]:
 @_state_guard
 @_requires_text("query", "task", '"fix the login timeout"')
 def mimry_preflight(
-    query: str, root: str | None = None, force_refresh: bool = False, semantic: bool = False
+    query: str,
+    root: str | None = None,
+    force_refresh: bool = False,
+    semantic: bool = False,
+    files: list[str] | None = None,
 ) -> dict[str, Any]:
-    """Fast readiness check and task context, matching CLI preflight."""
+    """Fast readiness check and task context, matching CLI preflight.
+
+    ``files`` are paths the task names. The pack then shows the files
+    around them, and ``files_not_found`` lists the paths not indexed.
+    """
     root_path = _root(root)
     raw_query = query
     query = sanitize_query(query)
@@ -566,6 +576,7 @@ def mimry_preflight(
         task=raw_query,
         force_refresh=force_refresh,
         semantic=semantic,
+        files=files,
     )
     payload = _capture_command(run_preflight, args)
     status = _status_payload(root_path)
@@ -573,6 +584,7 @@ def mimry_preflight(
         {
             "query": redact_sensitive_text(query),
             "tests": getattr(args, "tests", []),
+            "mimry_version": __version__,
             "root": str(root_path),
             "context_path": str(task_context_file(root_path, query)),
             "latest_path": str(context_file(root_path)),
@@ -584,7 +596,7 @@ def mimry_preflight(
                 [
                     {
                         "path": row["path"],
-                        "score": row["score"],
+                        "score": row.get("score"),
                         "reason": row["reason"],
                         "evidence": row.get("evidence", []),
                     }
@@ -593,6 +605,8 @@ def mimry_preflight(
             ),
         }
     )
+    if files:
+        payload["files_not_found"] = getattr(args, "files_not_found", [])
     return payload
 
 
@@ -771,22 +785,32 @@ def mimry_symbol(
     depth: int = 1,
     file: str | None = None,
     line: int | None = None,
+    source: bool = False,
 ) -> dict[str, Any]:
     """Search indexed symbols by name, falling back to file names.
 
-    Set relations to "callers" (what calls the symbol) or "callees"
-    (what it calls), with depth 1 to 3 for how many calls away to
-    follow. file picks one symbol when several share the name, and
-    file may end in ":N" to pick by line; line picks the symbol that
-    starts on that line, or else spans it. Without relations this only
-    searches.
+    relations "callers" or "callees" follows calls, depth 1 to 3. file
+    and line pick one symbol when several share the name (file may end
+    in ":N"). source adds the symbol's live code, capped at 150 lines,
+    and its direct callers; not with relations.
     """
     root_path = _root(root)
     name = sanitize_query(name)
+    if source and relations is not None:
+        return {
+            "returncode": 2,
+            "error": {
+                "code": "invalid_arguments",
+                "message": "source cannot be combined with relations",
+            },
+        }
     if relations is None:
         ptr = require(root_path)
         matches = symbol_matches(ptr, name)
         payload = {"name": name, "root": str(root_path), "symbols": matches}
+        answer = symbol_source(root_path, ptr, name, file, line) if source else None
+        if answer is not None:
+            payload.update(_source_fields(answer))
         if not matches:
             message = oversized_message(root_path, ptr, name) or f'No symbols match "{name}".'
             payload["error"] = {"code": "unknown_symbol", "message": message}
@@ -812,6 +836,22 @@ def mimry_symbol(
     ptr = require(root_path)
     payload = calls_payload(root_path, ptr, name, relations, depth, file, line)
     return sanitize_data({**payload, "root": str(root_path)})
+
+
+def _source_fields(answer: dict) -> dict[str, Any]:
+    fields: dict[str, Any] = {}
+    if answer["error"]:
+        fields["error"] = answer["error"]
+    elif answer["ambiguous"]:
+        fields["ambiguous"] = True
+        fields["candidates"] = [
+            {k: c[k] for k in ("name", "kind", "path", "line")} for c in answer["candidates"]
+        ]
+    else:
+        fields["source"] = answer["source"]
+    if answer["callers"] is not None:
+        fields["callers"] = answer["callers"]
+    return fields
 
 
 @tool

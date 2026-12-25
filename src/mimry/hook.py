@@ -249,6 +249,7 @@ MIMRY_QUERY_VALUED_OPTIONS = frozenset(
     {
         "--agent",
         "--exclude-glob",
+        "--files",
         "--language",
         "--limit",
         "--offset",

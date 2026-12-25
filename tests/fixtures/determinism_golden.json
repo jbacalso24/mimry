@@ -1,12 +1,12 @@
 {
   "canonicalDigest": "1cca5bbf7c9933aa8f839d5086fe6b0f407b4b4e51a44300c3f35a395cd9bbdb",
-  "contextDigest": "88079273869a89db085af816b6140c3ebe489ae765b1628564c35d7c8d64e318",
+  "contextDigest": "96577cf209b6290caf12f5d25609540e4b7a95e73aa15c1b004ef625677cee21",
   "contextLines": [
     "# MIMRY Context Pack",
     "## Query",
     "session refresh flow",
     "## Status Summary",
-    "- Index current: 11 files, 23 symbols (indexed <timestamp>)",
+    "- Index current: 11 files, 23 symbols (indexed <timestamp>, mimry <version>)",
     "## Summary",
     "MIMRY found 7 relevant file(s). Use this as an agent handoff: read in order, verify source/tests, and avoid unsupported edits.",
     "## Relevant Files",

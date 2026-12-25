@@ -7,11 +7,12 @@ import re
 import subprocess
 import sys
 import time
-from collections import defaultdict
+from collections import defaultdict, deque
+from itertools import groupby
 from pathlib import Path, PurePosixPath
 from types import SimpleNamespace
 
-from . import ui
+from . import __version__, ui
 from .cache_safety import (
     READ_ONLY_CACHE_STALE_WARNING,
     IndexOutsideCacheError,
@@ -76,6 +77,7 @@ from .lifecycle import (
 )
 from .paths import (
     TASK_PACK_PATTERN,
+    canonical_cached_rel_path,
     context_file,
     normalize_file_filter,
     output_dir,
@@ -87,6 +89,7 @@ from .search import find_rows
 from .security import filter_index_records, markdown_inline, redact_sensitive_text, sanitize_query
 from .semantic import semantic_health
 from .session import record_query
+from .source_snippets import LiveSource
 from .state import (
     atomic_write_text,
     grammar_error_of,
@@ -253,7 +256,7 @@ def _status_summary_not_current(
         f"- Root: `{root}`",
         (
             f"- Index: {fresh['state']} (last indexed: {last_indexed}; files:"
-            f" {stored['files']}; symbols: {stored['symbols']})"
+            f" {stored['files']}; symbols: {stored['symbols']}; mimry {__version__})"
         ),
         f"- Index changes: {len(fresh['changed'])} changed / {len(fresh['missing'])} deleted",
         (
@@ -490,6 +493,173 @@ def _why_line(row: dict) -> str:
     return why_line
 
 
+# A task that names files ranks this many, so the named files and the
+# files linked to them can find their rank (#643).
+FILES_RANK_LIMIT = 40
+_ACTIVE_VERB = {"calls": "calls", "imports": "imports", "inherits": "inherits from"}
+_PASSIVE_VERB = {"calls": "called by", "imports": "imported by", "inherits": "base of"}
+
+
+def _named_files(root: Path, values: list[str], fresh: dict) -> tuple[list[str], list[tuple]]:
+    """The named files that are indexed, and the misses as (value,
+    suggestions) pairs. A file MIMRY excludes is not in the index.
+    """
+    excluded = set(fresh.get("excluded_paths", ()))
+    indexed = sorted({f["rel_path"] for f in fresh["files"]} - excluded)
+    named: list[str] = []
+    missing: list[tuple] = []
+    for value in values:
+        path = normalize_file_filter(value, root)
+        if path in indexed:
+            if path not in named:
+                named.append(path)
+            continue
+        suggestions = difflib.get_close_matches(path, indexed, n=3, cutoff=0.6)
+        missing.append((value, suggestions))
+    return named, missing
+
+
+# Symbols a link names before it counts the rest.
+LINK_SYMBOLS = 2
+
+
+def _link_texts(links: dict[str, list[str]], file: str) -> list[str]:
+    """How a linked file relates to a named file, in plain words, from
+    ``{verb: [symbols of the named file]}``.
+    """
+    shown_file = markdown_inline(file)
+    texts = []
+    for verb, symbols in links.items():
+        names = ", ".join(markdown_inline(name) for name in symbols[:LINK_SYMBOLS])
+        if len(symbols) > LINK_SYMBOLS:
+            names += f" and {len(symbols) - LINK_SYMBOLS} more"
+        texts.append(f"{verb} {names} in {shown_file}" if names else f"{verb} {shown_file}")
+    return texts
+
+
+def _linked_to_named(graph: dict, named: list[str], excluded: set[str]) -> dict:
+    """Files one graph edge away from a named file, in either direction:
+    ``{file: {named file: {verb: [symbols of the named file]}}}``. A
+    link to the file itself names no symbol.
+    """
+    nodes = {str(n["id"]): n for n in graph.get("nodes") or [] if n.get("id") is not None}
+    wanted = set(named)
+    found: dict[str, dict[str, dict[str, list[str]]]] = {}
+    for edge in graph.get("links") or graph.get("edges") or []:
+        source = nodes.get(str(edge.get("source")))
+        target = nodes.get(str(edge.get("target")))
+        if source is None or target is None:
+            continue
+        sf, tf = node_source_file(source), node_source_file(target)
+        if not sf or not tf or sf == tf or (sf in wanted) == (tf in wanted):
+            continue
+        relation = str(edge.get("relation") or edge.get("type") or "relates")
+        if sf in wanted:
+            linked, file, node, verbs = tf, sf, source, _PASSIVE_VERB
+        else:
+            linked, file, node, verbs = sf, tf, target, _ACTIVE_VERB
+        if linked in excluded:
+            continue
+        verb = verbs.get(relation, relation.replace("_", " "))
+        names = found.setdefault(linked, {}).setdefault(file, {}).setdefault(verb, [])
+        label = str(node.get("label") or node.get("id"))
+        if node.get("type") == "symbol" and label not in names:
+            names.append(label)
+    return found
+
+
+def _take_turns(paths: list[str], found: dict, named: list[str]) -> list[str]:
+    """Paths in turns between the named files they link to, so one named
+    file with many importers does not fill every slot.
+    """
+    queues: list[deque] = [deque() for _ in named]
+    for path in paths:
+        queues[min(named.index(file) for file in found[path])].append(path)
+    out: list[str] = []
+    while any(queues):
+        out.extend(queue.popleft() for queue in queues if queue)
+    return out
+
+
+def _linked_rows(found: dict, named: list[str], ranked: list[dict], limit: int) -> list[dict]:
+    """The linked files, most named files touched first, then the rank
+    for the task, then path; ties take turns between named files.
+    """
+    rank = {row["path"]: index for index, row in enumerate(ranked)}
+    by_path = {row["path"]: row for row in ranked}
+    order = sorted(found, key=lambda path: (-len(found[path]), rank.get(path, len(ranked)), path))
+    chosen: list[str] = []
+    for _, group in groupby(order, key=lambda path: len(found[path])):
+        group = list(group)
+        chosen += [path for path in group if path in rank]
+        chosen += _take_turns([path for path in group if path not in rank], found, named)
+    rows = []
+    for path in chosen[:limit]:
+        texts = [
+            text
+            for file in named
+            if file in found[path]
+            for text in _link_texts(found[path][file], file)
+        ]
+        row = dict(by_path.get(path, {"path": path}))
+        row.update(evidence=texts, reason="; ".join(texts), linked=True)
+        rows.append(row)
+    return rows
+
+
+def _named_and_relevant(
+    root: Path, fresh: dict, graph: dict, named: list[str], ranked: list[dict], limit: int
+) -> tuple[list[dict], list[dict]]:
+    """The named files' rows, then up to ``limit`` other files: linked
+    files first, then the normal ranking (#643).
+    """
+    by_path = {row["path"]: row for row in ranked}
+    named_rows = [
+        dict(by_path.get(path, {"path": path, "reason": "named in the task"})) for path in named
+    ]
+    linked: list[dict] = []
+    if graph["status"] == "current":
+        excluded = set(fresh.get("excluded_paths", ()))
+        found = _linked_to_named(load_graph(root), named, excluded)
+        linked = _linked_rows(found, named, ranked, limit)
+    taken = {row["path"] for row in linked} | set(named)
+    fill = [row for row in ranked if row["path"] not in taken][: limit - len(linked)]
+    return named_rows, linked + fill
+
+
+# shortcut: each symbol walks the whole graph once, so a file the task
+# does not match looks up its first 20. Index the edges once to lift it.
+NAMED_TEST_SYMBOLS = 20
+
+
+def _named_sources(fresh: dict, named_rows: list[dict]) -> list[dict] | None:
+    """The named files as test-search sources, or None when no file is
+    named: the symbols the task matches, else the file's first ones.
+    """
+    if not named_rows:
+        return None
+    symbols = _symbols_by_path(fresh)
+    each = max(1, NAMED_TEST_SYMBOLS // len(named_rows))
+    return [
+        {
+            "path": row["path"],
+            "ranges": row.get("ranges")
+            or [{"name": sym["name"]} for sym in symbols.get(row["path"], [])[:each]],
+        }
+        for row in named_rows
+    ]
+
+
+def _named_lines(rows: list[dict]) -> list[str]:
+    lines = []
+    for row in rows:
+        line = f"- `{markdown_inline(row['path'])}`"
+        if row.get("ranges"):
+            line += f"; Read first: {_ranges_text(row['ranges'], _code_name)}"
+        lines.append(line)
+    return lines
+
+
 def write_context_pack(
     root: Path,
     ptr: dict,
@@ -502,6 +672,7 @@ def write_context_pack(
     history: list[str] | None = None,
     read_only: bool = False,
     tests_out: list[dict] | None = None,
+    files: list[str] | None = None,
 ) -> tuple[list[dict], Path]:
     # The session lookup takes the query as the caller sent it: the hook
     # hashed that text, and the stored query is the redacted one.
@@ -512,7 +683,7 @@ def write_context_pack(
     rows = find_rows(
         Path(ptr["indexPath"]),
         query,
-        limit,
+        FILES_RANK_LIMIT if files else limit,
         True,
         root=root,
         root_id=ptr.get("rootId"),
@@ -520,11 +691,16 @@ def write_context_pack(
         excluded_paths=fresh["excluded_paths"],
     )
     rows = start_order(filter_rows_by_score_threshold(rows), query)
+    named_rows: list[dict] = []
+    if files:
+        named_rows, rows = _named_and_relevant(root, fresh, graph, files, rows, limit)
+    # Every section but Relevant Files also covers the named files.
+    shown = named_rows + rows
 
     semantic_state = semantic_health(
         Path(ptr["indexPath"]), ptr.get("rootId"), expected_files=len(fresh["files"])
     )
-    file_records = _selected_file_records(fresh, rows)
+    file_records = _selected_file_records(fresh, shown)
     verification_commands = _verification_commands(fresh)
     if history is None:
         history = history_mentions(Path(ptr["indexPath"]), query, fresh["files"])
@@ -542,7 +718,7 @@ def write_context_pack(
     if fresh["state"] == "current" and graph["status"] == "current":
         status_summary_lines = [
             f"- Index current: {len(fresh['files'])} files, {len(fresh['symbols'])} symbols"
-            f" (indexed {ui.local_time(ptr.get('lastIndexedAt'))})"
+            f" (indexed {ui.local_time(ptr.get('lastIndexedAt'))}, mimry {__version__})"
         ]
     else:
         status_summary_lines = _status_summary_not_current(
@@ -564,13 +740,14 @@ def write_context_pack(
             " order, verify source/tests, and avoid unsupported edits."
         ),
         "",
+        *(["## Files You Named", *_named_lines(named_rows), ""] if named_rows else []),
         "## Relevant Files",
         "Paths are repository-relative. Open the source before editing any of them.",
         "Where a file lists lines to read first, read those lines before the rest of the file.",
         "",
     ]
-    mark_uncommitted(root, rows)
-    tests = preflight_tests(root, rows, graph)
+    mark_uncommitted(root, shown)
+    tests = preflight_tests(root, rows, graph, sources=_named_sources(fresh, named_rows))
     if tests_out is not None:
         tests_out.extend(tests)
     for i, r in enumerate(rows, 1):
@@ -579,7 +756,7 @@ def write_context_pack(
 
         lines += [
             f"### {i}. `{markdown_inline(r['path'])}`",
-            f"Score: {r['score']}",
+            *([f"Score: {r['score']}"] if "score" in r else []),
             why_line,
             f"Role: {role}",
         ]
@@ -602,7 +779,7 @@ def write_context_pack(
         *_preflight_test_lines(tests),
         "## Relevant Symbols / Entities",
         *(
-            _symbol_lines(fresh, rows)
+            _symbol_lines(fresh, shown)
             or [
                 "- No indexed symbols/entities matched the selected files. Use `mimry symbol"
                 " <name>` for a narrower lookup."
@@ -610,24 +787,24 @@ def write_context_pack(
         ),
         "",
         "## Graph Relationships / Communities",
-        *_graph_context_lines(root, rows, graph, read_only=read_only),
+        *_graph_context_lines(root, shown, graph, read_only=read_only),
         "",
         "## Suggested Reading Order",
-        *_reading_order_lines(rows),
+        *_reading_order_lines(shown),
         "",
         "## Likely Edit Surfaces",
         _path_list_line(
-            _surface_paths(rows, edit=True), "No obvious edit surfaces selected by this query."
+            _surface_paths(shown, edit=True), "No obvious edit surfaces selected by this query."
         ),
         "",
         "## Likely Non-Edit Supporting Files",
         _path_list_line(
-            _surface_paths(rows, edit=False) + _detected_supporting_paths(fresh, rows),
+            _surface_paths(shown, edit=False) + _detected_supporting_paths(fresh, shown),
             "No obvious non-edit supporting files selected by this query.",
         ),
         "",
         "## Risk Notes",
-        *_risk_lines(fresh, rows),
+        *_risk_lines(fresh, shown),
         "",
         *history_section,
         "## Suggested Verification Commands",
@@ -667,9 +844,9 @@ def write_context_pack(
     # directly.
     atomic_write_text(context_file(root), text)
     _prune_task_packs(root, keep=pack_path)
-    log_preflight(root, rows)
-    record_query(root, query, [r["path"] for r in rows], context_path=pack_path, lookup=lookup)
-    return rows, pack_path
+    log_preflight(root, shown)
+    record_query(root, query, [r["path"] for r in shown], context_path=pack_path, lookup=lookup)
+    return shown, pack_path
 
 
 TASK_PACK_LIMIT = 20
@@ -705,6 +882,28 @@ def _prune_task_packs(root: Path, *, keep: Path) -> None:
             # deleted yet. Leave it for a later run. Another process may
             # also have pruned it already.
             continue
+
+
+def _file_values(a) -> list[str]:
+    """The --files values of a preflight, split on commas."""
+    values = getattr(a, "files", None) or []
+    values = [values] if isinstance(values, str) else values
+    parts = (part.strip() for raw in values for part in raw.split(","))
+    return [part for part in parts if part]
+
+
+def _print_unknown_files(missing: list[tuple], *, whole: bool) -> None:
+    """Name each file the index does not have. ``whole`` means none of
+    the named files is indexed, so the run fails with suggestions.
+    """
+    for value, suggestions in missing:
+        if not whole:
+            ui.warn(f"{value} is not in the index, so it is left out.")
+            continue
+        print(f"{value} is not in the index.")
+        if suggestions:
+            ui.detail("Did you mean:")
+            ui.table([(path,) for path in suggestions], indent=4)
 
 
 def run_preflight(a):
@@ -772,6 +971,14 @@ def run_preflight(a):
             ptr = active
             if stats is not None:
                 fresh, graph = index_and_graph_health(root, ptr)
+            values = _file_values(a)
+            named, missing = _named_files(root, values, fresh)
+            # The MCP result names the misses (#643).
+            a.files_not_found = [value for value, _ in missing]
+            if values and not named:
+                _print_unknown_files(missing, whole=True)
+                return 1
+            _print_unknown_files(missing, whole=False)
             history = history_mentions(
                 Path(ptr["indexPath"]), sanitize_query(a.task), fresh["files"]
             )
@@ -786,6 +993,7 @@ def run_preflight(a):
                 history=history,
                 read_only=cache_read_only,
                 tests_out=tests,
+                files=named or None,
             )
             # The MCP tool reads these back for its JSON (#640).
             a.tests = tests
@@ -799,11 +1007,12 @@ def run_preflight(a):
         action = "Set up MIMRY and built the index" if init_ran else "Built the index"
         if stats.get("changes") is not None:
             action = f"Reindexed first - {change_summary(stats)}"
-        ui.detail(f"{action} ({totals}, {ui.took(elapsed)})")
+        ui.detail(f"{action} ({totals}, {ui.took(elapsed)}, mimry {__version__})")
     elif fresh["state"] == "current" and graph["status"] == "current":
         if fresh["files"]:
             ui.detail(
-                f"Index is up to date ({totals}, indexed {ui.ago(ptr.get('lastIndexedAt'))})"
+                f"Index is up to date ({totals}, indexed {ui.ago(ptr.get('lastIndexedAt'))},"
+                f" mimry {__version__})"
             )
         else:
             ui.detail("No files to index in this folder yet")
@@ -887,11 +1096,12 @@ def print_results(rows: list[dict], *, verbose: bool) -> None:
     for i, row in enumerate(rows, 1):
         tag = " (uncommitted)" if row.get("uncommitted") else ""
         print(f"  {i:>2}  {row['path']}{tag}")
-        print(f"      {ui.faint(ui.reason_summary(row['reason']))}")
+        summary = row["reason"] if row.get("linked") else ui.reason_summary(row["reason"])
+        print(f"      {ui.faint(summary)}")
         if row.get("ranges"):
             print(f"      read first: {_ranges_text(row['ranges'])}")
         if verbose:
-            print(f"      {ui.faint('score ' + str(row['score']) + ': ' + row['reason'])}")
+            print(f"      {ui.faint('score ' + str(row.get('score')) + ': ' + row['reason'])}")
             if row.get("details"):
                 print(
                     f"      {ui.faint(ui.shorten(' '.join(_excerpt_lines(row['details'])), 240))}"
@@ -1697,15 +1907,19 @@ PREFLIGHT_TEST_FUNCTIONS = 3
 PREFLIGHT_TEST_SECTION_CHARS = 1200
 
 
-def preflight_tests(root: Path, rows: list[dict], health: dict) -> list[dict]:
+def preflight_tests(
+    root: Path, rows: list[dict], health: dict, sources: list[dict] | None = None
+) -> list[dict]:
     """Test files that call the symbols the top files say to read first,
     directly or through one caller (#640). A stale graph lists none.
+    ``sources`` replaces the top files, as the named files do (#643).
     """
     if health["status"] != "current":
         return []
     graph = load_graph(root)
     found: dict[str, dict] = {}
-    for row in rows[:PREFLIGHT_TEST_SOURCE_FILES]:
+    picked = rows[:PREFLIGHT_TEST_SOURCE_FILES] if sources is None else sources
+    for row in picked:
         # A document's ranges name its parts, not symbols.
         names = dict.fromkeys(r["name"] for r in row.get("ranges") or [] if not r.get("unit"))
         for name in names:
@@ -2419,3 +2633,138 @@ def symbol_matches(ptr: dict, name: str) -> list[dict]:
         for f in sorted(visible_files, key=lambda f: f["rel_path"])
         if needle in f["filename"].lower()
     ]
+
+
+SOURCE_MAX_LINES = 150
+SOURCE_MAX_CHARS = 8_000
+
+
+def symbol_source(
+    root: Path, ptr: dict, name: str, file: str | None, line: int | None
+) -> dict | None:
+    """What ``mimry symbol --source`` shows for one name, or None when
+    no symbol has exactly that name.
+
+    The answer holds the picked definition, its live code, its callers
+    (from ``calls_payload``, as ``mimry callers`` gives them), or the
+    candidates when several share the name.
+    """
+    everything = _named_definitions(root, ptr, name)
+    if not everything:
+        return None
+    file, line = split_file_line(file, line)
+    rows = _narrow_definitions(root, everything, file, line)
+    answer = {
+        "name": name,
+        "picked": None,
+        "source": None,
+        "callers": None,
+        "ambiguous": False,
+        "candidates": [],
+        "error": None,
+    }
+    if len(rows) == 1:
+        picked = rows[0]
+        answer["picked"] = picked
+        answer["source"] = _live_definition_source(root, ptr, picked)
+        if picked["kind"] not in NON_CODE_KINDS:
+            callers = calls_payload(root, ptr, name, "callers", 1, picked["path"], picked["line"])
+            if callers["target"] is not None or graph_stale(callers):
+                answer["callers"] = callers
+    elif rows:
+        # The same answer as ``mimry callers``, which also says when the
+        # graph is stale and the callers cannot be checked.
+        callers = calls_payload(root, ptr, name, "callers", 1, file, line)
+        answer["callers"] = callers
+        answer["ambiguous"] = True
+        answer["candidates"] = rows
+    elif line is not None:
+        answer["error"] = {
+            "code": "unknown_line",
+            "message": line_missed_message(name, file, line),
+        }
+    else:
+        answer["error"] = {
+            "code": "unknown_file",
+            "message": f"No symbol named {ui.quote(name)} is in {file}.",
+        }
+    return answer
+
+
+def graph_stale(payload: dict) -> bool:
+    return payload.get("error", {}).get("code") == "graph_not_current"
+
+
+def _named_definitions(root: Path, ptr: dict, name: str) -> list[dict]:
+    """Each indexed definition named ``name``, once per (path, line).
+
+    A framework adapter's second node for the same definition (#695)
+    counts once.
+    """
+    idx = Path(ptr["indexPath"])
+    files, symbols = filter_index_records(
+        load_jsonl(idx / "files.jsonl"), load_jsonl(idx / "symbols.jsonl")
+    )
+    paths = {f["file_id"]: f["rel_path"] for f in files}
+    rows: dict[tuple, dict] = {}
+    for sym in symbols:
+        start = sym.get("line_start")
+        if sym["name"] != name or start is None:
+            continue
+        path = paths.get(sym["file_id"], "")
+        rows.setdefault(
+            (path, start),
+            {
+                "name": name,
+                "kind": sym["kind"],
+                "path": path,
+                "line": start,
+                "end": sym.get("line_end") or start,
+            },
+        )
+    return list(rows.values())
+
+
+def _narrow_definitions(
+    root: Path, rows: list[dict], file: str | None, line: int | None
+) -> list[dict]:
+    """Keep the definitions in ``file``, then the one at ``line`` (the
+    one starting there, else the one spanning it), as callers do.
+    """
+    if file:
+        wanted = normalize_file_filter(file, root)
+        rows = [r for r in rows if r["path"] == wanted or r["path"].endswith("/" + wanted)]
+    if line is not None:
+        starts = [r for r in rows if r["line"] == line]
+        rows = starts or [r for r in rows if r["line"] <= line <= r["end"]]
+    return sorted(rows, key=lambda r: (r["path"], r["line"]))
+
+
+def _live_definition_source(root: Path, ptr: dict, row: dict) -> dict:
+    """The definition's code from disk, capped at SOURCE_MAX_LINES lines
+    and SOURCE_MAX_CHARS characters, cut at whole lines.
+    """
+    live = LiveSource(root, ptr)
+    base = {"path": row["path"], "start_line": row["line"], "end_line": row["end"]}
+    rel = canonical_cached_rel_path(row["path"])
+    status, text = live.check(rel), ""
+    if status is None:
+        status, text = live.read(rel)
+    if status != "ok":
+        return {**base, "status": status}
+    # Not splitlines: it also breaks at form feeds, and the index
+    # counts newlines.
+    lines = text.replace("\r\n", "\n").split("\n")
+    end = min(row["end"], len(lines))
+    shown: list[str] = []
+    chars = 0
+    for source_line in lines[row["line"] - 1 : end][:SOURCE_MAX_LINES]:
+        chars += len(source_line) + 1
+        if chars > SOURCE_MAX_CHARS:
+            break
+        shown.append(source_line)
+    source = {**base, "end_line": end, "text": "\n".join(shown), "truncated": False}
+    cut_from = row["line"] + len(shown)
+    if cut_from <= end:
+        source.update(truncated=True, left_out=f"{cut_from}-{end}")
+    return source
