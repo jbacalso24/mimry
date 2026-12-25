@@ -13,7 +13,7 @@ FROM python:3.12-slim
 # Set by --build-arg VERSION from the release tag, for the OCI version label.
 ARG VERSION=unknown
 LABEL org.opencontainers.image.source="https://github.com/jbacalso24/mimry" \
-      org.opencontainers.image.description="Finds the files a coding task touches, so your AI agent reads less. Local CLI and MCP server." \
+      org.opencontainers.image.description="Local code search and MCP server for AI coding agents. Ranks the files a coding task touches." \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="${VERSION}"
 

@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "mimry"
 version = "0.10.4"
-description = "Local code search and MCP server for AI coding agents. Finds the files a task touches, so your agent reads less."
+description = "Local code search and MCP server for AI coding agents. Ranks the files a coding task touches."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
