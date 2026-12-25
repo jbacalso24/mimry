@@ -2,19 +2,19 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.jbacalso24/mimry",
   "title": "MIMRY",
-  "description": "Finds the files a coding task touches, so your AI agent reads less. Local CLI and MCP server.",
+  "description": "Local code search and MCP server for AI coding agents. Ranks the files a coding task touches.",
   "websiteUrl": "https://jbacalso24.github.io/mimry/",
   "repository": {
     "url": "https://github.com/jbacalso24/mimry",
     "source": "github"
   },
-  "version": "0.10.3",
+  "version": "0.10.4",
   "packages": [
     {
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "mimry",
-      "version": "0.10.3",
+      "version": "0.10.4",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"

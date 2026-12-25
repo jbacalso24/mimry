@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to reduce Claude Code token usage on a large codebase</title>
+<meta name="description" content="Practical ways to cut Claude Code token use on a large repo, and how MIMRY's local index names the files and lines to read first. Free, open source.">
+<link rel="canonical" href="https://jbacalso24.github.io/mimry/reduce-claude-code-tokens/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MIMRY">
+<meta property="og:title" content="How to reduce Claude Code token usage on a large codebase">
+<meta property="og:description" content="Practical ways to cut Claude Code token use on a large repo, and how MIMRY's local index names the files and lines to read first. Free, open source.">
+<meta property="og:url" content="https://jbacalso24.github.io/mimry/reduce-claude-code-tokens/">
+<meta property="og:image" content="https://jbacalso24.github.io/mimry/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="MIMRY: local code search and MCP server for AI coding agents">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="How to reduce Claude Code token usage on a large codebase">
+<meta name="twitter:description" content="Practical ways to cut Claude Code token use on a large repo, and how MIMRY's local index names the files and lines to read first. Free, open source.">
+<meta name="twitter:image" content="https://jbacalso24.github.io/mimry/social-preview.png">
+<meta name="twitter:image:alt" content="MIMRY: local code search and MCP server for AI coding agents">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cdefs%3E%3ClinearGradient id='b' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23FFF'/%3E%3Cstop offset='.12' stop-color='%23FFF'/%3E%3Cstop offset='.5' stop-color='%236CF0FD'/%3E%3Cstop offset='1' stop-color='%2300CFFD'/%3E%3C/linearGradient%3E%3ClinearGradient id='a' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23FFD02E'/%3E%3Cstop offset='.5' stop-color='%23FFA305'/%3E%3Cstop offset='1' stop-color='%23F98505'/%3E%3C/linearGradient%3E%3CradialGradient id='t' cx='.5' cy='.46' r='.62'%3E%3Cstop offset='0' stop-color='%2303254F'/%3E%3Cstop offset='.72' stop-color='%23000E22'/%3E%3Cstop offset='1' stop-color='%23000714'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='16' height='16' rx='3.5' fill='url(%23t)'/%3E%3Cg fill='url(%23b)'%3E%3Crect x='1' y='2' width='2' height='12' rx='1'/%3E%3Crect x='4' y='3' width='2' height='6' rx='1'/%3E%3Crect x='10' y='3' width='2' height='6' rx='1'/%3E%3Crect x='13' y='2' width='2' height='12' rx='1'/%3E%3C/g%3E%3Crect x='7' y='7' width='2' height='7' rx='1' fill='url(%23a)'/%3E%3C/svg%3E">
+<script>
+try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<link rel="stylesheet" href="../guide.css">
+<link rel="preload" href="../fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/space-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","datePublished":"2026-12-25","dateModified":"2026-12-25","author":{"@type":"Person","name":"Judison Bacalso","url":"https://github.com/jbacalso24"},"publisher":{"@type":"Organization","name":"MIMRY","url":"https://jbacalso24.github.io/mimry/"},"headline":"How to reduce Claude Code token usage on a large codebase","description":"Practical ways to cut Claude Code token use on a large repo, and how MIMRY's local index names the files and lines to read first. Free, open source.","url":"https://jbacalso24.github.io/mimry/reduce-claude-code-tokens/","mainEntityOfPage":"https://jbacalso24.github.io/mimry/reduce-claude-code-tokens/"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MIMRY","item":"https://jbacalso24.github.io/mimry/"},{"@type":"ListItem","position":2,"name":"Reduce Claude Code tokens","item":"https://jbacalso24.github.io/mimry/reduce-claude-code-tokens/"}]}]}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Does MIMRY cut token use on every task?","acceptedAnswer":{"@type":"Answer","text":"No. The numbers above come from scripted agents on past pull requests. Your savings depend on the task, the repository and how your agent reads files."}},{"@type":"Question","name":"Does MIMRY send my code anywhere?","acceptedAnswer":{"@type":"Answer","text":"No. Indexing and search run on your machine, with no code upload and no telemetry. The index lives in your user cache folder, outside the repository."}},{"@type":"Question","name":"Can I use these steps without MIMRY?","acceptedAnswer":{"@type":"Answer","text":"Yes. Naming files, reading line ranges and starting new sessions work with any setup. MIMRY adds ranked files and context packs on top."}},{"@type":"Question","name":"Do I still need to check the agent's work?","acceptedAnswer":{"@type":"Answer","text":"Yes. MIMRY results are navigation, not proof. Read the source, then run the repository's tests or build."}}]}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="wrap top"><a class="brand" href="../"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><defs><linearGradient id="mimry-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF"/><stop offset=".12" stop-color="#FFF"/><stop offset=".5" stop-color="#6CF0FD"/><stop offset="1" stop-color="#00CFFD"/></linearGradient><linearGradient id="mimry-a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD02E"/><stop offset=".5" stop-color="#FFA305"/><stop offset="1" stop-color="#F98505"/></linearGradient><radialGradient id="mimry-t" cx=".5" cy=".46" r=".62"><stop offset="0" stop-color="#03254F"/><stop offset=".72" stop-color="#000E22"/><stop offset="1" stop-color="#000714"/></radialGradient></defs><rect width="16" height="16" rx="3.5" fill="url(#mimry-t)"/><rect x="1" y="2" width="2" height="12" rx="1" fill="url(#mimry-b)"/><rect x="4" y="3" width="2" height="6" rx="1" fill="url(#mimry-b)"/><rect x="7" y="7" width="2" height="7" rx="1" fill="url(#mimry-a)"/><rect x="10" y="3" width="2" height="6" rx="1" fill="url(#mimry-b)"/><rect x="13" y="2" width="2" height="12" rx="1" fill="url(#mimry-b)"/></svg>MIMRY</a><nav aria-label="Main"><a href="../claude-code/">Claude Code</a><a href="../codex/">Codex</a><a href="../context-retrieval/">Context retrieval</a><a href="../changelog/">Changelog</a><a href="https://github.com/jbacalso24/mimry">GitHub</a></nav></header>
+<main class="wrap" id="main">
+<p class="breadcrumb"><a href="../">MIMRY</a> / Reduce Claude Code tokens</p>
+<h1>How to reduce Claude Code token usage on a large codebase</h1>
+<p class="lede">To reduce Claude Code token usage on a large codebase, stop it from reading whole files it does not need. Name the files you know, read line ranges instead of full files, and start a new session for each task. MIMRY adds a local index that names the files and lines to read first.</p>
+<p class="updated">Updated 25 December 2026</p>
+<section>
+<h2>Where the tokens go</h2>
+<p>Most tokens in a coding session go to two things. The first is searching. A broad search returns many matching lines, and the agent reads more of them to work out which ones matter. The second is reading whole files when one function would answer the question.</p>
+<p>A long session also keeps its earlier reads in context. A new task started in that same session begins heavier than it needs to be.</p>
+</section>
+<section>
+<h2>Steps that help with or without MIMRY</h2>
+<ol class="steps">
+<li><h3>Keep CLAUDE.md short</h3><p>Project instructions are read at the start of a session. Keep the rules that apply to every task there, and move long reference material into files the agent opens only when a task needs them.</p></li>
+<li><h3>Name the files and symbols you know</h3><p>A prompt that names <code>billing/invoice.py</code> or <code>calculate_total</code> lets the agent go straight to that code. Without a name, the agent has to search first.</p></li>
+<li><h3>Read line ranges, not whole files</h3><p>Ask for the lines of the function or section the task needs. A line range costs a fraction of the whole file, and the rest of the file stays out of the session.</p></li>
+<li><h3>Start a new session for each task</h3><p>A fresh session begins with only the context the new task needs. Keep working in the same session only when the work continues the last task.</p></li>
+</ol>
+</section>
+<section>
+<h2>How MIMRY helps</h2>
+<p>MIMRY keeps a local index of your repository. It answers the question an agent would otherwise answer with searches: which files does this task touch, and which lines should it read first?</p>
+<ul>
+<li><code>mimry preflight "&lt;task&gt;"</code> sets up the index when it is needed, refreshes it when files changed, and writes a context pack.</li>
+<li>The context pack lists ranked files with the evidence for each rank, the line ranges to read first, and the symbols and relationships around them.</li>
+<li><code>mimry find</code>, <code>mimry symbol</code> and <code>mimry impact</code> answer follow-up questions without another grep.</li>
+<li>With the Claude Code hooks, a broad search gets the ranked files and lines, a search for a known symbol gets its definition and callers, and the index refreshes when a session starts and after each edit.</li>
+</ul>
+<p>MIMRY is navigation, not proof. Open the source it names and run the tests before you trust a change.</p>
+</section>
+<section>
+<h2>What the measured numbers show</h2>
+<p>These numbers come from a scripted retrieval benchmark. Two scripted agents got the same task text and a budget of 10 file reads. One started with <code>mimry preflight</code>, and the other started with grep. Each followed fixed rules, and the benchmark counted the tokens read before it had read every file the pull request changed. The run used MIMRY 0.10.3 on 44 merged pull requests from 6 open-source projects.</p>
+<table>
+<thead><tr><th>How the agent reads files</th><th>Tokens saved with MIMRY</th><th>Tasks located, MIMRY / grep</th></tr></thead>
+<tbody>
+<tr><td>The line ranges MIMRY names first</td><td><strong>72.4%</strong></td><td><strong>32</strong> / 28</td></tr>
+<tr><td>Whole files</td><td>50.6%</td><td><strong>33</strong> / 28</td></tr>
+<tr><td><code>grep -n</code>, then 100 lines around each match</td><td>48.5%</td><td><strong>31</strong> / 27</td></tr>
+</tbody>
+</table>
+<p>One task from the same run shows the shape of the result. A scripted agent without MIMRY read about 15,400 tokens to reach the file a fix changed. With MIMRY it read about 3,800 tokens across six files. That saving is the median for the run, so it is a typical task rather than a picked one.</p>
+<p>On SWE-bench Verified, one <code>mimry find</code> with the issue text put every file the fix changed in the top 10 for 81.4% of issues.</p>
+<p class="note">Treat these numbers as a measure of retrieval, not a saving you are guaranteed. A model-driven agent chooses its reads differently, so your sessions will vary. The method, per-project results and steps to reproduce them are in <a href="https://github.com/jbacalso24/mimry/blob/main/benchmarks/tokens/README.md">the benchmark README</a>.</p>
+</section>
+<section>
+<h2>Set up MIMRY</h2>
+<ol class="steps">
+<li><h3>Install MIMRY</h3><pre><code>uv tool install mimry
+mimry --version</code></pre><p>Python 3.11 or newer is required.</p></li>
+<li><h3>Register the MCP server</h3><pre><code>claude mcp add --scope user mimry -- mimry-mcp</code></pre></li>
+<li><h3>Install the project workflow</h3><pre><code>cd /path/to/your/repo
+mimry install --project --platform claude-code --always-on --hooks</code></pre><p>Review the generated files before you commit them.</p></li>
+<li><h3>Start a task</h3><pre><code>mimry preflight "fix the login redirect bug"
+# Read .mimry/mimry-out/context/latest.md</code></pre></li>
+</ol>
+<p>The <a href="../claude-code/">Claude Code setup guide</a> covers each step in more detail, including how to check the install.</p>
+</section>
+<p>Related reading: <a href="../mcp-code-search/">how a local MCP server for code search works</a>, <a href="../context-retrieval/">how MIMRY retrieves context</a>, and <a href="../agents/">setup for other agents</a>.</p>
+
+<section id="faq">
+<h2>Questions</h2>
+<h3>Does MIMRY cut token use on every task?</h3>
+<p>No. The numbers above come from scripted agents on past pull requests. Your savings depend on the task, the repository and how your agent reads files.</p>
+<h3>Does MIMRY send my code anywhere?</h3>
+<p>No. Indexing and search run on your machine, with no code upload and no telemetry. The index lives in your user cache folder, outside the repository.</p>
+<h3>Can I use these steps without MIMRY?</h3>
+<p>Yes. Naming files, reading line ranges and starting new sessions work with any setup. MIMRY adds ranked files and context packs on top.</p>
+<h3>Do I still need to check the agent's work?</h3>
+<p>Yes. MIMRY results are navigation, not proof. Read the source, then run the repository's tests or build.</p>
+</section>
+</main>
+<footer><div class="wrap"><span>MIMRY is local, open-source software.</span><nav aria-label="Project"><a href="../">Home</a><a href="../claude-code/">Claude Code setup</a><a href="../codex/">Codex setup</a><a href="../agents/">Other agents</a><a href="../mcp-code-search/">MCP code search</a><a href="../context-retrieval/">Context retrieval</a><a href="../changelog/">Changelog</a><a href="https://github.com/jbacalso24/mimry/blob/main/README.md">Documentation</a><a href="../llms.txt">llms.txt</a></nav></div></footer>
+</body>
+</html>

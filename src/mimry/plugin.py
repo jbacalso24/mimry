@@ -14,7 +14,7 @@ from .installer import _REFERENCES, hook_table, skill_body
 
 NAME = "mimry"
 DESCRIPTION = (
-    "Finds the files a coding task touches, so your AI agent reads less. Local CLI and MCP server."
+    "Local code search and MCP server for AI coding agents. Ranks the files a coding task touches."
 )
 HOMEPAGE = "https://github.com/jbacalso24/mimry"
 PLUGIN_DIR = "plugins/mimry"

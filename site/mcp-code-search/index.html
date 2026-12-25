@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local MCP server for code search in AI coding agents</title>
+<meta name="description" content="What a local MCP server for code search is, the nine tools MIMRY's server lists, how to connect Claude Code and Codex, and what stays local.">
+<link rel="canonical" href="https://jbacalso24.github.io/mimry/mcp-code-search/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MIMRY">
+<meta property="og:title" content="Local MCP server for code search in AI coding agents">
+<meta property="og:description" content="What a local MCP server for code search is, the nine tools MIMRY's server lists, how to connect Claude Code and Codex, and what stays local.">
+<meta property="og:url" content="https://jbacalso24.github.io/mimry/mcp-code-search/">
+<meta property="og:image" content="https://jbacalso24.github.io/mimry/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="MIMRY: local code search and MCP server for AI coding agents">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Local MCP server for code search in AI coding agents">
+<meta name="twitter:description" content="What a local MCP server for code search is, the nine tools MIMRY's server lists, how to connect Claude Code and Codex, and what stays local.">
+<meta name="twitter:image" content="https://jbacalso24.github.io/mimry/social-preview.png">
+<meta name="twitter:image:alt" content="MIMRY: local code search and MCP server for AI coding agents">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cdefs%3E%3ClinearGradient id='b' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23FFF'/%3E%3Cstop offset='.12' stop-color='%23FFF'/%3E%3Cstop offset='.5' stop-color='%236CF0FD'/%3E%3Cstop offset='1' stop-color='%2300CFFD'/%3E%3C/linearGradient%3E%3ClinearGradient id='a' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23FFD02E'/%3E%3Cstop offset='.5' stop-color='%23FFA305'/%3E%3Cstop offset='1' stop-color='%23F98505'/%3E%3C/linearGradient%3E%3CradialGradient id='t' cx='.5' cy='.46' r='.62'%3E%3Cstop offset='0' stop-color='%2303254F'/%3E%3Cstop offset='.72' stop-color='%23000E22'/%3E%3Cstop offset='1' stop-color='%23000714'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='16' height='16' rx='3.5' fill='url(%23t)'/%3E%3Cg fill='url(%23b)'%3E%3Crect x='1' y='2' width='2' height='12' rx='1'/%3E%3Crect x='4' y='3' width='2' height='6' rx='1'/%3E%3Crect x='10' y='3' width='2' height='6' rx='1'/%3E%3Crect x='13' y='2' width='2' height='12' rx='1'/%3E%3C/g%3E%3Crect x='7' y='7' width='2' height='7' rx='1' fill='url(%23a)'/%3E%3C/svg%3E">
+<script>
+try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+<link rel="stylesheet" href="../guide.css">
+<link rel="preload" href="../fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../fonts/space-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","datePublished":"2026-12-25","dateModified":"2026-12-25","author":{"@type":"Person","name":"Judison Bacalso","url":"https://github.com/jbacalso24"},"publisher":{"@type":"Organization","name":"MIMRY","url":"https://jbacalso24.github.io/mimry/"},"headline":"A local MCP server for code search","description":"What a local MCP server for code search is, the nine tools MIMRY's server lists, how to connect Claude Code and Codex, and what stays local.","url":"https://jbacalso24.github.io/mimry/mcp-code-search/","mainEntityOfPage":"https://jbacalso24.github.io/mimry/mcp-code-search/"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MIMRY","item":"https://jbacalso24.github.io/mimry/"},{"@type":"ListItem","position":2,"name":"Local MCP code search","item":"https://jbacalso24.github.io/mimry/mcp-code-search/"}]}]}
+</script>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Is MIMRY free?","acceptedAnswer":{"@type":"Answer","text":"Yes. MIMRY is open source under the MIT license."}},{"@type":"Question","name":"Which agents can use the server?","acceptedAnswer":{"@type":"Answer","text":"Any agent that can run a shell command or use an MCP server. The agent setup guide has the install command for Cursor, GitHub Copilot in VS Code, Windsurf, Cline, Zed and others."}},{"@type":"Question","name":"Can I turn on more tools?","acceptedAnswer":{"@type":"Answer","text":"Yes. Set MIMRY_MCP_TOOLS=all to list all 25 tools, or give a comma-separated list of tool names."}},{"@type":"Question","name":"Does the server need the internet?","acceptedAnswer":{"@type":"Answer","text":"Only the first use of a language fetches its parser grammar, and the optional embedding model downloads once. The container image has every grammar built in, so indexing needs no network."}}]}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="wrap top"><a class="brand" href="../"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><defs><linearGradient id="mimry-b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF"/><stop offset=".12" stop-color="#FFF"/><stop offset=".5" stop-color="#6CF0FD"/><stop offset="1" stop-color="#00CFFD"/></linearGradient><linearGradient id="mimry-a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD02E"/><stop offset=".5" stop-color="#FFA305"/><stop offset="1" stop-color="#F98505"/></linearGradient><radialGradient id="mimry-t" cx=".5" cy=".46" r=".62"><stop offset="0" stop-color="#03254F"/><stop offset=".72" stop-color="#000E22"/><stop offset="1" stop-color="#000714"/></radialGradient></defs><rect width="16" height="16" rx="3.5" fill="url(#mimry-t)"/><rect x="1" y="2" width="2" height="12" rx="1" fill="url(#mimry-b)"/><rect x="4" y="3" width="2" height="6" rx="1" fill="url(#mimry-b)"/><rect x="7" y="7" width="2" height="7" rx="1" fill="url(#mimry-a)"/><rect x="10" y="3" width="2" height="6" rx="1" fill="url(#mimry-b)"/><rect x="13" y="2" width="2" height="12" rx="1" fill="url(#mimry-b)"/></svg>MIMRY</a><nav aria-label="Main"><a href="../claude-code/">Claude Code</a><a href="../codex/">Codex</a><a href="../context-retrieval/">Context retrieval</a><a href="../changelog/">Changelog</a><a href="https://github.com/jbacalso24/mimry">GitHub</a></nav></header>
+<main class="wrap" id="main">
+<p class="breadcrumb"><a href="../">MIMRY</a> / Local MCP code search</p>
+<h1>A local MCP server for code search</h1>
+<p class="lede">An MCP server for code search is a program that an AI agent connects to through the Model Context Protocol, so the agent can ask questions about a codebase as tool calls. MIMRY runs one locally as a stdio server called <code class="nowrap">mimry-mcp</code>, which ranks the files a task touches and looks up symbols. Indexing and search stay on your machine.</p>
+<p class="updated">Updated 25 December 2026</p>
+<section>
+<h2>What the server gives an agent</h2>
+<p>By default the server lists nine tools. Set <code>MIMRY_MCP_TOOLS=all</code> to list all 25, or give a comma-separated list of tool names. Each tool accepts an optional <code>root</code> for another repository.</p>
+<table>
+<thead><tr><th>Tool</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>mimry_preflight</code></td><td>Starts a task: sets up or refreshes the index and returns a context pack with the files to read first.</td></tr>
+<tr><td><code>mimry_find</code></td><td>Ranks files for a query in the indexed directory and its descendants.</td></tr>
+<tr><td><code>mimry_symbol</code></td><td>Finds where a symbol or Markdown heading is defined, or a file by name.</td></tr>
+<tr><td><code>mimry_related</code></td><td>Finds files connected to a query through the relationship graph.</td></tr>
+<tr><td><code>mimry_why</code></td><td>Explains why a file or symbol ranked for a task query.</td></tr>
+<tr><td><code>mimry_path</code></td><td>Finds a relationship path between two files, symbols or queries.</td></tr>
+<tr><td><code>mimry_impact</code></td><td>Shows what a change touches: callers, importing files and the tests to run.</td></tr>
+<tr><td><code>mimry_status</code></td><td>Reports whether the index is current, and can re-hash every file.</td></tr>
+<tr><td><code>mimry_feedback</code></td><td>Records which files helped a task, for future ranking.</td></tr>
+</tbody>
+</table>
+</section>
+<section>
+<h2>Connect it to your client</h2>
+<ul>
+<li>Claude Code: <code>claude mcp add --scope user mimry -- mimry-mcp</code></li>
+<li>Codex: <code>codex mcp add mimry -- mimry-mcp</code></li>
+<li>Other MCP clients: add this entry to the client's MCP settings.</li>
+</ul>
+<pre><code>{
+  "mcpServers": {
+    "mimry": { "command": "mimry-mcp" }
+  }
+}</code></pre>
+<p>To run the server without installing it, use <code>uvx mimry mcp</code>. Some agents have no MCP support, so they get the MIMRY skill alone. The <a href="../claude-code/">Claude Code setup guide</a> covers the project workflow and hooks, and the <a href="../agents/">agent setup guide</a> lists the install command for each other agent.</p>
+</section>
+<section>
+<h2>What stays on your machine</h2>
+<ul>
+<li>Indexing and search run locally. There is no code upload, no remote embedding service and no telemetry.</li>
+<li>The index lives in your user cache folder, outside the repository. Generated output for agents goes in <code>.mimry/</code>.</li>
+<li>Credential files are skipped. Secret-looking values in code files are redacted before they reach the index, and feedback text is redacted too.</li>
+<li>Untracked files named in <code>.gitignore</code> are not indexed.</li>
+<li>The optional embedding model is downloaded once with <code>mimry embed download</code>. Search then runs on your machine.</li>
+</ul>
+</section>
+<section>
+<h2>Which languages it reads</h2>
+<p>MIMRY parses 41 languages, including Python, JavaScript, TypeScript, Go, Rust, C#, Java, PHP, Ruby, Kotlin, Swift, SQL, HTML, CSS and Terraform. Markdown, text, .docx, .pptx, .xlsx, .pdf and .svg files are indexed for their content. The <a href="https://github.com/jbacalso24/mimry/blob/main/docs/how-it-works.md">how-it-works page</a> has the full list and the relationships MIMRY builds between files and symbols.</p>
+</section>
+<section>
+<h2>What it does not do</h2>
+<ul>
+<li>It does not replace reading the source, the tests or the build output. Results are navigation, not proof.</li>
+<li>It does not change your source files. It writes its own state under <code>.mimry/</code>.</li>
+<li>It does not guess a relationship. A target that is ambiguous, or defined outside the repository, produces no edge.</li>
+<li>It does not search raster images such as PNG and JPG, and it does not search scanned PDFs that have no text layer.</li>
+</ul>
+</section>
+<p>Related reading: <a href="../claude-code/">Claude Code setup</a>, <a href="../agents/">agent setup</a>, and <a href="../reduce-claude-code-tokens/">how to reduce Claude Code token usage</a>.</p>
+
+<section id="faq">
+<h2>Questions</h2>
+<h3>Is MIMRY free?</h3>
+<p>Yes. MIMRY is open source under the MIT license.</p>
+<h3>Which agents can use the server?</h3>
+<p>Any agent that can run a shell command or use an MCP server. The agent setup guide has the install command for Cursor, GitHub Copilot in VS Code, Windsurf, Cline, Zed and others.</p>
+<h3>Can I turn on more tools?</h3>
+<p>Yes. Set <code>MIMRY_MCP_TOOLS=all</code> to list all 25 tools, or give a comma-separated list of tool names.</p>
+<h3>Does the server need the internet?</h3>
+<p>Only the first use of a language fetches its parser grammar, and the optional embedding model downloads once. The container image has every grammar built in, so indexing needs no network.</p>
+</section>
+</main>
+<footer><div class="wrap"><span>MIMRY is local, open-source software.</span><nav aria-label="Project"><a href="../">Home</a><a href="../claude-code/">Claude Code setup</a><a href="../codex/">Codex setup</a><a href="../agents/">Other agents</a><a href="../reduce-claude-code-tokens/">Reduce Claude Code tokens</a><a href="../context-retrieval/">Context retrieval</a><a href="../changelog/">Changelog</a><a href="https://github.com/jbacalso24/mimry/blob/main/README.md">Documentation</a><a href="../llms.txt">llms.txt</a></nav></div></footer>
+</body>
+</html>

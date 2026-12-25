@@ -4,12 +4,23 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mimry"
-version = "0.10.3"
-description = "Finds the files a coding task touches, so your AI agent reads less. Local CLI and MCP server."
+version = "0.10.4"
+description = "Local code search and MCP server for AI coding agents. Ranks the files a coding task touches."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
-keywords = ["coding-agents", "mcp", "repository-intelligence", "semantic-search"]
+keywords = [
+    "ai-coding-agents",
+    "claude-code",
+    "code-search",
+    "codebase-indexing",
+    "codex",
+    "cursor",
+    "mcp",
+    "mcp-server",
+    "repository-intelligence",
+    "semantic-search",
+]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Environment :: Console",

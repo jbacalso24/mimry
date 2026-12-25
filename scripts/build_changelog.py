@@ -24,7 +24,13 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "CHANGELOG.md"
 OUTPUT = ROOT / "site" / "changelog" / "index.html"
 URL = "https://jbacalso24.github.io/mimry/changelog/"
-DESCRIPTION = "Every MIMRY release with its notes, generated from the project changelog."
+DESCRIPTION = (
+    "Every MIMRY release with its notes, dates and links to GitHub and PyPI, "
+    "from the project changelog for the local code search and MCP server."
+)
+TITLE = "MIMRY changelog: every release and its notes"
+IMAGE = "https://jbacalso24.github.io/mimry/social-preview.png"
+IMAGE_ALT = "MIMRY: local code search and MCP server for AI coding agents"
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 RELEASE = re.compile(r"## ([0-9][0-9A-Za-z.+-]*) - (\d{4}-\d{2}-\d{2})")
 # Block starts this reader does not support: tables, quotes, headings
@@ -93,19 +99,23 @@ PAGE = """<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MIMRY changelog</title>
+<title>{title}</title>
 <meta name="description" content="{description}">
 <link rel="canonical" href="{url}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MIMRY">
-<meta property="og:title" content="MIMRY changelog">
+<meta property="og:title" content="{title}">
 <meta property="og:description" content="{description}">
 <meta property="og:url" content="{url}">
-<meta property="og:image" content="https://raw.githubusercontent.com/jbacalso24/mimry/main/assets/social-preview.png">
+<meta property="og:image" content="{image}">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="{image_alt}">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://raw.githubusercontent.com/jbacalso24/mimry/main/assets/social-preview.png">
+<meta name="twitter:title" content="{title}">
+<meta name="twitter:description" content="{description}">
+<meta name="twitter:image" content="{image}">
+<meta name="twitter:image:alt" content="{image_alt}">
 <link rel="icon" href="{favicon}">
 {theme_script}
 <link rel="stylesheet" href="../guide.css">
@@ -135,7 +145,13 @@ PAGE = """<!doctype html>
 <footer><div class="wrap"><span>MIMRY is local, open-source software.</span>
 <nav aria-label="Project">
 <a href="../">Home</a>
-<a href="https://github.com/jbacalso24/mimry/blob/main/README.md">Full documentation</a>
+<a href="../claude-code/">Claude Code setup</a>
+<a href="../codex/">Codex setup</a>
+<a href="../agents/">Other agents</a>
+<a href="../reduce-claude-code-tokens/">Reduce Claude Code tokens</a>
+<a href="../mcp-code-search/">MCP code search</a>
+<a href="../context-retrieval/">Context retrieval</a>
+<a href="https://github.com/jbacalso24/mimry/blob/main/README.md">Documentation</a>
 <a href="../llms.txt">llms.txt</a>
 </nav></div></footer>
 </body>
@@ -286,15 +302,34 @@ def render(markdown: str) -> str:
     json_ld = json.dumps(
         {
             "@context": "https://schema.org",
-            "@type": "CollectionPage",
-            "name": "MIMRY changelog",
-            "url": URL,
-            "description": DESCRIPTION,
+            "@graph": [
+                {
+                    "@type": "CollectionPage",
+                    "name": TITLE,
+                    "url": URL,
+                    "description": DESCRIPTION,
+                },
+                {
+                    "@type": "BreadcrumbList",
+                    "itemListElement": [
+                        {
+                            "@type": "ListItem",
+                            "position": 1,
+                            "name": "MIMRY",
+                            "item": "https://jbacalso24.github.io/mimry/",
+                        },
+                        {"@type": "ListItem", "position": 2, "name": "Changelog", "item": URL},
+                    ],
+                },
+            ],
         },
         separators=(",", ":"),
     )
     return PAGE.format(
+        title=TITLE,
         description=DESCRIPTION,
+        image=IMAGE,
+        image_alt=IMAGE_ALT,
         url=URL,
         favicon=FAVICON,
         theme_script=THEME_SCRIPT,

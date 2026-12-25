@@ -8,7 +8,7 @@
     {
       "name": "mimry",
       "source": "./plugins/mimry",
-      "description": "Finds the files a coding task touches, so your AI agent reads less. Local CLI and MCP server."
+      "description": "Local code search and MCP server for AI coding agents. Ranks the files a coding task touches."
     }
   ]
 }

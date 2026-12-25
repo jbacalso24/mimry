@@ -3,19 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MIMRY changelog</title>
-<meta name="description" content="Every MIMRY release with its notes, generated from the project changelog.">
+<title>MIMRY changelog: every release and its notes</title>
+<meta name="description" content="Every MIMRY release with its notes, dates and links to GitHub and PyPI, from the project changelog for the local code search and MCP server.">
 <link rel="canonical" href="https://jbacalso24.github.io/mimry/changelog/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="MIMRY">
-<meta property="og:title" content="MIMRY changelog">
-<meta property="og:description" content="Every MIMRY release with its notes, generated from the project changelog.">
+<meta property="og:title" content="MIMRY changelog: every release and its notes">
+<meta property="og:description" content="Every MIMRY release with its notes, dates and links to GitHub and PyPI, from the project changelog for the local code search and MCP server.">
 <meta property="og:url" content="https://jbacalso24.github.io/mimry/changelog/">
-<meta property="og:image" content="https://raw.githubusercontent.com/jbacalso24/mimry/main/assets/social-preview.png">
+<meta property="og:image" content="https://jbacalso24.github.io/mimry/social-preview.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="MIMRY: local code search and MCP server for AI coding agents">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://raw.githubusercontent.com/jbacalso24/mimry/main/assets/social-preview.png">
+<meta name="twitter:title" content="MIMRY changelog: every release and its notes">
+<meta name="twitter:description" content="Every MIMRY release with its notes, dates and links to GitHub and PyPI, from the project changelog for the local code search and MCP server.">
+<meta name="twitter:image" content="https://jbacalso24.github.io/mimry/social-preview.png">
+<meta name="twitter:image:alt" content="MIMRY: local code search and MCP server for AI coding agents">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cdefs%3E%3ClinearGradient id='b' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23FFF'/%3E%3Cstop offset='.12' stop-color='%23FFF'/%3E%3Cstop offset='.5' stop-color='%236CF0FD'/%3E%3Cstop offset='1' stop-color='%2300CFFD'/%3E%3C/linearGradient%3E%3ClinearGradient id='a' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23FFD02E'/%3E%3Cstop offset='.5' stop-color='%23FFA305'/%3E%3Cstop offset='1' stop-color='%23F98505'/%3E%3C/linearGradient%3E%3CradialGradient id='t' cx='.5' cy='.46' r='.62'%3E%3Cstop offset='0' stop-color='%2303254F'/%3E%3Cstop offset='.72' stop-color='%23000E22'/%3E%3Cstop offset='1' stop-color='%23000714'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='16' height='16' rx='3.5' fill='url(%23t)'/%3E%3Cg fill='url(%23b)'%3E%3Crect x='1' y='2' width='2' height='12' rx='1'/%3E%3Crect x='4' y='3' width='2' height='6' rx='1'/%3E%3Crect x='10' y='3' width='2' height='6' rx='1'/%3E%3Crect x='13' y='2' width='2' height='12' rx='1'/%3E%3C/g%3E%3Crect x='7' y='7' width='2' height='7' rx='1' fill='url(%23a)'/%3E%3C/svg%3E">
 <script>
 try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
@@ -24,7 +28,7 @@ try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") 
 <link rel="preload" href="../fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../fonts/space-mono.woff2" as="font" type="font/woff2" crossorigin>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"CollectionPage","name":"MIMRY changelog","url":"https://jbacalso24.github.io/mimry/changelog/","description":"Every MIMRY release with its notes, generated from the project changelog."}
+{"@context":"https://schema.org","@graph":[{"@type":"CollectionPage","name":"MIMRY changelog: every release and its notes","url":"https://jbacalso24.github.io/mimry/changelog/","description":"Every MIMRY release with its notes, dates and links to GitHub and PyPI, from the project changelog for the local code search and MCP server."},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MIMRY","item":"https://jbacalso24.github.io/mimry/"},{"@type":"ListItem","position":2,"name":"Changelog","item":"https://jbacalso24.github.io/mimry/changelog/"}]}]}
 </script>
 </head>
 <body>
@@ -41,11 +45,26 @@ try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") 
 <p class="breadcrumb"><a href="../">MIMRY</a> / Changelog</p>
 <h1>Changelog</h1>
 <p class="lede">Notable user-facing changes are recorded here. MIMRY is pre-1.0; compatibility changes may still occur, but the supported release floor is tested before a release is tagged.</p>
-<nav class="jump" aria-label="Jump to a release"><span>Jump to</span><a href="#v0.10.3">0.10.3</a><a href="#v0.10.0">0.10.0</a><a href="#v0.9.0">0.9.0</a><a href="#v0.8.4">0.8.4</a><a href="#v0.8.3">0.8.3</a><a href="#v0.8.2">0.8.2</a><a href="#v0.8.1">0.8.1</a><a href="#v0.8.0">0.8.0</a><a href="#v0.7.0">0.7.0</a><a href="#v0.6.4">0.6.4</a><a href="#v0.6.3">0.6.3</a><a href="#v0.6.2">0.6.2</a><a href="#v0.6.1">0.6.1</a><a href="#v0.6.0">0.6.0</a><a href="#v0.5.0">0.5.0</a><a href="#v0.4.1">0.4.1</a><a href="#v0.4.0">0.4.0</a><a href="#v0.3.4">0.3.4</a><a href="#v0.3.3">0.3.3</a><a href="#v0.3.2">0.3.2</a><a href="#v0.3.1">0.3.1</a><a href="#v0.3.0">0.3.0</a><a href="#v0.2.1">0.2.1</a><a href="#v0.2.0">0.2.0</a><a href="#v0.1.0">0.1.0</a></nav>
+<nav class="jump" aria-label="Jump to a release"><span>Jump to</span><a href="#v0.10.4">0.10.4</a><a href="#v0.10.3">0.10.3</a><a href="#v0.10.0">0.10.0</a><a href="#v0.9.0">0.9.0</a><a href="#v0.8.4">0.8.4</a><a href="#v0.8.3">0.8.3</a><a href="#v0.8.2">0.8.2</a><a href="#v0.8.1">0.8.1</a><a href="#v0.8.0">0.8.0</a><a href="#v0.7.0">0.7.0</a><a href="#v0.6.4">0.6.4</a><a href="#v0.6.3">0.6.3</a><a href="#v0.6.2">0.6.2</a><a href="#v0.6.1">0.6.1</a><a href="#v0.6.0">0.6.0</a><a href="#v0.5.0">0.5.0</a><a href="#v0.4.1">0.4.1</a><a href="#v0.4.0">0.4.0</a><a href="#v0.3.4">0.3.4</a><a href="#v0.3.3">0.3.3</a><a href="#v0.3.2">0.3.2</a><a href="#v0.3.1">0.3.1</a><a href="#v0.3.0">0.3.0</a><a href="#v0.2.1">0.2.1</a><a href="#v0.2.0">0.2.0</a><a href="#v0.1.0">0.1.0</a></nav>
+<article class="release" id="v0.10.4">
+<header class="release-meta">
+<h2>0.10.4</h2>
+<p class="release-date"><time datetime="2026-12-25">25 Dec 2026</time> <span class="tag">Latest</span></p>
+<ul class="release-links">
+<li><a href="https://github.com/jbacalso24/mimry/releases/tag/v0.10.4">Release notes on GitHub</a></li>
+<li><a href="https://pypi.org/project/mimry/0.10.4/">PyPI</a></li>
+</ul>
+</header>
+<div class="release-notes">
+<h3>Documentation</h3>
+<ul><li>The website has three new guides: <a href="https://jbacalso24.github.io/mimry/reduce-claude-code-tokens/">reducing Claude Code token usage</a>, <a href="https://jbacalso24.github.io/mimry/mcp-code-search/">a local MCP server for code search</a>, and <a href="https://jbacalso24.github.io/mimry/agents/">setup for Cursor, GitHub Copilot, Gemini CLI and other agents</a> (<a href="https://github.com/jbacalso24/mimry/issues/713">#713</a>). Every guide links to the others, and pages carry structured data for search engines and AI assistants.</li><li>The README and the PyPI page say what MIMRY is in the first lines: local code search and an MCP server for AI coding agents.</li></ul>
+<p>The code is the same as in 0.10.3.</p>
+</div>
+</article>
 <article class="release" id="v0.10.3">
 <header class="release-meta">
 <h2>0.10.3</h2>
-<p class="release-date"><time datetime="2026-12-25">25 Dec 2026</time> <span class="tag">Latest</span></p>
+<p class="release-date"><time datetime="2026-12-25">25 Dec 2026</time></p>
 <ul class="release-links">
 <li><a href="https://github.com/jbacalso24/mimry/releases/tag/v0.10.3">Release notes on GitHub</a></li>
 <li><a href="https://pypi.org/project/mimry/0.10.3/">PyPI</a></li>
@@ -494,7 +513,13 @@ try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") 
 <footer><div class="wrap"><span>MIMRY is local, open-source software.</span>
 <nav aria-label="Project">
 <a href="../">Home</a>
-<a href="https://github.com/jbacalso24/mimry/blob/main/README.md">Full documentation</a>
+<a href="../claude-code/">Claude Code setup</a>
+<a href="../codex/">Codex setup</a>
+<a href="../agents/">Other agents</a>
+<a href="../reduce-claude-code-tokens/">Reduce Claude Code tokens</a>
+<a href="../mcp-code-search/">MCP code search</a>
+<a href="../context-retrieval/">Context retrieval</a>
+<a href="https://github.com/jbacalso24/mimry/blob/main/README.md">Documentation</a>
 <a href="../llms.txt">llms.txt</a>
 </nav></div></footer>
 </body>

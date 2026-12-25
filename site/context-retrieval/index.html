@@ -3,19 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>How MIMRY retrieves repository context</title>
-<meta name="description" content="How MIMRY turns a task into ranked repository files, symbols, graph relationships, and a context pack, and how agents should verify the result.">
+<title>How MIMRY finds the right files for a coding task</title>
+<meta name="description" content="How MIMRY turns a task into ranked files, symbols and graph evidence, then a context pack, and how an agent should verify the result before editing.">
 <link rel="canonical" href="https://jbacalso24.github.io/mimry/context-retrieval/">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="MIMRY">
-<meta property="og:title" content="How MIMRY retrieves repository context">
-<meta property="og:description" content="From preflight and freshness checks to ranked files, graph evidence, context packs, source verification, and feedback.">
+<meta property="og:title" content="How MIMRY finds the right files for a coding task">
+<meta property="og:description" content="How MIMRY turns a task into ranked files, symbols and graph evidence, then a context pack, and how an agent should verify the result before editing.">
 <meta property="og:url" content="https://jbacalso24.github.io/mimry/context-retrieval/">
-<meta property="og:image" content="https://raw.githubusercontent.com/jbacalso24/mimry/main/assets/social-preview.png">
+<meta property="og:image" content="https://jbacalso24.github.io/mimry/social-preview.png">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="MIMRY: local code search and MCP server for AI coding agents">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://raw.githubusercontent.com/jbacalso24/mimry/main/assets/social-preview.png">
+<meta name="twitter:title" content="How MIMRY finds the right files for a coding task">
+<meta name="twitter:description" content="How MIMRY turns a task into ranked files, symbols and graph evidence, then a context pack, and how an agent should verify the result before editing.">
+<meta name="twitter:image" content="https://jbacalso24.github.io/mimry/social-preview.png">
+<meta name="twitter:image:alt" content="MIMRY: local code search and MCP server for AI coding agents">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cdefs%3E%3ClinearGradient id='b' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23FFF'/%3E%3Cstop offset='.12' stop-color='%23FFF'/%3E%3Cstop offset='.5' stop-color='%236CF0FD'/%3E%3Cstop offset='1' stop-color='%2300CFFD'/%3E%3C/linearGradient%3E%3ClinearGradient id='a' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23FFD02E'/%3E%3Cstop offset='.5' stop-color='%23FFA305'/%3E%3Cstop offset='1' stop-color='%23F98505'/%3E%3C/linearGradient%3E%3CradialGradient id='t' cx='.5' cy='.46' r='.62'%3E%3Cstop offset='0' stop-color='%2303254F'/%3E%3Cstop offset='.72' stop-color='%23000E22'/%3E%3Cstop offset='1' stop-color='%23000714'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='16' height='16' rx='3.5' fill='url(%23t)'/%3E%3Cg fill='url(%23b)'%3E%3Crect x='1' y='2' width='2' height='12' rx='1'/%3E%3Crect x='4' y='3' width='2' height='6' rx='1'/%3E%3Crect x='10' y='3' width='2' height='6' rx='1'/%3E%3Crect x='13' y='2' width='2' height='12' rx='1'/%3E%3C/g%3E%3Crect x='7' y='7' width='2' height='7' rx='1' fill='url(%23a)'/%3E%3C/svg%3E">
 <script>
 try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
@@ -24,7 +28,7 @@ try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") 
 <link rel="preload" href="../fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../fonts/space-mono.woff2" as="font" type="font/woff2" crossorigin>
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"TechArticle","headline":"How MIMRY retrieves repository context","description":"How MIMRY checks index freshness, ranks files and symbols, uses relationship evidence, writes context packs, and learns from verified feedback.","url":"https://jbacalso24.github.io/mimry/context-retrieval/","mainEntityOfPage":"https://jbacalso24.github.io/mimry/context-retrieval/","author":{"@type":"Person","name":"Judison Bacalso","url":"https://github.com/jbacalso24"},"publisher":{"@type":"Organization","name":"MIMRY","url":"https://jbacalso24.github.io/mimry/"}}
+{"@context":"https://schema.org","@graph":[{"@type":"TechArticle","headline":"How MIMRY retrieves repository context","description":"How MIMRY turns a task into ranked files, symbols and graph evidence, then a context pack, and how an agent should verify the result before editing.","url":"https://jbacalso24.github.io/mimry/context-retrieval/","mainEntityOfPage":"https://jbacalso24.github.io/mimry/context-retrieval/","datePublished":"2026-10-11","dateModified":"2026-12-25","author":{"@type":"Person","name":"Judison Bacalso","url":"https://github.com/jbacalso24"},"publisher":{"@type":"Organization","name":"MIMRY","url":"https://jbacalso24.github.io/mimry/"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"MIMRY","item":"https://jbacalso24.github.io/mimry/"},{"@type":"ListItem","position":2,"name":"Context retrieval","item":"https://jbacalso24.github.io/mimry/context-retrieval/"}]}]}
 </script>
 </head>
 <body>
@@ -34,6 +38,7 @@ try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") 
 <p class="breadcrumb"><a href="../">MIMRY</a> / Context retrieval</p>
 <h1>How MIMRY retrieves repository context</h1>
 <p class="lede">MIMRY does not paste a repository into an agent prompt. It maintains a local index, ranks a bounded set of files for a specific task, explains the evidence, and writes a short reading map.</p>
+<p class="updated">Updated 25 December 2026</p>
 <section>
 <h2>The preflight path</h2>
 <ol class="steps">
@@ -66,8 +71,9 @@ mimry feedback --query "add expiry validation to API sessions" \
   --verification "targeted tests passed" --outcome passed
 mimry refresh</code></pre>
 <p>Connect this workflow to <a href="../claude-code/">Claude Code</a> or <a href="../codex/">Codex</a>. The <a href="https://github.com/jbacalso24/mimry/blob/main/docs/context-packs.md">context pack contract</a> documents every section in the generated file.</p>
+<p>For the token numbers behind this workflow, see <a href="../reduce-claude-code-tokens/">how to reduce Claude Code token usage on a large codebase</a>.</p>
 </section>
 </main>
-<footer><div class="wrap"><span>MIMRY is local, open-source software.</span><nav aria-label="Project"><a href="../">Home</a><a href="https://github.com/jbacalso24/mimry/blob/main/README.md">Full documentation</a><a href="../llms.txt">llms.txt</a></nav></div></footer>
+<footer><div class="wrap"><span>MIMRY is local, open-source software.</span><nav aria-label="Project"><a href="../">Home</a><a href="../claude-code/">Claude Code setup</a><a href="../codex/">Codex setup</a><a href="../agents/">Other agents</a><a href="../reduce-claude-code-tokens/">Reduce Claude Code tokens</a><a href="../mcp-code-search/">MCP code search</a><a href="../changelog/">Changelog</a><a href="https://github.com/jbacalso24/mimry/blob/main/README.md">Documentation</a><a href="../llms.txt">llms.txt</a></nav></div></footer>
 </body>
 </html>

@@ -8,7 +8,8 @@
 <!-- mcp-name: io.github.jbacalso24/mimry -->
 
 <p align="center">
-  Finds the files a coding task touches, so your agent reads less.
+  Finds the files a coding task touches, so your agent reads less.<br>
+  Local code search and MCP server for Claude Code, Codex, Cursor and other AI coding agents.
 </p>
 
 <p align="center">

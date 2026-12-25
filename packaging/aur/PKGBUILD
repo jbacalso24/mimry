@@ -7,7 +7,7 @@
 pkgname=mimry
 pkgver=0
 pkgrel=1
-pkgdesc='Finds the files a coding task touches, so your AI agent reads less. Local CLI and MCP server.'
+pkgdesc='Local code search and MCP server for AI coding agents. Ranks the files a coding task touches.'
 arch=('x86_64')
 url='https://github.com/jbacalso24/mimry'
 license=('MIT')
