@@ -27,7 +27,7 @@ from ..security import (
     stat_identity,
     text_mentions_ignored_path,
 )
-from .resolve import BY_RANK, SYMBOL_KIND_PRIORITY
+from .resolve import BY_RANK, SYMBOL_KIND_PRIORITY, call_family
 
 GRAPH_ARTIFACT_FILES = ("graph.json", "GRAPH_REPORT.md", "manifest.json")
 
@@ -463,6 +463,9 @@ INFERRED_NOTE = (
     " a method of an imported file, or a name match); check it before relying on it."
     " A name only link means the receiver's type is unknown, so only the name matched."
 )
+# Past UNLINKED_LISTED, a name such as `get` gives only its count.
+UNLINKED_LISTED = 20
+UNLINKED_SHOWN = 5
 # ponytail: substring match, not fuzzy; rank it if the hints miss.
 _SIMILAR_LIMIT = 5
 
@@ -472,6 +475,33 @@ def calls_note(results: list[dict]) -> str:
     if any(r.get("confidence") == "INFERRED" for r in results):
         return f"{CALLS_NOTE} {INFERRED_NOTE}"
     return CALLS_NOTE
+
+
+def unlinked_calls(graph: dict, name: str, path: str) -> dict | None:
+    """Calls by ``name`` that MIMRY could not link to a definition, so
+    they may reach the one in ``path``: {"name", "count", "calls"}, or
+    None. Only calls in files of the same language count."""
+    calls = [
+        {"path": source, "line": line}
+        for source, lines in (graph.get("unlinked_calls") or {}).get(name, {}).items()
+        if call_family(source) == call_family(path) and not path_has_ignored_part(source)
+        for line in lines
+    ]
+    if not calls:
+        return None
+    listed = calls if len(calls) <= UNLINKED_LISTED else []
+    return {"name": name, "count": len(calls), "calls": listed}
+
+
+def unlinked_text(unlinked: dict) -> str:
+    count, name = unlinked["count"], unlinked["name"]
+    calls, them = ("call", "it") if count == 1 else ("calls", "them")
+    text = f'{count:,} other {calls} to "{name}" could not be linked to a definition'
+    if not unlinked["calls"]:
+        return f"{text}. Search for {them} before treating this as every caller."
+    shown = [f"{c['path']}:{c['line']}" for c in unlinked["calls"][:UNLINKED_SHOWN]]
+    rest = count - len(shown)
+    return f"{text}: {', '.join(shown)}{f' and {rest} more' if rest else ''}"
 
 
 def call_relations(graph: dict, target_ids: set[str], direction: str, depth: int) -> list[dict]:
@@ -782,6 +812,10 @@ def call_lookup(
         key=lambda r: (-per_file[r["path"]], r["path"], r["depth"], r["line"] or 0, r["name"]),
     )
     payload["note"] = calls_note(payload["results"])
+    if relation == "callers":
+        unlinked = unlinked_calls(graph, name, payload["target"]["path"])
+        if unlinked:
+            payload["unlinked"] = unlinked
     return payload
 
 

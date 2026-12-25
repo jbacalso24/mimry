@@ -13,7 +13,15 @@ from __future__ import annotations
 
 RECEIVER_LANGUAGES = frozenset({"typescript", "tsx", "javascript", "csharp", "java", "go"})
 # The per-file facts the call resolver reads.
-RECEIVER_KEYS = ("types", "bound", "abstract", "go_methods", "go_interfaces")
+RECEIVER_KEYS = (
+    "types",
+    "returns",
+    "bound",
+    "abstract",
+    "go_package",
+    "go_methods",
+    "go_interfaces",
+)
 
 _FUNCTION_KINDS = frozenset(
     {
@@ -63,6 +71,19 @@ _TYPE_WRAPPERS = frozenset(
 )
 _QUALIFIED_KINDS = frozenset({"qualified_name", "scoped_type_identifier", "qualified_type"})
 _NULL_KINDS = frozenset({"predefined_type", "literal_type", "null", "undefined"})
+_CALL_KINDS = frozenset({"call_expression", "invocation_expression", "method_invocation"})
+_VALUE_WRAPPERS = frozenset(
+    {"await_expression", "parenthesized_expression", "non_null_expression"}
+)
+_PLAIN_NAME_KINDS = frozenset({"identifier", "field_identifier", "property_identifier"})
+# `await f()` gives the T of these.
+_AWAITED = frozenset({"Promise", "Task", "ValueTask"})
+_RETURN_FIELDS = {"go": "result", "java": "type", "csharp": "returns"}
+_SIGNATURE_KINDS = frozenset(
+    {"method_signature", "abstract_method_signature", "function_signature", "method_elem"}
+)
+# A longer chain `a().b().c()...` is an unknown receiver.
+MAX_CHAIN = 6
 
 
 def _text(source: bytes, node) -> str:
@@ -106,6 +127,58 @@ def _new_type(source: bytes, value) -> str | None:
     return None
 
 
+def _unwrapped(value):
+    """`f()` from `await f()`, `(f())` and `f()!`."""
+    while value is not None and value.type in _VALUE_WRAPPERS and value.named_child_count:
+        value = value.named_children[0]
+    return value
+
+
+def _callee_name(lang: str, node):
+    """The name node of the function a call node calls, or None."""
+    callee = node if lang == "java" else node.child_by_field_name("function")
+    if callee is not None and callee.type == "conditional_access_expression":
+        callee = callee.named_children[-1]
+    if callee is None or callee.type == "identifier":
+        return callee
+    for field in ("name", "field", "property"):
+        name = callee.child_by_field_name(field)
+        if name is not None:
+            return name if name.type in _PLAIN_NAME_KINDS else None
+    return None
+
+
+def _call_form(lang: str, node, source: bytes, depth: int = 0) -> str:
+    """`name()` or `<receiver>.name()` for a call node, which stands for
+    what that function returns, or "?"."""
+    name = _callee_name(lang, node)
+    if name is None or depth >= MAX_CHAIN:
+        return "?"
+    receiver = call_receiver(lang, node, source, depth + 1)
+    if receiver == "?":
+        return "?"
+    callee = node.child_by_field_name("object" if lang == "java" else "function")
+    if receiver is None and callee is not None and callee.type != "identifier":
+        receiver = "this"
+    return f"{receiver}.{_text(source, name)}()" if receiver else f"{_text(source, name)}()"
+
+
+def _value_type(lang: str, source: bytes, value) -> str | None:
+    """The type of an initializer: T of `new T()`, or the form of the
+    call whose return type it has."""
+    value = _unwrapped(value)
+    if value is None:
+        return None
+    if value.type not in _CALL_KINDS:
+        return _new_type(source, value)
+    form = _call_form(lang, value, source)
+    arguments = value.child_by_field_name("arguments")
+    if form == "new()" and lang == "go" and arguments.named_child_count == 1:
+        return _type_name(source, arguments.named_children[0])
+    # `require("./x")` binds a module, see _bound_names.
+    return None if form in ("?", "require()") else form
+
+
 def _ts_declarations(node, source: bytes, args: dict):
     """(name, type, is_field) for the TypeScript and JavaScript nodes
     that declare one. ``args`` maps the parameters of the enclosing
@@ -122,13 +195,15 @@ def _ts_declarations(node, source: bytes, args: dict):
     elif kind in ("public_field_definition", "field_definition"):
         name = node.child_by_field_name("name")
         declared = _type_name(source, node.child_by_field_name("type"))
-        declared = declared or _new_type(source, node.child_by_field_name("value"))
+        value = node.child_by_field_name("value")
+        declared = declared or _value_type("typescript", source, value)
         if name is not None:
             yield _text(source, name), declared, True
     elif kind == "variable_declarator":
         name = node.child_by_field_name("name")
         declared = _type_name(source, node.child_by_field_name("type"))
-        declared = declared or _new_type(source, node.child_by_field_name("value"))
+        value = node.child_by_field_name("value")
+        declared = declared or _value_type("typescript", source, value)
         if name is not None and name.type == "identifier":
             yield _text(source, name), declared, False
     elif kind == "assignment_expression":
@@ -138,7 +213,7 @@ def _ts_declarations(node, source: bytes, args: dict):
             return
         if left.child_by_field_name("object").type != "this":
             return
-        value = _new_type(source, right)
+        value = _value_type("typescript", source, right)
         if value is None and right.type == "identifier":
             value = args.get(_text(source, right))
         member = left.child_by_field_name("property")
@@ -157,11 +232,17 @@ def _csharp_declarations(node, source: bytes, args: dict):
             name = declarator.child_by_field_name("name")
             # C# has no value field: the initializer is a child.
             initializer = next(
-                (c for c in declarator.named_children if c.type == "object_creation_expression"),
+                (
+                    c
+                    for c in declarator.named_children
+                    if c.type == "object_creation_expression"
+                    or c.type in _CALL_KINDS | _VALUE_WRAPPERS
+                ),
                 None,
             )
             if name is not None:
-                yield _text(source, name), declared or _new_type(source, initializer), is_field
+                value_type = declared or _value_type("csharp", source, initializer)
+                yield _text(source, name), value_type, is_field
     elif kind in ("parameter", "property_declaration"):
         name = node.child_by_field_name("name")
         declared = _type_name(source, node.child_by_field_name("type"))
@@ -185,7 +266,7 @@ def _java_declarations(node, source: bytes, args: dict):
             if declarator.type != "variable_declarator":
                 continue
             name = declarator.child_by_field_name("name")
-            value_type = _new_type(source, declarator.child_by_field_name("value"))
+            value_type = _value_type("java", source, declarator.child_by_field_name("value"))
             if name is not None:
                 own = None if declared == "var" else declared
                 yield _text(source, name), own or value_type, kind == "field_declaration"
@@ -199,23 +280,32 @@ def _go_declarations(node, source: bytes, args: dict):
     kind = node.type
     if kind in ("parameter_declaration", "var_spec"):
         declared = _type_name(source, node.child_by_field_name("type"))
-        for name in node.children_by_field_name("name"):
-            if name.type == "identifier":
-                yield _text(source, name), declared, False
+        names = [n for n in node.children_by_field_name("name") if n.type == "identifier"]
+        values = node.child_by_field_name("value")
+        if declared is None and values is not None:
+            yield from _go_assigned(source, names, values)
+            return
+        for name in names:
+            yield _text(source, name), declared, False
     elif kind == "short_var_declaration":
         left = node.child_by_field_name("left")
         right = node.child_by_field_name("right")
         if left is None or right is None:
             return
         names = [c for c in left.named_children if c.type == "identifier"]
-        values = right.named_children
-        paired = len(names) == len(values)
-        for i, name in enumerate(names):
-            yield _text(source, name), _new_type(source, values[i]) if paired else None, False
+        yield from _go_assigned(source, names, right)
     elif kind == "field_declaration":
         declared = _type_name(source, node.child_by_field_name("type"))
         for name in node.children_by_field_name("name"):
             yield _text(source, name), declared, True
+
+
+def _go_assigned(source: bytes, names: list, right):
+    values = right.named_children
+    for i, name in enumerate(names):
+        # `x, err := f()`: "returns" holds the type of the first value.
+        value = values[i] if len(values) == len(names) or i == 0 else None
+        yield _text(source, name), _value_type("go", source, value), False
 
 
 _DECLARATIONS = {
@@ -275,11 +365,12 @@ def _bound_names(lang: str, node, source: bytes):
                         yield _text(source, bound), _text(source, name)
 
 
-def call_receiver(lang: str, node, source: bytes) -> str | None:
+def call_receiver(lang: str, node, source: bytes, depth: int = 0) -> str | None:
     """The receiver form of a call node, or None.
 
     `self`, `this` and `cls` give None: the caller keeps them as the
-    `receiver` key. A receiver that is no form below gives "?".
+    `receiver` key. A receiver that is itself a call gives the form of
+    that call, `f()` or `x.f()`. One that is no form below gives "?".
     """
     if lang == "csharp":
         callee, obj = node.child_by_field_name("function"), None
@@ -309,10 +400,10 @@ def call_receiver(lang: str, node, source: bytes) -> str | None:
             obj = callee.child_by_field_name("object")
     if obj is None:
         return None
-    return _receiver_form(lang, obj, source)
+    return _receiver_form(lang, _unwrapped(obj), source, depth)
 
 
-def _receiver_form(lang: str, obj, source: bytes) -> str | None:
+def _receiver_form(lang: str, obj, source: bytes, depth: int) -> str | None:
     kind = obj.type
     if kind == "this":
         return None
@@ -320,8 +411,8 @@ def _receiver_form(lang: str, obj, source: bytes) -> str | None:
         return _text(source, obj)
     if kind == "super" or (kind == "base" and lang == "csharp"):
         return "super"
-    if kind == "non_null_expression" and obj.named_child_count:
-        return _receiver_form(lang, obj.named_children[0], source)
+    if kind in _CALL_KINDS:
+        return _call_form(lang, obj, source, depth)
     if kind in ("member_expression", "field_access", "member_access_expression"):
         head = obj.child_by_field_name("object") or obj.child_by_field_name("expression")
         member = obj.child_by_field_name("property") or obj.child_by_field_name("field")
@@ -344,13 +435,17 @@ def declared_types(lang: str, root, source: bytes) -> dict:
     Its scope is the function (locals, parameters) or the class (fields)
     it sits in; module-level names get the whole file. A local with no
     known type has the type "", so it does not take the type of an outer
-    name; that is kept only for names another record types. "bound" is
+    name; that is kept only for names another record types. The type of
+    `x = repo.find()` is the call form `repo.find()`: what that function
+    is declared to return, which "returns" holds. "bound" is
     [name, module or object] for each name an import binds (in Go, the
     import path), and
     "abstract" the names of the abstract classes.
     """
     declare = _DECLARATIONS[lang]
     types: list[dict] = []
+    returns: list[dict] = []
+    go_package = ""
     bound: list[list[str]] = []
     abstract: list[str] = []
     go_methods: list[dict] = []
@@ -396,18 +491,66 @@ def declared_types(lang: str, root, source: bytes) -> dict:
             )
         if lang in _BINDING_LANGUAGES:
             bound.extend([name, module] for name, module in _bound_names(lang, node, source))
+        returned = _return_record(lang, node, source)
+        if returned:
+            returns.append(returned)
         if lang == "go":
+            if node.type == "package_clause" and node.named_child_count:
+                go_package = _text(source, node.named_children[0])
             _go_facts(node, source, go_methods, go_interfaces)
         for child in reversed(node.children):
             stack.append((child, fn, klass))
-    typed = {record["name"] for record in types if record["type"]}
     return {
-        "types": [record for record in types if record["name"] in typed],
+        "types": named_with_a_type(types),
+        "returns": named_with_a_type(returns),
         "bound": bound,
         "abstract": abstract,
+        "go_package": go_package,
         "go_methods": go_methods,
         "go_interfaces": go_interfaces,
     }
+
+
+def named_with_a_type(records: list[dict]) -> list[dict]:
+    """The records of each name that some record gives a type."""
+    typed = {record["name"] for record in records if record["type"]}
+    return [record for record in records if record["name"] in typed]
+
+
+def _return_record(lang: str, node, source: bytes) -> dict | None:
+    """{"name", "type", "line_start", "line_end"} for a node that
+    defines a function, with the type it is declared to return, or ""
+    for none MIMRY reads. A Go function gives its first result, and
+    `Promise<T>` or `Task<T>` its T."""
+    if node.type not in _FUNCTION_KINDS and node.type not in _SIGNATURE_KINDS:
+        return None
+    name = node.child_by_field_name("name")
+    if name is None and node.parent is not None:
+        # `const make = (): Engine => ...`
+        name = node.parent.child_by_field_name("name")
+    if name is None:
+        return None
+    result = node.child_by_field_name(_RETURN_FIELDS.get(lang, "return_type"))
+    if result is not None and result.type == "parameter_list":
+        first = result.named_children[0] if result.named_child_count else None
+        result = first.child_by_field_name("type") if first is not None else None
+    line_start, line_end = _span(node)
+    return {
+        "name": _text(source, name),
+        "type": _awaited_type(source, result) or "",
+        "line_start": line_start,
+        "line_end": line_end,
+    }
+
+
+def _awaited_type(source: bytes, node) -> str | None:
+    while node is not None and node.type == "type_annotation" and node.named_child_count:
+        node = node.named_children[0]
+    name = _type_name(source, node)
+    if name not in _AWAITED or node.type not in ("generic_type", "generic_name"):
+        return name
+    arguments = node.named_children[-1]
+    return _type_name(source, arguments.named_children[0]) if arguments.named_children else None
 
 
 def _is_abstract(node, source: bytes) -> bool:

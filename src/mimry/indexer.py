@@ -209,11 +209,7 @@ _REFERENCE_KEYS = (
     "go_module",
     "ts_config",
     "groovy_package",
-    "types",
-    "bound",
-    "abstract",
-    "go_methods",
-    "go_interfaces",
+    *RECEIVER_KEYS,
 )
 
 
@@ -725,12 +721,23 @@ def _import_graph_edges(import_edges, file_id_of) -> list[dict]:
 
 
 def _call_graph_edges(
-    calls, symbols_by_file, import_edges, symbol_ids, declared=None, inheritance=None
+    calls,
+    symbols_by_file,
+    import_edges,
+    symbol_ids,
+    declared=None,
+    inheritance=None,
+    unlinked=None,
 ) -> list[dict]:
-    """symbol -> symbol."""
+    """symbol -> symbol. Fills ``unlinked``, see resolve_calls."""
     edges = []
     for e in resolve_calls(
-        calls, symbols_by_file, import_edges, declared=declared, inheritance=inheritance
+        calls,
+        symbols_by_file,
+        import_edges,
+        declared=declared,
+        inheritance=inheritance,
+        unlinked=unlinked,
     ):
         if e.get("caller_symbol") is None or e.get("target_symbol") is None:
             continue
@@ -901,6 +908,8 @@ def _build_core_graph(
     # Resolved once: the call resolver reads the bases of each class.
     inheritance = resolve_inheritance(split_refs["inherits"], symbols_by_file, import_edges)
     declared = {key: split_refs[key] for key in RECEIVER_KEYS}
+    declared["go_modules"] = go_modules
+    unlinked: dict[str, dict[str, set[int]]] = {}
     graph["edges"] += _call_graph_edges(
         calls,
         symbols_by_file,
@@ -908,7 +917,13 @@ def _build_core_graph(
         symbol_ids,
         declared=declared,
         inheritance=inheritance,
+        unlinked=unlinked,
     )
+    # Calls by name that may reach a symbol but have no edge (#710).
+    graph["unlinked_calls"] = {
+        name: {path: sorted(lines) for path, lines in sorted(files.items())}
+        for name, files in sorted(unlinked.items())
+    }
     graph["edges"] += _inheritance_graph_edges(inheritance, symbol_ids)
     graph["edges"] += _doc_link_graph_edges(split_refs["doc_links"], rel_paths, file_id_of)
     graph["edges"] += _sql_ref_graph_edges(

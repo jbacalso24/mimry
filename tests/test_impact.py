@@ -259,6 +259,7 @@ def test_json_has_the_documented_shape(tmp_path):
         "referencing_files",
         "tests",
         "fallback",
+        "unlinked",
         "test_command",
         "summary",
     }

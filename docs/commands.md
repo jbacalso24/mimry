@@ -213,8 +213,21 @@ Each graph edge is either `EXTRACTED` or `INFERRED`.
 A call on a receiver whose type MIMRY could not read is matched by name only, and its row says ` (name only)` instead.
 Extracted rows print exactly as before.
 With `--json`, each result or step carries a `confidence` field set to `EXTRACTED` or `INFERRED`.
-It also carries `resolved_by`, which says how the call reached its target: `type` (through the receiver's declared type, `super`, or a base of `self`), `scope` (the same file or class), `import`, or `name` (matched by name only).
+It also carries `resolved_by`, which says how the call reached its target: `type` (through the receiver's declared type, `super`, or a base of `self`), `scope` (the same file or class, or the same Go package), `import`, or `name` (matched by name only).
 A callers or callees row matched by name also carries `same_name`, the number of other functions or methods with that name, and it is left out when there are none.
+
+Some calls cannot be linked: the receiver's type is unknown and more than one method has that name.
+`mimry callers` and `mimry impact` count them below the results and list the first few, so a short list is not mistaken for a complete one:
+
+```text
+2 other calls to "fetch" could not be linked to a definition: app.py:9, app.py:13
+```
+
+With `--json`, `callers` adds `unlinked`, with `name`, `count` and `calls` (each a `path` and `line`), and leaves it out when every call is accounted for.
+`calls` is empty when there are more than 20.
+`impact` always has `unlinked`, a list with one entry per target name.
+Calls that MIMRY knows go to a library are not counted.
+
 The MCP tools `mimry_symbol` (with `relations`), `mimry_path` and `mimry_impact` return the same field.
 For `callers` and `callees` at depth 2 or 3, a result is `EXTRACTED` only when some shortest chain to it uses extracted edges throughout.
 
