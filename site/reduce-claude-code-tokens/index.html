@@ -69,13 +69,13 @@ try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") 
 </section>
 <section>
 <h2>What the measured numbers show</h2>
-<p>These numbers come from a scripted retrieval benchmark. Two scripted agents got the same task text and a budget of 10 file reads. One started with <code>mimry preflight</code>, and the other started with grep. Each followed fixed rules, and the benchmark counted the tokens read before it had read every file the pull request changed. The run used MIMRY 0.10.3 on 44 merged pull requests from 6 open-source projects.</p>
+<p>These numbers come from a scripted retrieval benchmark. Two scripted agents got the same task text and a budget of 10 file reads. One started with <code>mimry preflight</code>, and the other started with grep. Each followed fixed rules, and the benchmark counted the tokens read before it had read every file the pull request changed. The run used MIMRY 0.10.8 on 44 merged pull requests from 6 open-source projects.</p>
 <table>
 <thead><tr><th>How the agent reads files</th><th>Tokens saved with MIMRY</th><th>Tasks located, MIMRY / grep</th></tr></thead>
 <tbody>
 <tr><td>The line ranges MIMRY names first</td><td><strong>72.4%</strong></td><td><strong>32</strong> / 28</td></tr>
 <tr><td>Whole files</td><td>50.6%</td><td><strong>33</strong> / 28</td></tr>
-<tr><td><code>grep -n</code>, then 100 lines around each match</td><td>48.5%</td><td><strong>31</strong> / 27</td></tr>
+<tr><td><code>grep -n</code>, then 100 lines around each match</td><td>48.4%</td><td><strong>31</strong> / 27</td></tr>
 </tbody>
 </table>
 <p>One task from the same run shows the shape of the result. A scripted agent without MIMRY read about 15,400 tokens to reach the file a fix changed. With MIMRY it read about 3,800 tokens across six files. That saving is the median for the run, so it is a typical task rather than a picked one.</p>

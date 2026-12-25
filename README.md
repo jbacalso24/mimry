@@ -226,13 +226,13 @@ The options and examples are in [docs/configuration.md](docs/configuration.md).
 ## Benchmarks
 
 These numbers come from a scripted retrieval benchmark, not from complete agent sessions.
-Measured with MIMRY 0.10.3 on 44 merged pull requests from 6 open-source projects, the set rerun for every release:
+Measured with MIMRY 0.10.8 on 44 merged pull requests from 6 open-source projects, the set rerun for every release:
 
 | How the agent reads files | Tokens saved with MIMRY | Tasks located, MIMRY / grep |
 |---|---|---|
 | The line ranges MIMRY names first | **72.4%** | **32** / 28 |
 | Whole files | **50.6%** | **33** / 28 |
-| `grep -n`, then 100 lines around each match | **48.5%** | **31** / 27 |
+| `grep -n`, then 100 lines around each match | **48.4%** | **31** / 27 |
 
 Method, SWE-bench results and a worked example: [docs/benchmarks.md](docs/benchmarks.md).
 
