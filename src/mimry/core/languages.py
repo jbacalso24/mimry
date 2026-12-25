@@ -2903,6 +2903,23 @@ _PATH_KINDS = frozenset(
 )
 
 
+# A function written in place, as in `defer func() { ... }()`. It has no
+# name, and the last one in its body is not the function called.
+_ANONYMOUS_FUNCTIONS = frozenset(
+    {
+        "anonymous_function",
+        "anonymous_function_creation_expression",
+        "anonymous_method_expression",
+        "arrow_function",
+        "closure_expression",
+        "func_literal",
+        "function_expression",
+        "lambda_expression",
+        "lambda_literal",
+    }
+)
+
+
 def _expression_name(node: Any, source: bytes) -> str | None:
     """Reduce a callee expression to the identifier a caller would match
     on.
@@ -2912,6 +2929,8 @@ def _expression_name(node: Any, source: bytes) -> str | None:
     segment wins".
     """
     kind = node.type
+    if kind in _ANONYMOUS_FUNCTIONS:
+        return None
     if kind in _PATH_KINDS:
         # `Foo::new`, `crate::x::f`, `ns::Foo::make`: the name is the
         # last `::` segment, as `a.b` keeps `b`. Rust and C++ both name
@@ -3822,7 +3841,8 @@ def _call_fact(lang: str, node: Any, source: bytes, name: str) -> dict:
     self, this and cls are the receiver key. Other receivers get `on`,
     in the receiver languages only."""
     call = {"name": name, "line": _line(node)}
-    receiver = _self_receiver(node, source)
+    # Go has no self: a method names its own receiver.
+    receiver = _self_receiver(node, source) if lang != "go" else None
     if receiver:
         call["receiver"] = receiver
     elif lang in RECEIVER_LANGUAGES:

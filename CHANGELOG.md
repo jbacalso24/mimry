@@ -2,6 +2,23 @@
 
 Notable user-facing changes are recorded here. MIMRY is pre-1.0; compatibility changes may still occur, but the supported release floor is tested before a release is tagged.
 
+## 0.10.3 - 2026-12-25
+
+### Upgrade notes
+
+- The first query after upgrading rebuilds the index, because more calls are linked now.
+- The version goes from 0.10.0 to 0.10.3, one step for each of the three fixes below. There is no 0.10.1 or 0.10.2.
+
+### Fixes
+
+- Go calls between files of the same package are linked, so `mimry callers`, `mimry impact` and the tests to run no longer miss most of them ([#709](https://github.com/jbacalso24/mimry/issues/709)).
+  Checked against the Go type checker on four open source projects, MIMRY went from finding 36-68% of the calls to 87-99%, with fewer wrong links in each.
+- `mimry callers` and `mimry impact` say how many calls by that name they could not link, and where, so a short list is not mistaken for a complete one ([#710](https://github.com/jbacalso24/mimry/issues/710)).
+  `--json` and the MCP tools return them as `unlinked`.
+- A variable set from a call gets the type that function is declared to return, so `repo = make_repo()` then `repo.find()` links to the right `find` ([#711](https://github.com/jbacalso24/mimry/issues/711)).
+  It works for Python, TypeScript, JavaScript, C#, Java and Go, through `await`, chained calls and Go's `x, err := open()`.
+- A function called where it is written, as in `defer func() { ... }()`, no longer counts as a call to the last name inside it.
+
 ## 0.10.0 - 2026-12-25
 
 ### Upgrade notes

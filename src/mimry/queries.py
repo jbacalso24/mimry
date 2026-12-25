@@ -22,6 +22,7 @@ from .constants import NON_CODE_KINDS
 from .core.artifacts import (
     INFERRED_NOTE,
     MAX_PATH_HOPS,
+    UNLINKED_SHOWN,
     ambiguity_message,
     call_lookup,
     call_relations,
@@ -39,6 +40,8 @@ from .core.artifacts import (
     shortest_path,
     split_file_line,
     surface_evidence,
+    unlinked_calls,
+    unlinked_text,
 )
 from .core.languages import EXTENSION_LANGUAGE
 from .core.resolve import BODY_KINDS, symbol_selection_key
@@ -1807,6 +1810,7 @@ def impact_payload(
         "referencing_files": [],
         "tests": [],
         "fallback": [],
+        "unlinked": [],
         "test_command": None,
         "summary": "",
     }
@@ -1913,6 +1917,8 @@ def impact_payload(
             },
         )
     targets = [definitions[key] for key in sorted(definitions)]
+    names = {t["name"]: t["path"] for t in targets if t["kind"] in ("function", "method")}
+    unlinked = [unlinked_calls(graph, name, path) for name, path in names.items()]
     callers, importers, referencing, tests = _impact_selection(
         graph, ids, picks, target_files, depth
     )
@@ -1935,6 +1941,7 @@ def impact_payload(
         referencing_files=referencing,
         tests=tests,
         fallback=fallback,
+        unlinked=[u for u in unlinked if u],
         summary=_impact_summary(label, callers, importers, referencing, tests, depth),
     )
     return payload
@@ -1942,6 +1949,24 @@ def impact_payload(
 
 def _at(path: str, line) -> str:
     return f"{path}:{line}" if line else path
+
+
+def _print_unlinked(unlinked: list[dict]) -> None:
+    """The calls that may reach a target but have no link."""
+    if not unlinked:
+        return
+    print()
+    if len(unlinked) == 1:
+        ui.detail(unlinked_text(unlinked[0]))
+        return
+    ranked = sorted(unlinked, key=lambda u: (u["count"], u["name"]))
+    shown = [f"{u['name']} ({u['count']:,})" for u in ranked[:UNLINKED_SHOWN]]
+    rest = len(ranked) - len(shown)
+    ui.detail(
+        "Calls by these names could not be linked to a definition: "
+        + ", ".join(shown)
+        + (f" and {rest} more names" if rest else "")
+    )
 
 
 def _print_impact(payload: dict) -> None:
@@ -2006,6 +2031,7 @@ def _print_impact(payload: dict) -> None:
             ],
             IMPACT_SHOWN,
         )
+    _print_unlinked(payload["unlinked"])
     if payload["importers"]:
         print()
         ui.title(f"Importing files ({len(payload['importers']):,})")

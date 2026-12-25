@@ -48,6 +48,7 @@ from .core.languages import (
     package_manifest,
 )
 from .core.languages import extract as extract_language
+from .core.receiver_types import MAX_CHAIN, named_with_a_type
 from .core.tsconfig import is_config_name, parse_tsconfig
 from .intent import CAMEL_BOUNDARY_RE, CJK_RUN_RE, STOPWORDS, TOKEN_RE, cjk_bigrams
 from .paths import cache_home, canonical_rel_path, stable_id
@@ -776,12 +777,39 @@ def _python_receiver_on(value: ast.expr) -> str:
             return "." + value.attr
         # A field of a typed name, or a module: `import a.b; a.b.f()`.
         return f"{value.value.id}.{value.attr}"
-    if isinstance(value, ast.Call) and isinstance(value.func, ast.Name):
-        if value.func.id == "super":
-            return "super"
-        if value.func.id[:1].isupper():
-            return "new " + value.func.id
-    return "?"
+    if _is_super(value):
+        return "super"
+    return _python_call_form(value) or "?"
+
+
+def _python_call_form(value: ast.expr, depth: int = 0) -> str | None:
+    """`new T` for `T(...)`. For another call `f()` or `x.f()`, that
+    form, which stands for what the function returns."""
+    if isinstance(value, ast.Await):
+        value = value.value
+    constructed = _python_constructed_type(value)
+    if constructed:
+        return "new " + constructed
+    if not isinstance(value, ast.Call) or depth >= MAX_CHAIN:
+        return None
+    if isinstance(value.func, ast.Name):
+        return f"{value.func.id}()"
+    if not isinstance(value.func, ast.Attribute):
+        return None
+    on = value.func.value
+    if isinstance(on, (ast.Call, ast.Await)):
+        receiver = "super" if _is_super(on) else _python_call_form(on, depth + 1)
+    elif isinstance(on, ast.Name) and on.id in ("self", "cls"):
+        receiver = "this"
+    else:
+        receiver = _python_receiver_on(on)
+    return f"{receiver}.{value.func.attr}()" if receiver and receiver != "?" else None
+
+
+def _is_super(node: ast.expr) -> bool:
+    return (
+        isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "super"
+    )
 
 
 def _python_name_of(node: ast.expr) -> str | None:
@@ -915,14 +943,29 @@ def _python_types(tree: ast.Module) -> list[dict]:
         elif isinstance(node, ast.AnnAssign):
             assigned(node.target, _python_type_name(node.annotation), fn, klass)
         elif isinstance(node, ast.Assign) and not _is_none_literal(node.value):
-            type_name = _python_constructed_type(node.value)
+            type_name = (_python_call_form(node.value) or "").removeprefix("new ")
             if isinstance(node.value, ast.Name):
                 type_name = params.get(node.value.id)
             for target in node.targets:
                 assigned(target, type_name, fn, klass)
         stack.extend((child, fn, klass, params) for child in ast.iter_child_nodes(node))
-    typed = {record["name"] for record in types if record["type"]}
-    return [record for record in types if record["name"] in typed]
+    return named_with_a_type(types)
+
+
+def _python_returns(tree: ast.Module) -> list[dict]:
+    """The class each function is annotated to return, "" for none."""
+    return named_with_a_type(
+        [
+            {
+                "name": node.name,
+                "type": _python_type_name(node.returns) or "",
+                "line_start": node.lineno,
+                "line_end": node.end_lineno,
+            }
+            for node in ast.walk(tree)
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+        ]
+    )
 
 
 def _python_is_abstract(node: ast.ClassDef) -> bool:
@@ -1324,6 +1367,7 @@ def adapt(
                 if isinstance(node, ast.ClassDef) and _python_is_abstract(node):
                     references.setdefault("abstract", []).append(node.name)
             references["types"] = _python_types(tree)
+            references["returns"] = _python_returns(tree)
         except (SyntaxError, RecursionError, MemoryError) as e:
             # The last two: Python's own parser on a very deep nesting.
             f = file_record(

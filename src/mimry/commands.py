@@ -29,6 +29,7 @@ from .core.artifacts import (
     ambiguity_message,
     load_graph,
     report_path,
+    unlinked_text,
 )
 from .core.documents import document_reports
 from .core.export import export_cypher, export_graphml, export_html, export_obsidian
@@ -1107,6 +1108,8 @@ def _print_calls(a, relation: str) -> int:
                 f"No static callees of {name} found. Calls through imports MIMRY could not"
                 " resolve, and dynamic calls, are not tracked."
             )
+        if payload.get("unlinked"):
+            ui.detail(unlinked_text(payload["unlinked"]))
         return 0
     noun = "caller" if relation == "callers" else "callee"
     within = f" within {a.depth} calls" if a.depth > 1 else ""
@@ -1119,6 +1122,8 @@ def _print_calls(a, relation: str) -> int:
         ui.detail(path)
         ui.table([_call_row(r, a.depth) for r in group], indent=4)
     print()
+    if payload.get("unlinked"):
+        ui.detail(unlinked_text(payload["unlinked"]))
     ui.detail(ui.faint(payload["note"]))
     return 0
 

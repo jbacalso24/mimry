@@ -1,0 +1,33 @@
+name: Retry missing runner
+
+# GitHub sometimes has no macOS machine free and cancels the job before
+# its first step, which marks a good commit as failed. This runs only
+# those jobs again. A run with a real failure is left as it is.
+on:
+  workflow_run:
+    workflows: [CI, Release gate]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.conclusion != 'success' &&
+      github.event.workflow_run.run_attempt < 6
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run the jobs that never started again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          bad=$(gh api "repos/$GH_REPO/actions/runs/$RUN/jobs?per_page=100" --jq '
+            [.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")]
+            | if length == 0 then "none"
+              elif all(.conclusion == "cancelled" and (.steps | length) == 0) then "no-runner"
+              else "failed" end')
+          echo "$bad"
+          if [ "$bad" = no-runner ]; then gh run rerun "$RUN" --failed; fi

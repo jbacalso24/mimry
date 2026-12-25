@@ -829,7 +829,8 @@ def test_go_typed_field_param_and_local(tmp_path, monkeypatch):
             ),
         },
     )
-    expected = {("app/repo.go", "Find", "INFERRED", "type")}
+    # A type of the caller's own package is certain.
+    expected = {("app/repo.go", "Find", "EXTRACTED", "type")}
     assert _calls(graph, "Load") == expected
     assert _calls(graph, "ByParam") == expected
     assert _calls(graph, "ByLocal") == expected
@@ -847,7 +848,7 @@ def test_go_method_declared_in_another_file_of_the_package(tmp_path, monkeypatch
             ),
         },
     )
-    assert _calls(graph, "Run") == {("app/base.go", "Save", "INFERRED", "type")}
+    assert _calls(graph, "Run") == {("app/base.go", "Save", "EXTRACTED", "type")}
 
 
 def test_go_interface_links_its_implementers(tmp_path, monkeypatch):
@@ -1190,13 +1191,13 @@ def test_facts_ts_receiver_forms():
         "}\n",
         "typescript",
     )
-    # makeIt() is a bare call, so it has no receiver form.
+    # makeIt() is a bare call, so it has no receiver form itself.
     assert [c["on"] for c in result["calls"] if "on" in c] == [
         "repo",
         "repo",
         "new Repo",
         "super",
-        "?",
+        "makeIt()",
         "thing",
     ]
 
@@ -1263,6 +1264,7 @@ def test_facts_python_annotations_unwrap_or_drop():
         "b": ("Opt", False),
         "c": ("Repo", False),
         "h": ("Made", False),
+        "i": ("lower()", False),
     }
 
 
@@ -1563,3 +1565,436 @@ def test_go_package_name_tells_two_types_apart(tmp_path, monkeypatch):
     assert _names(_calls(graph, "two")) == {("ext/ext.go", "Close")}
     assert _calls(graph, "std") == set()
     assert _names(_calls(graph, "root")) == {("disk.go", "Remove")}
+
+
+# Go packages (#709) ---------------------------------------------------
+
+GO_ENGINE = """package store
+
+type Engine struct{}
+
+func (e *Engine) Load() int {
+	return 1
+}
+
+func NewEngine() *Engine {
+	return &Engine{}
+}
+"""
+
+
+def test_go_calls_between_files_of_one_package(tmp_path, monkeypatch):
+    graph = _index(
+        tmp_path,
+        monkeypatch,
+        {
+            "go.mod": "module example.com/shop\n",
+            "store/engine.go": GO_ENGINE,
+            "store/run.go": "package store\n\nfunc Run() {\n\tNewEngine()\n}\n",
+            "store/engine_test.go": (
+                "package store\n\nfunc TestEngine() {\n\tNewEngine()\n\thelper()\n}\n"
+            ),
+            "store/helper_test.go": "package store\n\nfunc helper() {}\n",
+            # The same names in another package are out of reach.
+            "other/other.go": "package other\n\nfunc NewEngine() {}\n\nfunc helper() {}\n",
+        },
+    )
+    engine = ("store/engine.go", "NewEngine", "EXTRACTED", "scope")
+    assert _calls(graph, "Run") == {engine}
+    assert _calls(graph, "TestEngine") == {
+        engine,
+        ("store/helper_test.go", "helper", "EXTRACTED", "scope"),
+    }
+
+
+def test_go_code_never_reaches_a_test_file(tmp_path, monkeypatch):
+    graph = _index(
+        tmp_path,
+        monkeypatch,
+        {
+            "store/engine.go": (
+                "package store\n\ntype Store interface {\n\tLoad() int\n}\n\n"
+                "func Run(s Store, e *Engine) {\n\thelper()\n\ts.Load()\n\te.Reset()\n}\n\n"
+                "type Engine struct{}\n\nfunc (e *Engine) Load() int {\n\treturn 1\n}\n"
+            ),
+            "store/fake_test.go": (
+                "package store\n\nfunc helper() {}\n\ntype fake struct{}\n\n"
+                "func (f *fake) Load() int {\n\treturn 2\n}\n\n"
+                "func (e *Engine) Reset() {}\n\n"
+                "func TestReset(e *Engine) {\n\te.Reset()\n}\n"
+            ),
+        },
+    )
+    assert _names(_calls(graph, "Run")) == {("store/engine.go", "Load")}
+    assert _names(_calls(graph, "TestReset")) == {("store/fake_test.go", "Reset")}
+
+
+def test_go_external_test_package_needs_its_import(tmp_path, monkeypatch):
+    graph = _index(
+        tmp_path,
+        monkeypatch,
+        {
+            "go.mod": "module example.com/shop\n",
+            "store/engine.go": GO_ENGINE,
+            "store/engine_test.go": (
+                "package store_test\n\n"
+                'import "example.com/shop/store"\n\n'
+                "func TestBare() {\n\tNewEngine()\n}\n\n"
+                "func TestQualified() {\n\te := store.NewEngine()\n\te.Load()\n}\n"
+            ),
+        },
+    )
+    assert _calls(graph, "TestBare") == set()
+    assert _calls(graph, "TestQualified") == {
+        ("store/engine.go", "NewEngine", "EXTRACTED", "import"),
+        ("store/engine.go", "Load", "INFERRED", "type"),
+    }
+
+
+def test_go_bare_call_never_reaches_an_import_or_a_method(tmp_path, monkeypatch):
+    graph = _index(
+        tmp_path,
+        monkeypatch,
+        {
+            "go.mod": "module example.com/shop\n",
+            "store/engine.go": GO_ENGINE,
+            "app/run.go": (
+                "package app\n\n"
+                'import "example.com/shop/store"\n\n'
+                "type App struct{}\n\nfunc (a *App) Close() {}\n\n"
+                "func Run(Close func()) {\n\tNewEngine()\n\tClose()\n\tstore.NewEngine()\n}\n"
+            ),
+        },
+    )
+    assert _calls(graph, "Run") == {("store/engine.go", "NewEngine", "EXTRACTED", "import")}
+
+
+def test_go_import_paths_and_dot_imports_name_their_own_package(tmp_path, monkeypatch):
+    graph = _index(
+        tmp_path,
+        monkeypatch,
+        {
+            "go.mod": "module example.com/shop\n",
+            "shop.go": "package shop\n\nfunc Error() {}\n\nfunc New() {}\n",
+            "kit/kit.go": "package kit\n\nfunc Wait() {}\n",
+            "shop_test.go": (
+                "package shop_test\n\n"
+                'import (\n\t"example.com/other/require"\n\t"example.com/shop"\n)\n\n'
+                "func TestLibrary() {\n\trequire.Error()\n}\n\n"
+                "func TestRoot() {\n\tshop.New()\n}\n"
+            ),
+            "dots_test.go": (
+                "package shop_test\n\n"
+                'import (\n\t. "example.com/shop"\n\t. "example.com/shop/kit"\n)\n\n'
+                "func TestDots() {\n\tNew()\n\tWait()\n}\n"
+            ),
+        },
+    )
+    assert _calls(graph, "TestLibrary") == set()
+    new = ("shop.go", "New", "EXTRACTED", "import")
+    assert _calls(graph, "TestRoot") == {new}
+    assert _calls(graph, "TestDots") == {new, ("kit/kit.go", "Wait", "EXTRACTED", "import")}
+
+
+def test_a_function_called_in_place_is_not_a_call_to_the_last_name_in_it():
+    from mimry.core.languages import extract
+
+    go = extract("a.go", "package a\n\nfunc F() {\n\tdefer func() {\n\t\tt.Fatal()\n\t}()\n}\n")
+    assert [(c["name"], c.get("on")) for c in go["calls"]] == [("Fatal", "t")]
+    js = extract("a.js", "(function () {\n  bar.baz();\n})();\n(() => qux())();\n")
+    assert [(c["name"], c.get("on")) for c in js["calls"]] == [("baz", "bar"), ("qux", None)]
+
+
+def test_go_function_per_platform_is_left_unlinked_and_counted(tmp_path, monkeypatch):
+    graph = _index(
+        tmp_path,
+        monkeypatch,
+        {
+            "p/a_linux.go": "package p\n\nfunc open() {}\n",
+            "p/a_windows.go": "package p\n\nfunc open() {}\n",
+            "p/run.go": "package p\n\nfunc Run() {\n\topen()\n}\n",
+        },
+    )
+    assert _calls(graph, "Run") == set()
+    assert graph["unlinked_calls"] == {"open": {"p/run.go": [4]}}
+
+
+# Declared return types (#711) -----------------------------------------
+
+
+def test_go_return_types_link_locals_and_chains(tmp_path, monkeypatch):
+    graph = _index(
+        tmp_path,
+        monkeypatch,
+        {
+            "go.mod": "module example.com/shop\n",
+            "store/engine.go": GO_ENGINE
+            + (
+                "\nfunc Open(p string) (*Engine, error) {\n\treturn nil, nil\n}\n"
+                "\nfunc (e *Engine) Clone() *Engine {\n\treturn e\n}\n"
+            ),
+            "store/other.go": (
+                "package store\n\ntype Other struct{}\n\nfunc (o *Other) Load() {}\n"
+            ),
+            "app/run.go": (
+                "package app\n\n"
+                'import (\n\t"os"\n\n\t"example.com/shop/store"\n)\n\n'
+                'func Pair() {\n\te, err := store.Open("a")\n\te.Load()\n\terr.Error()\n}\n\n'
+                "func Chain() {\n\tstore.NewEngine().Clone().Load()\n}\n\n"
+                "func Var() {\n\tvar e = store.NewEngine()\n\te.Load()\n}\n\n"
+                'func Library() {\n\tf, _ := os.Open("a")\n\tf.Load()\n}\n'
+            ),
+        },
+    )
+    load = ("store/engine.go", "Load", "INFERRED", "type")
+    for caller in ("Pair", "Chain", "Var"):
+        assert load in _calls(graph, caller)
+        assert ("store/other.go", "Load") not in _names(_calls(graph, caller))
+    # os is a library, so its file is no Engine and no unlinked call.
+    assert _calls(graph, "Library") == set()
+    assert "Load" not in graph["unlinked_calls"]
+
+
+def test_python_return_annotations_link_locals_fields_and_chains(tmp_path, monkeypatch):
+    graph = _index(
+        tmp_path,
+        monkeypatch,
+        {
+            "app/__init__.py": "",
+            "app/repo.py": PY_REPO
+            + (
+                "\n\ndef make_repo() -> OrderRepo:\n    return OrderRepo()\n"
+                "\n\nasync def open_repo() -> OrderRepo | None:\n    return None\n"
+                "\n\ndef untyped():\n    return OrderRepo()\n"
+            ),
+            "app/cache.py": PY_CACHE,
+            "app/use.py": (
+                "from app.cache import Cache\n"
+                "from app.repo import make_repo, open_repo, untyped\n\n\n"
+                "class Service:\n"
+                "    def __init__(self):\n"
+                "        self.repo = make_repo()\n\n"
+                "    def field(self, key):\n"
+                "        return self.repo.find(key)\n\n"
+                "    def get(self) -> Cache:\n"
+                "        return Cache()\n\n"
+                "    def own(self, key):\n"
+                "        cache = self.get()\n"
+                "        return cache.find(key)\n\n\n"
+                "def local(key):\n    repo = make_repo()\n    return repo.find(key)\n\n\n"
+                "def chain(key):\n    return make_repo().save(key)\n\n\n"
+                "async def awaited(key):\n"
+                "    repo = await open_repo()\n    return repo.find(key)\n"
+                "\n\ndef unknown(key):\n    repo = untyped()\n    return repo.find(key)\n"
+            ),
+        },
+    )
+    find = ("app/repo.py", "find", "INFERRED", "type")
+    for caller in ("field", "local", "awaited"):
+        assert find in _calls(graph, caller)
+        assert ("app/cache.py", "find") not in _names(_calls(graph, caller))
+    assert ("app/repo.py", "save", "INFERRED", "type") in _calls(graph, "chain")
+    assert ("app/cache.py", "find", "INFERRED", "type") in _calls(graph, "own")
+    assert "find" not in {name for _, name, _, by in _calls(graph, "unknown") if by == "type"}
+
+
+def test_a_written_type_counts_before_an_assigned_call(tmp_path, monkeypatch):
+    graph = _index(
+        tmp_path,
+        monkeypatch,
+        {
+            "app/__init__.py": "",
+            "app/repo.py": PY_REPO,
+            "app/cache.py": PY_CACHE,
+            "app/use.py": (
+                "from app.repo import OrderRepo\n\n\n"
+                "class Request:\n"
+                "    repo: OrderRepo | None\n\n"
+                "    def load(self, parser):\n"
+                "        self.repo = parser.parse()\n\n"
+                "    def run(self, key):\n"
+                "        return self.repo.find(key)\n"
+            ),
+        },
+    )
+    assert _names(_calls(graph, "run")) == {("app/repo.py", "find")}
+
+
+def test_ts_return_types_link_locals_arrows_and_promises(tmp_path, monkeypatch):
+    graph = _index(
+        tmp_path,
+        monkeypatch,
+        {
+            "src/repo.ts": (
+                "export class Repo {\n  find(k: string): string {\n    return k;\n  }\n}\n"
+                "export function makeRepo(): Repo {\n  return new Repo();\n}\n"
+                "export const arrowRepo = (): Repo => new Repo();\n"
+                "export async function openRepo(): Promise<Repo> {\n  return new Repo();\n}\n"
+            ),
+            "src/cache.ts": (
+                "export class Cache {\n  find(k: string): string {\n    return k;\n  }\n}\n"
+            ),
+            "src/use.ts": (
+                'import { Cache } from "./cache";\n'
+                'import { arrowRepo, makeRepo, openRepo } from "./repo";\n'
+                "export function local(k: string) {\n  const r = makeRepo();\n  r.find(k);\n}\n"
+                "export function arrow(k: string) {\n  const r = arrowRepo();\n  r.find(k);\n}\n"
+                "export async function awaited(k: string) {\n"
+                "  const r = await openRepo();\n  r.find(k);\n}\n"
+                "export function chain(k: string) {\n  makeRepo().find(k);\n}\n"
+                "export class Service {\n  repo = makeRepo();\n"
+                "  cache(): Cache {\n    return new Cache();\n  }\n"
+                "  field(k: string) {\n    this.repo.find(k);\n  }\n"
+                "  own(k: string) {\n    const c = this.cache();\n    c.find(k);\n  }\n}\n"
+            ),
+        },
+    )
+    for caller in ("local", "arrow", "awaited", "chain", "field"):
+        calls = {c for c in _calls(graph, caller) if c[1] == "find"}
+        assert calls == {("src/repo.ts", "find", "INFERRED", "type")}, caller
+    assert ("src/cache.ts", "find", "INFERRED", "type") in _calls(graph, "own")
+
+
+def test_csharp_and_java_return_types_link_var_and_chains(tmp_path, monkeypatch):
+    graph = _index(
+        tmp_path,
+        monkeypatch,
+        {
+            "cs/Repo.cs": (
+                "class Repo {\n  public string Find(string k) { return k; }\n}\n"
+                "class Cache {\n  public string Find(string k) { return k; }\n}\n"
+            ),
+            "cs/Use.cs": (
+                "class Use {\n  Repo Make() { return new Repo(); }\n"
+                "  async Task<Repo> Open() { return new Repo(); }\n"
+                "  void CsVar(string k) {\n    var r = Make();\n    r.Find(k);\n  }\n"
+                "  async void CsAwait(string k) {\n    var r = await this.Open();\n"
+                "    r.Find(k);\n  }\n}\n"
+            ),
+            "java/Store.java": ("class Store {\n  String find(String k) { return k; }\n}\n"),
+            "java/Memo.java": "class Memo {\n  String find(String k) { return k; }\n}\n",
+            "java/Main.java": (
+                "class Main {\n  static Store make() { return new Store(); }\n"
+                "  void javaVar(String k) {\n    var s = make();\n    s.find(k);\n  }\n"
+                "  void javaChain(String k) {\n    Main.make().find(k);\n  }\n}\n"
+            ),
+        },
+    )
+    for caller in ("CsVar", "CsAwait"):
+        found = {c for c in _calls(graph, caller) if c[1] == "Find"}
+        assert found == {("cs/Repo.cs", "Find", "INFERRED", "type")}, caller
+        assert _cs_target_line(graph, caller) == 2
+    for caller in ("javaVar", "javaChain"):
+        found = {c for c in _calls(graph, caller) if c[1] == "find"}
+        assert found == {("java/Store.java", "find", "INFERRED", "type")}, caller
+
+
+def _cs_target_line(graph: dict, caller: str) -> int:
+    nodes = {n["id"]: n for n in graph["nodes"]}
+    return next(
+        nodes[e["target"]]["line"]
+        for e in graph["edges"]
+        if e.get("relation") == "calls"
+        and nodes[e["source"]]["label"] == caller
+        and nodes[e["target"]]["label"] == "Find"
+    )
+
+
+def test_a_name_set_from_itself_and_a_long_run_stay_unknown():
+    from mimry.core.resolve import resolve_calls
+
+    lines = ["x = x.next()"] + [f"v{i + 1} = v{i}.next()" for i in range(3000)]
+    types = [
+        {
+            "name": line.split(" = ")[0],
+            "type": line.split(" = ")[1],
+            "line_start": 1,
+            "line_end": 4000,
+            "field": False,
+        }
+        for line in lines
+    ]
+    calls = [{"name": "go", "line": 5, "on": "x"}, {"name": "go", "line": 6, "on": "v3000"}]
+    symbols = {"a.py": [{"name": "f", "kind": "function", "line_start": 1, "line_end": 9}]}
+    assert resolve_calls({"a.py": calls}, symbols, [], declared={"types": {"a.py": types}}) == []
+
+
+# Calls that could not be linked (#710) --------------------------------
+
+PY_STORES = """class Orders:
+    def fetch(self, key):
+        return key
+
+
+class Users:
+    def fetch(self, key):
+        return key
+"""
+
+PY_FETCHERS = """from stores import Orders
+
+
+def typed(orders: Orders):
+    return orders.fetch(1)
+
+
+def untyped(source):
+    return source.fetch(2)
+
+
+def also_untyped(source):
+    return source.fetch(3)
+"""
+
+
+def test_callers_and_impact_say_what_could_not_be_linked(tmp_path, monkeypatch, capsys):
+    from mimry.cli import main
+
+    _index(tmp_path, monkeypatch, {"stores.py": PY_STORES, "app.py": PY_FETCHERS})
+    root = str(tmp_path / "repo")
+    capsys.readouterr()
+
+    def run(*args: str) -> str:
+        main(["--root", root, *args])
+        return capsys.readouterr().out
+
+    text = '2 other calls to "fetch" could not be linked to a definition: app.py:9, app.py:13'
+    assert text in " ".join(run("callers", "fetch", "--line", "2").split())
+    # Users.fetch has no linked caller, and the answer still says so.
+    none_found = " ".join(run("callers", "fetch", "--line", "7").split())
+    assert "No static callers" in none_found and text in none_found
+    assert text in " ".join(run("impact", "fetch", "--line", "2").split())
+
+    expected = {
+        "name": "fetch",
+        "count": 2,
+        "calls": [{"path": "app.py", "line": 9}, {"path": "app.py", "line": 13}],
+    }
+    assert json.loads(run("callers", "fetch", "--line", "2", "--json"))["unlinked"] == expected
+    assert json.loads(run("impact", "fetch", "--line", "2", "--json"))["unlinked"] == [expected]
+    # Left out when every call is accounted for.
+    assert "unlinked" not in json.loads(run("callers", "typed", "--json"))
+    assert json.loads(run("impact", "typed", "--json"))["unlinked"] == []
+
+
+def test_a_common_name_gives_only_its_count():
+    from mimry.core.artifacts import unlinked_calls, unlinked_text
+
+    graph = {
+        "unlinked_calls": {
+            "get": {"a.py": list(range(1, 1500)), "b.ts": [4]},
+            "one": {"a.py": [3]},
+            "some": {"a.py": [1, 2, 3, 4, 5, 6, 7]},
+        }
+    }
+    many = unlinked_calls(graph, "get", "c.py")
+    assert many == {"name": "get", "count": 1499, "calls": []}
+    assert unlinked_text(many) == (
+        '1,499 other calls to "get" could not be linked to a definition.'
+        " Search for them before treating this as every caller."
+    )
+    assert unlinked_text(unlinked_calls(graph, "one", "c.py")).startswith("1 other call to")
+    assert unlinked_text(unlinked_calls(graph, "some", "c.py")).endswith("a.py:5 and 2 more")
+    # TypeScript and JavaScript call each other; Python does not.
+    assert unlinked_calls(graph, "get", "c.js")["count"] == 1
+    assert unlinked_calls(graph, "absent", "c.py") is None
