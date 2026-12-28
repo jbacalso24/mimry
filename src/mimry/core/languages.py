@@ -45,6 +45,7 @@ EXTENSION_LANGUAGE = {
     ".go": "go",
     ".rs": "rust",
     ".cs": "csharp",
+    ".vb": "vb",
     ".java": "java",
     ".php": "php",
     ".c": "c",
@@ -116,6 +117,9 @@ EXTENSION_LANGUAGE = {
     ".tf": "hcl",
     ".tfvars": "hcl",
     ".hcl": "hcl",
+    ".proto": "proto",
+    ".graphql": "graphql",
+    ".gql": "graphql",
 }
 
 # Display name for each EXTENSION_LANGUAGE value.
@@ -129,6 +133,7 @@ LANGUAGE_LABELS: dict[str, str] = {
     "go": "Go",
     "rust": "Rust",
     "csharp": "C#",
+    "vb": "VB.NET",
     "java": "Java",
     "php": "PHP",
     "c": "C",
@@ -164,6 +169,8 @@ LANGUAGE_LABELS: dict[str, str] = {
     "toml": "TOML",
     "xml": "XML",
     "hcl": "Terraform (HCL)",
+    "proto": "Protocol Buffers",
+    "graphql": "GraphQL",
     # Symbol-only languages, with no extension entry.
     "markdown": "Markdown",
     "sql": "SQL",
@@ -260,6 +267,46 @@ NODE_TYPES = {
         "imports": frozenset(["using_directive"]),
         "calls": frozenset(["invocation_expression"]),
         "bases": frozenset(["base_list"]),
+    },
+    "vb": {
+        # Inherits and Implements are read from the text (_vb_bases),
+        # because the grammar reads those lines as errors.
+        "definitions": frozenset(
+            [
+                "class_block",
+                "module_block",
+                "structure_block",
+                "interface_block",
+                "enum_block",
+                "method_declaration",
+                "constructor_declaration",
+                "property_declaration",
+            ]
+        ),
+        "imports": frozenset(["imports_statement"]),
+        "calls": frozenset(["invocation"]),
+    },
+    "proto": {
+        "definitions": frozenset(["service", "rpc", "message", "enum"]),
+        "imports": frozenset(["import"]),
+        "calls": frozenset(),
+    },
+    "graphql": {
+        # Only operation roots' fields count (_graphql_root_field_name).
+        "definitions": frozenset(
+            [
+                "object_type_definition",
+                "object_type_extension",
+                "input_object_type_definition",
+                "interface_type_definition",
+                "union_type_definition",
+                "enum_type_definition",
+                "scalar_type_definition",
+                "field_definition",
+            ]
+        ),
+        "imports": frozenset(),
+        "calls": frozenset(),
     },
     "java": {
         # Constructors are declared separately from methods; without
@@ -754,6 +801,22 @@ _LANGUAGE_KINDS = {
     ("scss", "keyframes_statement"): "type",
     ("scss", "mixin_statement"): "function",
     ("scss", "function_statement"): "function",
+    # "constructor" contains "struct", so the rule below says class.
+    ("vb", "constructor_declaration"): "function",
+    ("vb", "module_block"): "class",
+    ("vb", "interface_block"): "interface",
+    ("vb", "enum_block"): "enum",
+    ("vb", "property_declaration"): "variable",
+    ("proto", "service"): "interface",
+    ("proto", "message"): "class",
+    ("proto", "enum"): "enum",
+    ("graphql", "object_type_definition"): "type",
+    ("graphql", "object_type_extension"): "type",
+    ("graphql", "input_object_type_definition"): "type",
+    ("graphql", "interface_type_definition"): "interface",
+    ("graphql", "union_type_definition"): "type",
+    ("graphql", "enum_type_definition"): "enum",
+    ("graphql", "scalar_type_definition"): "type",
 }
 
 
@@ -1049,6 +1112,12 @@ def _definition_name(language: str, node: Any, source: bytes) -> str | None:
         return _fortran_definition_name(node, source)
     if language == "pascal":
         return _pascal_definition_name(node, source)
+    if language == "vb" and node.type == "constructor_declaration":
+        # `Sub New` has no name of its own; like a C# constructor, it is
+        # named for its type.
+        return _first_identifier(node.parent, source) if node.parent is not None else None
+    if language == "graphql" and node.type == "field_definition":
+        return _graphql_root_field_name(node, source)
 
     try:
         named = node.child_by_field_name("name")
@@ -1134,6 +1203,16 @@ def _is_exported(node: Any, language: str, source: str) -> bool:
     # member was quadratic.
     if language == "csharp":
         return b"public" in source[node.start_byte : node.end_byte]
+
+    # VB keywords are case-insensitive, and only the declaration's own
+    # modifiers count, not the body.
+    if language == "vb":
+        return any(
+            _text(source, modifier).lower() == "public"
+            for child in _children(node)
+            if child.type == "modifiers"
+            for modifier in _children(child)
+        )
 
     # Python: no exported concept in this context
     return False
@@ -2861,7 +2940,62 @@ def _extract_embedded(path: Path, lang: str, source: str) -> dict:
     }
 
 
+_VB_BASE_LINE = re.compile(rb"(?:Inherits|Implements)\s+(.*)", re.IGNORECASE)
+_VB_TYPE_BLOCKS = frozenset(("class_block", "structure_block", "interface_block"))
+
+
+def _vb_bases(node: Any, source: bytes) -> list[str]:
+    """Base types from a VB type's Inherits and Implements lines.
+
+    They follow the type line and come before any member, so the scan
+    stops at the first other line. It reads text, not the tree, because
+    the grammar reads these lines as errors.
+    """
+    names: list[str] = []
+    body = source[node.start_byte : node.end_byte]
+    pos = body.find(b"\n") + 1
+    while 0 < pos < len(body):
+        end = body.find(b"\n", pos)
+        end = len(body) if end < 0 else end
+        line = body[pos:end].strip()
+        pos = end + 1
+        if not line or line.startswith(b"'"):
+            continue
+        match = _VB_BASE_LINE.fullmatch(line)
+        if match is None:
+            break
+        for part in match.group(1).split(b","):
+            # Generic arguments (`IList(Of T)`) are not in the name.
+            name = part.split(b"(")[0].strip().decode("utf-8", "replace")
+            if name:
+                names.append(name)
+    return names
+
+
+def _vb_import(node: Any, source: bytes) -> str | None:
+    """The namespace an Imports line names. With an alias (`Imports A =
+    B.C`) the namespace is the right-hand side, the last one.
+    """
+    names = [child for child in _children(node) if child.type == "namespace_name"]
+    return "".join(_text(source, names[-1]).split()) if names else None
+
+
+def _graphql_root_field_name(node: Any, source: bytes) -> str | None:
+    """A field of an operation root (Query, Mutation, Subscription). The
+    fields of every other type are not symbols.
+    """
+    owner = node.parent.parent if node.parent is not None else None
+    if owner is None or owner.type not in ("object_type_definition", "object_type_extension"):
+        return None
+    if _first_identifier(owner, source) not in _GRAPHQL_ROOT_TYPES:
+        return None
+    return _first_identifier(node, source)
+
+
+_GRAPHQL_ROOT_TYPES = frozenset(("Query", "Mutation", "Subscription"))
+
 _IMPORT_READERS = {
+    "vb": _vb_import,
     "rust": _rust_import,
     "php": _php_import,
     "ruby": _ruby_require,
@@ -3284,6 +3418,11 @@ _DATA_EXTRACTORS = {
     "hcl": extract_hcl,
 }
 
+
+# Grammars that recover from a syntax error and keep the nodes around
+# it. VB's grammar reads Inherits lines as errors, so a VB class with a
+# base type is an error tree.
+_RECOVERING_LANGUAGES = _STYLE_LANGUAGES | frozenset(("vb", "proto", "graphql"))
 
 # Languages that parse the whole file at once, not as a node walk.
 _WHOLE_FILE_LANGUAGES = _EMBEDDED_LANGUAGES | DATA_LANGUAGES | {"sql", "groovy"}
@@ -3781,12 +3920,8 @@ def extract(path: str | Path, source: str, language: str | None = None) -> dict:
                             bases = _heritage_names(lang, child, source)
                             for base in bases:
                                 inherits.append({"type": name, "base": base, "line": line})
-                    if lang == "powershell" and kind == "class_statement":
-                        for base in _powershell_bases(node, source):
-                            inherits.append({"type": name, "base": base, "line": line})
-                    if lang == "objc" and kind == "class_interface":
-                        for base in _objc_bases(node, source):
-                            inherits.append({"type": name, "base": base, "line": line})
+                    for base in _clause_bases(lang, kind, node, source):
+                        inherits.append({"type": name, "base": base, "line": line})
 
         # Imports
         if category in (None, "imports") and kind in node_types["imports"]:
@@ -3819,7 +3954,7 @@ def extract(path: str | Path, source: str, language: str | None = None) -> dict:
     # newer syntax such as @container queries and media ranges.
     if (
         root_node.has_error
-        and lang not in _STYLE_LANGUAGES
+        and lang not in _RECOVERING_LANGUAGES
         and not _only_pascal_in_clauses(lang, root_node, source)
     ):
         return {
@@ -3840,6 +3975,17 @@ def extract(path: str | Path, source: str, language: str | None = None) -> dict:
     if lang in RECEIVER_LANGUAGES:
         result["receivers"] = declared_types(lang, root_node, source)
     return result
+
+
+def _clause_bases(lang: str, kind: str, node: Any, source: bytes) -> list[str]:
+    """Base types named outside the grammar's bases node."""
+    if lang == "powershell" and kind == "class_statement":
+        return _powershell_bases(node, source)
+    if lang == "objc" and kind == "class_interface":
+        return _objc_bases(node, source)
+    if lang == "vb" and kind in _VB_TYPE_BLOCKS:
+        return _vb_bases(node, source)
+    return []
 
 
 def _call_fact(lang: str, node: Any, source: bytes, name: str) -> dict:
