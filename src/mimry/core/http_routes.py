@@ -327,7 +327,8 @@ def _js_call(node, source: bytes, name: str, args: list, line: int) -> list[dict
         given = options.get("method", options.get("type"))
         if given is not None:
             method = _url(source, given)
-            method = method if method.lower() in VERBS else ""
+            # Only known at run time: any method, never assumed.
+            method = method if method.lower() in VERBS else "*"
         elif name == "fetch" and (len(args) == 1 or last.type == "object"):
             method = "get"
     return _request(method, _url(source, url), line)

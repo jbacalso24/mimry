@@ -188,6 +188,17 @@ def test_vue_components_send_requests(links):
     assert links(files) == {"OrderPage -> read_order"}
 
 
+def test_a_request_with_no_method_is_a_get(links):
+    routes = "export async function GET() {}\nexport async function POST() {}\n"
+    client = """export function useOrders() { return useSWR("/api/orders", fetcher); }
+export function save(isNew) {
+  return fetch("/api/orders", { method: isNew ? "POST" : "PUT" });
+}
+"""
+    files = {"app/api/orders/route.ts": routes, "web/orders.ts": client}
+    assert links(files) == {"useOrders -> GET"}
+
+
 def test_two_routes_that_fit_equally_give_no_link(links):
     route = "from fastapi import APIRouter\nrouter = APIRouter()\n\n\n"
     files = {
@@ -210,6 +221,7 @@ def test_what_is_not_a_request_or_a_route_gives_no_link(links):
         "web/go.ts": client,
         "tests/fake.py": "@app.get('/ghost/only')\ndef ghost():\n    pass\n",
         "web/ghost.ts": "export function boo() { return fetch('/ghost/only'); }\n",
+        "tests/test_other.py": "def test_x(client):\n    client.get('/ghost/only')\n",
     }
     assert links(files) == set()
 

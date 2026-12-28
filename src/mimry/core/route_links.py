@@ -106,10 +106,13 @@ def _best_match(path: str, request: dict, index: dict) -> tuple[str, dict] | Non
     scored = []
     for after in range(len(wanted)):
         for route_file, route, parts in index.get((wanted[-1 - after], after), ()):
-            if request["method"] and route["method"] not in ("", request["method"]):
+            if request["method"] not in ("", "*") and route["method"] not in (
+                "",
+                request["method"],
+            ):
                 continue
-            # A fake server in a test answers only the tests.
-            if is_test_file(route_file) and not is_test_file(path):
+            # A server set up in a test answers only that test.
+            if route_file != path and is_test_file(route_file):
                 continue
             fixed = _fit(wanted, parts)
             if fixed:
@@ -118,6 +121,10 @@ def _best_match(path: str, request: dict, index: dict) -> tuple[str, dict] | Non
     if not scored:
         return None
     best = max(score for score, _, _ in scored)
+    if not request["method"]:
+        # No method given: a GET, when the path answers one.
+        gets = [row for row in scored if row[0] == best and row[2]["method"] == "GET"]
+        scored = gets or scored
     top = {
         (route_file, route["line"], route["handler"]): (route_file, route)
         for score, route_file, route in scored
