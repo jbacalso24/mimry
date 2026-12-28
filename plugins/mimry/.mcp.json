@@ -4,7 +4,7 @@
       "command": "uvx",
       "args": [
         "--from",
-        "mimry==0.11.0",
+        "mimry==0.11.1",
         "mimry-mcp"
       ]
     }

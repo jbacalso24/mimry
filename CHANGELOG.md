@@ -2,6 +2,17 @@
 
 Notable user-facing changes are recorded here. MIMRY is pre-1.0; compatibility changes may still occur, but the supported release floor is tested before a release is tagged.
 
+## 0.11.1 - 2026-12-28
+
+### Upgrade notes
+
+- The first query after upgrading rebuilds the index, so a secret an earlier version stored there is removed.
+  Context packs already written to `.mimry/` stay as they are; delete old ones if they may hold one.
+
+### Fixes
+
+- A hardcoded secret is redacted in a TypeScript class field such as `private apiKey: string = "..."`, a C++ `std::string` and a protobuf field default too ([#722](https://github.com/jbacalso24/mimry/issues/722)).
+
 ## 0.11.0 - 2026-12-28
 
 ### Upgrade notes

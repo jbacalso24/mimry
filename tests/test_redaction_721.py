@@ -1,4 +1,4 @@
-"""A secret under a name with a type or a sigil is redacted (#721)."""
+"""A secret under a typed name or a sigil is redacted (#721, #722)."""
 
 from __future__ import annotations
 
@@ -39,6 +39,15 @@ CANARY = "tomato" + "canary42"
         "@password = '{}'",
         'public string Password {{ get; set; }} = "{}";',
         '[string]$password = "{}"',
+        'private apiKey: string = "{}";',
+        "static readonly password: string | null = '{}';",
+        "class A {{ private token?: Map<string, X>[] = '{}' }}",
+        'std::string dbPassword = "{}";',
+        'const std::wstring dbPassword = L"{}";',
+        'std::string dbPassword("{}");',
+        'std::string dbPassword{{"{}"}};',
+        'optional string password = 1 [default = "{}"];',
+        'string password = 1 [deprecated = true, (my.default) = "{}"];',
     ],
 )
 def test_a_typed_secret_is_found_and_redacted(line):
@@ -65,6 +74,11 @@ def test_a_typed_secret_is_found_and_redacted(line):
         "var token string",
         'var password string = os.Getenv("APP_PASSWORD")',
         "SELECT token AS t FROM logins",
+        "private apiKey: string;",
+        "private password: string = this.form.value;",
+        'private kind: string = "password";',
+        "std::string password = readPassword();",
+        "optional string password = 1;",
     ],
 )
 def test_code_without_a_secret_is_left_alone(line):
