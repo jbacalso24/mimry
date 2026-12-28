@@ -2,6 +2,39 @@
 
 Notable user-facing changes are recorded here. MIMRY is pre-1.0; compatibility changes may still occur, but the supported release floor is tested before a release is tagged.
 
+## 0.11.0 - 2026-12-28
+
+### Upgrade notes
+
+- The first query after upgrading rebuilds the index, because more languages, notebooks and links are read now.
+- `mimry upgrade` and `mimry install codex` add MIMRY's session, compact, subagent and stop hooks to Codex at user level.
+  Codex asks you to trust them once, with `/hooks`. `mimry install codex --no-hooks` leaves them out.
+
+### New features
+
+- Ranking learns from the repository's own past commits, with nothing to install or record: a commit whose subject is like your task counts for the files it changed ([#644](https://github.com/jbacalso24/mimry/issues/644)).
+  Replayed on past commits, a changed file is in the top 5 for 59.9% of 187 flask commits, up from 44.4%, and for 78.0% of 200 MIMRY commits, up from 70.5%.
+- A request in the frontend links to the backend route that answers it, and `mimry callers` marks it `(route match)` ([#696](https://github.com/jbacalso24/mimry/issues/696)).
+  It reads `fetch`, axios, `HttpClient` and test clients, and routes in FastAPI, Flask, Express, Next.js, ASP.NET and Spring. Two routes that fit equally give no link.
+- VB.NET ([#689](https://github.com/jbacalso24/mimry/issues/689)), Protocol Buffers and GraphQL ([#698](https://github.com/jbacalso24/mimry/issues/698)) are parsed.
+- Jupyter notebooks are searchable by the Python in their cells, and cell outputs are never indexed ([#699](https://github.com/jbacalso24/mimry/issues/699)).
+- An `index.scip` made by a compiler's indexer settles calls MIMRY could only match by name ([#705](https://github.com/jbacalso24/mimry/issues/705)).
+  MIMRY never makes or downloads the file.
+- `mimry history "<what changed>" --in <ref>` says whether each commit is in a branch or tag, cherry-picks included ([#648](https://github.com/jbacalso24/mimry/issues/648)).
+- `[markdown] ids` in `mimry.toml` makes the IDs in Markdown tables and headings searchable as symbols. It is off by default ([#72](https://github.com/jbacalso24/mimry/issues/72)).
+- Codex gets the session, compact, subagent and stop hooks ([#677](https://github.com/jbacalso24/mimry/issues/677)).
+- An optional status bar for Claude Code, in a separate plugin called `mimry-bar` ([#633](https://github.com/jbacalso24/mimry/issues/633)).
+- MIMRY installs with Homebrew and Scoop ([#66](https://github.com/jbacalso24/mimry/issues/66)).
+
+### Fixes
+
+- A hardcoded secret in a typed declaration is redacted ([#721](https://github.com/jbacalso24/mimry/issues/721)).
+  Before, `var password string = "..."` in Go, `@password = '...'` in SQL and Ruby, `char *password = "..."` in C, `Password { get; set; } = "..."` in C#, `[string]$password = "..."` in PowerShell and typed VB.NET declarations could reach the index and the context packs. So could a numbered name such as `password2`.
+- A code file with a redacted secret keeps its calls and imports ([#717](https://github.com/jbacalso24/mimry/issues/717)).
+  Redaction could drop the comma after a value, and the file then no longer parsed.
+- A new git worktree reuses the files the main checkout already read, so its first query on a 6,488-file repository takes 2m38s instead of 6m05s ([#697](https://github.com/jbacalso24/mimry/issues/697)).
+- Search is faster on large repositories, with the same ranking, and the hooks answer up to 20,000 files and an 80 MB graph instead of 3,000 files and 8 MB ([#622](https://github.com/jbacalso24/mimry/issues/622)).
+
 ## 0.10.8 - 2026-12-26
 
 ### Upgrade notes

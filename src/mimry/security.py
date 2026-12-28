@@ -488,6 +488,36 @@ HASH_ENTRY_RE = re.compile(
     r"(?P<label>[A-Za-z_][A-Za-z0-9_.-]*)(?P=label_quote)[ \t]*=>[ \t]*)"
     r"(?P<value>\"(?:\\.|[^\"\\\r\n])*\"|'(?:\\.|[^'\\\r\n])*')"
 )
+# What may stand between a name and its ``=``, so ASSIGNMENT_RE does not
+# see an assignment: a VB ``As String`` or ``$``, a Go or SQL type, a C
+# array, a C# property's accessors and Rust's ``&'static str`` (#721).
+_TYPED_GAP = (
+    r"(?:\$|\[\w*\]|"
+    r"(?:\(\w*\))?[ \t]+As[ \t]+(?:New[ \t]+)?[A-Za-z_][\w.]{0,200}"
+    r"(?:\([\w \t.]{0,60}\))?\??(?:[ \t]*\*[ \t]*\d+)?|"
+    r"[ \t]+\*?(?:string|n?(?:var)?char2?|n?text)(?:[ \t]*\([ \t]*\w+[ \t]*\))?|"
+    r"[ \t]*\{[ \t]*get;[^{}\r\n]{0,80}\}|"
+    r"[ \t]*:[ \t]*&'static[ \t]+str)"
+)
+# VB and SQL double a quote to escape it, and a backslash is no escape
+# there, so a string that seems to escape its last quote ends at it.
+_TYPED_LITERAL = (
+    r"(?:\"(?:[^\"\\\r\n]|\\[^\r\n]|\"\")*\"|'(?:[^'\\\r\n]|\\[^\r\n]|'')*'|"
+    r"\"[^\"\r\n]*\"|'[^'\r\n]*'|`[^`\r\n]*`)"
+)
+_TYPED_LITERAL_RE = re.compile(_TYPED_LITERAL)
+# A quoted value under a name with a type, or with a sigil that
+# ASSIGNMENT_RE does not read: ``@password`` in SQL and Ruby,
+# ``*password`` in C, ``.Password`` in an initializer and PowerShell's
+# ``[string]$password``. Only quoted text counts as a value.
+TYPED_ASSIGNMENT_RE = re.compile(
+    r"(?i)(?P<prefix>(?:(?P<sigil>(?<![\w$@*.])[@*.]|(?<=\])\$)|(?<![\w$@*.-]))"
+    rf"(?P<label>[A-Za-z_]\w*)(?(sigil){_TYPED_GAP}?|{_TYPED_GAP})[ \t]*=(?!=)[ \t]*"
+    r"(?:_?[ \t]*\r?\n[ \t]*)?(?:[{\[(][ \t]*(?:\r?\n[ \t]*)?)?N?)"
+    # Joined and listed strings are one value.
+    rf"(?P<value>{_TYPED_LITERAL}(?:[ \t]*[&+,][ \t]*(?:_?[ \t]*\r?\n[ \t]*)?"
+    rf"(?:[\w.]+[ \t]*[&+][ \t]*)*{_TYPED_LITERAL}|[ \t]*{_TYPED_LITERAL})*)"
+)
 MULTILINE_QUOTED_ASSIGNMENT_START_RE = re.compile(
     r"(?im)(?:^|(?<=[{(,;]))[ \t]*(?:export\s+)?(?:(?:const|let|var)\s+)?(?P<label_quote>['\"]?)"
     r"(?P<label>[A-Za-z_][A-Za-z0-9_.-]*)(?P=label_quote)\s*(?:=|:)\s*(?P<quote>\"\"\"|''')"
@@ -505,8 +535,9 @@ UNCLOSED_QUOTED_ASSIGNMENT_START_RE = re.compile(
     # Only the last blank before the label is a boundary, as in
     # ASSIGNMENT_RE.
     r"(?im)(?:^|(?<=[{(\[,;])|(?<=[ \t])(?![ \t]))"
-    r"[ \t]*(?:export\s+)?(?:(?:const|let|var)\s+)?\$?"
+    r"[ \t]*(?:export\s+)?(?:(?:const|let|var)\s+)?[$@*.]?"
     r"(?P<label_quote>['\"]?)(?P<label>[A-Za-z_][A-Za-z0-9_.-]*)(?P=label_quote)"
+    rf"{_TYPED_GAP}?"
     # ``=>`` is the key arrow of PHP and Ruby: ``'password' => "...``.
     r"[ \t]*(?:===|==|=>|[=:])[ \t]*(?P<quote>[\"'])(?![\"'])"
 )
@@ -595,6 +626,7 @@ _NON_CREDENTIAL_WORDS = frozenset(
         "none",
         "null",
         "nil",
+        "nothing",
         "undefined",
         "true",
         "false",
@@ -994,6 +1026,8 @@ def _contains_sensitive_text(text: str, *, code: bool, depth: int) -> bool:
         for match in HASH_ENTRY_RE.finditer(text)
     ):
         return True
+    if any(_typed_assignment_is_sensitive(match) for match in TYPED_ASSIGNMENT_RE.finditer(text)):
+        return True
     return any(
         _assignment_match_is_sensitive(match, code=code, scanner=scanner)
         for match in ASSIGNMENT_RE.finditer(text)
@@ -1041,6 +1075,7 @@ def _redact_text(text: str, *, depth: int) -> str:
     redacted = YAML_BLOCK_ASSIGNMENT_RE.sub(_redact_yaml_block, redacted)
     redacted = _redact_yaml_quoted_multiline(redacted)
     redacted = _redact_hash_entries(redacted)
+    redacted = TYPED_ASSIGNMENT_RE.sub(_redact_typed_assignment, redacted)
     redacted = _redact_values(redacted, ASSIGNMENT_RE, _redact_assignment, prose=depth > 0)
     redacted = _splice(
         redacted,
@@ -1063,6 +1098,9 @@ def _redact_text(text: str, *, depth: int) -> str:
 def _label_tokens(label: str) -> set[str]:
     snake = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", label).lower()
     ordered = [piece for piece in re.split(r"[^a-z0-9]+", snake) if piece]
+    # ``password2`` is a password. ``auth0`` is a product.
+    if ordered and ordered[-1] != "auth0":
+        ordered[-1] = ordered[-1].rstrip("0123456789") or ordered[-1]
     pieces = set(ordered)
     pieces.update("_".join(pair) for pair in zip(ordered, ordered[1:], strict=False))
     pieces.add("_".join(ordered))
@@ -1515,7 +1553,10 @@ def _literal_names_field(literal: re.Match[str], label: str) -> bool:
     A literal names a field when it matches [A-Za-z][A-Za-z_]* and
     (lowercased) is in the label's tokens or SENSITIVE_LABEL_TOKENS.
     """
-    text = _literal_text(literal)
+    return _names_field(_literal_text(literal), label)
+
+
+def _names_field(text: str, label: str) -> bool:
     if not _FIELD_NAME_RE.fullmatch(text):
         return False
     text_lower = text.lower()
@@ -3020,6 +3061,25 @@ def _redact_hash_entries(text: str) -> str:
         return match.group("prefix") + _redacted_secret(match.group("value"))
 
     return HASH_ENTRY_RE.sub(render, text)
+
+
+def _typed_assignment_is_sensitive(match: re.Match[str]) -> bool:
+    label, value = match.group("label"), match.group("value")
+    return _is_sensitive_label(label, value) and any(
+        _text_is_credential(text) and not _names_field(text, label)
+        for text in (
+            literal.group()[1:-1].strip() for literal in _TYPED_LITERAL_RE.finditer(value)
+        )
+    )
+
+
+def _redact_typed_assignment(match: re.Match[str]) -> str:
+    if not _typed_assignment_is_sensitive(match):
+        return match.group()
+    return match.group("prefix") + _TYPED_LITERAL_RE.sub(
+        lambda literal: f"{literal.group()[0]}{REDACTED}{literal.group()[0]}",
+        match.group("value"),
+    )
 
 
 def _redact_yaml_block(match: re.Match[str]) -> str:
