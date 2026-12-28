@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from . import __version__
+from .history import similar_commits
 from .intent import query_terms
 from .paths import now
 from .security import redact_standalone_secrets
@@ -32,6 +33,7 @@ FEEDBACK_LABELS = {
     "ignored_paths": "feedback ignored suggestion downrank",
 }
 FEEDBACK_UNUSED_LABEL = "feedback unused suggestion decay"
+FEEDBACK_COMMIT_LABEL = "similar past commit boost"
 FEEDBACK_SCHEMA_VERSION = "0.1.0"
 COMMIT_NOTE_PREFIX = "Recorded from commit "
 # The key is the whole run of key characters, so it starts only at a run
@@ -431,6 +433,29 @@ def _similarity(query: str, past_query: str) -> float:
     return 0.0
 
 
+def _commit_rows(idx: Path, query: str, recorded: set[str]) -> list[dict[str, Any]]:
+    """Commits like ``query``, shaped as feedback records (#644).
+
+    A commit says what a task changed even when nothing recorded it.
+    ``recorded`` holds the short ids that already have a record.
+    """
+    db = idx / "mimry.sqlite"
+    if not db.exists():
+        return []
+    con = sqlite3.connect(db)
+    try:
+        commits = similar_commits(con, query)
+    except sqlite3.OperationalError:
+        return []  # An index from before commit history.
+    finally:
+        con.close()
+    return [
+        {"query": subject, "commit_paths": paths}
+        for sha, subject, paths in commits
+        if sha[:12] not in recorded
+    ]
+
+
 def feedback_rank_signals(
     idx: Path, root_id: str | None, query: str, *, limit: int = 200
 ) -> dict[str, dict[str, Any]]:
@@ -439,7 +464,8 @@ def feedback_rank_signals(
     Changed and missed files are facts about the code, so they count
     fully whatever the outcome. Opened files are weighted by outcome,
     and ignored files count against the path. A path counts once per
-    record, with its largest evidence.
+    record, with its largest evidence. A past commit like the query
+    counts the files it changed the same way.
     """
     if not root_id:
         return {}
@@ -450,7 +476,8 @@ def feedback_rank_signals(
     # Past tasks that helped each path: changed, missed or opened in a
     # record that did not fail. Only the evidence reads it (#647).
     helped: dict[str, int] = {}
-    for row in list_feedback(idx, root_id, limit=limit):
+    records = list_feedback(idx, root_id, limit=limit)
+    for row in records:
         sim = _similarity(query, row["query"])
         if sim <= 0:
             continue
@@ -486,6 +513,18 @@ def feedback_rank_signals(
                 if not path.startswith("external:"):
                     suggested_unused[path] = suggested_unused.get(path, 0) + 1
 
+    recorded = {(row["notes"] or "").removeprefix(COMMIT_NOTE_PREFIX) for row in records}
+    commits: dict[str, int] = {}
+    for commit in _commit_rows(idx, query, recorded):
+        sim = _similarity(query, commit["query"])
+        if sim <= 0:
+            continue
+        for path in commit["commit_paths"]:
+            reasons.setdefault(path, set()).add(FEEDBACK_COMMIT_LABEL)
+            weights[path] = weights.get(path, 0.0) + sim * sim * FEEDBACK_FACT_EVIDENCE
+            commits[path] = commits.get(path, 0) + 1
+            touched.add(path)
+
     unused = {
         path
         for path, count in suggested_unused.items()
@@ -501,6 +540,7 @@ def feedback_rank_signals(
             "unused": path in unused,
             "reasons": labels,
             "helped": helped.get(path, 0),
+            "commits": commits.get(path, 0),
         }
     return signals
 
@@ -540,6 +580,8 @@ def apply_feedback_to_rows(
             by_path[path]["reason"] = f"{reason}, {labels}" if reason else labels
             if signal["helped"]:
                 by_path[path]["feedback_helped"] = signal["helped"]
+            if signal["commits"]:
+                by_path[path]["similar_commits"] = signal["commits"]
         elif path in indexed_paths and weight > 0:
             gain = round(FEEDBACK_SHARE * min(weight, 1.0) * top)
             if gain > 0:
@@ -550,5 +592,6 @@ def apply_feedback_to_rows(
                     "source": "feedback",
                     "parts": {"feedback": gain},
                     "feedback_helped": signal["helped"],
+                    "similar_commits": signal["commits"],
                 }
     return sorted(by_path.values(), key=lambda r: (-r["score"], r["path"]))

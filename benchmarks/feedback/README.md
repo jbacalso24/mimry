@@ -23,6 +23,8 @@ Run `benchmarks/feedback/run.py --repo <path> --commits N --work <dir> --out <fi
    - `on` runs the same find, then records the task as feedback with `mimry feedback --from-json`.
      The payload holds the query, the top 10 paths the find returned as `suggested`, the gold files as `changed`, empty `opened` and `ignored`, `outcome` `unknown`, and the notes `Recorded from commit <sha12>`.
      Later tasks in the `on` arm see that feedback.
+   With `--learn commits` nothing is recorded: before each task, the index of the `on` arm gets the commits older than it, which is what MIMRY reads in a repository with history.
+   Otherwise both arms run without commit history, because an index built at HEAD already holds the replayed commits.
 7. Each task records, per arm, the top 20 paths, the rank of each gold file (or null), hit@1, hit@5 and hit@10 (any gold file in the top k), recall@10 (fraction of gold files in the top 10) and the reciprocal rank of the first gold file.
 8. The summary gives, per arm, the task count and the means of hit@1, hit@5, hit@10, recall@10 and MRR, as percentages.
    It also compares the arms:
@@ -45,7 +47,7 @@ Commit subjects are short, so feedback applies only when a later query shares en
 
 ## Running it
 
-In CI, run `gh workflow run feedback.yml --ref <branch>`, optionally with `-f commits=<N>`.
+In CI, run `gh workflow run feedback.yml --ref <branch>`, optionally with `-f commits=<N>` and `-f learn=commits`.
 The workflow replays this repository and `pallets/flask`, uploads `feedback-replay-<name>` artifacts, and writes the tables to the job summary.
 
 Locally, use a small repository for a quick check:

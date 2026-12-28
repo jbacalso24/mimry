@@ -26,6 +26,10 @@ HISTORY_BODY_CHARS = 2000
 HISTORY_FORMAT = 1
 # History lines a preflight adds for paths the task names.
 HISTORY_MENTION_LINES = 2
+# Commits like the query that feedback ranking reads, and the most files
+# one of them may change.
+SIMILAR_COMMITS = 20
+SIMILAR_COMMIT_FILES = 50
 
 GIT_MISSING = "git is not installed, so commit history is unavailable"
 NOT_A_REPO = "This folder is not a git repository, so it has no commit history"
@@ -48,6 +52,7 @@ _RECORD = "\x1e"
 _FIELD = "\x1f"
 _LOG_FORMAT = "--format=%x1e%H%x1f%aI%x1f%s%x1f%b"
 _STATUS_WORDS = {"A": "added", "D": "removed", "R": "renamed", "M": "changed", "T": "changed"}
+_PR_NUMBER = re.compile(r"\s+\(#\d+\)$")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]+")
 
 
@@ -337,6 +342,34 @@ def read_history(con: sqlite3.Connection, query: str, limit: int) -> list[dict[s
             }
         )
     return commits
+
+
+def similar_commits(con: sqlite3.Connection, query: str) -> list[tuple[str, str, list[str]]]:
+    """(sha, subject, files it left in place) of the commits whose
+    subject shares words with query, best first.
+
+    A commit over many files is a sweep, not a task, so it is left out.
+    """
+    terms = query_terms(query)
+    if not terms:
+        return []
+    match = "subject : (" + " OR ".join(f'"{term}"' for term in dict.fromkeys(terms)) + ")"
+    rows = con.execute(
+        "select c.id, c.sha, c.subject from commits_fts "
+        "join commits c on c.id = commits_fts.rowid "
+        "where commits_fts match ? order by bm25(commits_fts), c.id desc limit ?",
+        (match, SIMILAR_COMMITS),
+    ).fetchall()
+    found = []
+    for commit_id, sha, subject in rows:
+        files = con.execute(
+            "select status, path from commit_files where commit_id = ? order by rowid",
+            (commit_id,),
+        ).fetchall()
+        if len(files) <= SIMILAR_COMMIT_FILES:
+            subject = _PR_NUMBER.sub("", subject)
+            found.append((sha, subject, [path for status, path in files if status != "D"]))
+    return found
 
 
 def path_text(path: dict[str, Any]) -> str:
