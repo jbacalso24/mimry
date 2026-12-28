@@ -92,10 +92,10 @@ Run `mimry status --verify` to re-hash every file, and `mimry index --full` to r
 ### Keep the index fresh automatically
 
 Three ways refresh the index for you.
-Claude Code's hooks are on by default; the other two are opt-in.
+Claude Code's hooks and Codex's user-level hooks are on by default; the other two are opt-in.
 
 - `mimry install --platform claude-code` adds agent hooks, at user level and with `--project`, that answer a search for a known symbol with its definition and callers, answer other broad searches with the files MIMRY ranks first, add a short note to each subagent as it starts, and refresh the index in the background when a session starts and after each file edit.
-  Codex needs `mimry install --project --platform codex --hooks`.
+  Codex gets the same hooks at user level by default; `mimry install --project --platform codex --hooks` adds them to a project.
   PowerShell searches are read like bash ones, and a `-g`, `--include` or Grep tool `glob` narrows the ranked files to the matching paths.
   The agent's next query does not wait for that refresh.
 - `mimry watch [--interval SECONDS]` polls in the foreground (every 2 seconds by default) and refreshes once a burst of edits settles.

@@ -640,7 +640,8 @@ def build_parser():
         action="store_true",
         help=(
             "Install the hooks. Claude Code gets them by default, at user level and with"
-            " --project; Codex needs this with --project"
+            " --project; Codex gets them by default at user level, and needs this with"
+            " --project"
         ),
     )
     i.add_argument(

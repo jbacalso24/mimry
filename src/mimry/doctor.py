@@ -428,21 +428,21 @@ _REFRESH_FIX = "mimry install --refresh"
 
 def _hook_gaps(key: str, cfg: installer.MimryPlatform, root: Path) -> list[tuple[str, str]]:
     """Each place where this agent's MIMRY hooks are partial or missing,
-    as (kind, fix). Claude Code's default hooks count as missing only
-    where the install did not opt out, and not while the plugin ships
-    the user-level ones."""
+    as (kind, fix). Default hooks count as missing only where the
+    install did not opt out, and not while the plugin ships Claude
+    Code's user-level ones."""
     gaps: list[tuple[str, str]] = []
     if cfg.hook_path is None:
         return gaps
     if _hooks_incomplete(root, cfg):
         gaps.append((_HOOKS_INCOMPLETE, _hook_repair_command(key, cfg, root)))
-    if key != "claude-code":
-        return gaps
     for project in (True, False):
         dst = installer._install_path(cfg, root, project)
         if not _exists(dst) or installer._read_state(dst).get("hooks") is False:
             continue
-        if not project and installer._plugin_installed():
+        if not installer._default_hooks(key, project):
+            continue
+        if key == "claude-code" and not project and installer._plugin_installed():
             continue
         hook_root, hook_cfg = installer._hook_scope(root, cfg, project)
         present = installer._has_any_hook(hook_root, hook_cfg)

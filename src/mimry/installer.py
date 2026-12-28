@@ -303,12 +303,14 @@ def _claude_global_path() -> Path:
     return _claude_config_dir() / "skills" / "mimry" / "SKILL.md"
 
 
-def _codex_global_path() -> Path:
-    # Codex reads skills from $CODEX_HOME, which defaults to ~/.codex.
+def _codex_config_dir() -> Path:
+    # Codex reads its config, skills and hooks from $CODEX_HOME.
     codex_home = os.environ.get("CODEX_HOME")
-    if codex_home:
-        return Path(codex_home) / "skills" / "mimry" / "SKILL.md"
-    return _home() / ".codex" / "skills" / "mimry" / "SKILL.md"
+    return Path(codex_home) if codex_home else _home() / ".codex"
+
+
+def _codex_global_path() -> Path:
+    return _codex_config_dir() / "skills" / "mimry" / "SKILL.md"
 
 
 def _antigravity_global_path() -> Path:
@@ -729,11 +731,12 @@ def skill_body(platform_key: str) -> str:
         ),
         "codex": (
             "Codex: invoke as `$mimry` when command-style skill invocation is available."
-            " Optional `.codex/hooks.json` names the `mimry find` command when the agent"
-            " starts a broad shell search, answers a search for a known symbol with its"
-            " definition and callers, and stays quiet for other exact-string searches."
-            " The hooks also refresh the index in the background when a session starts and"
-            " after each file edit; project hooks run only after you trust them with `/hooks`."
+            " Optional hooks in `$CODEX_HOME/hooks.json` (user level, the default) or"
+            " `.codex/hooks.json` (with --project --hooks) name the `mimry find` command when"
+            " the agent starts a broad shell search, answer a search for a known symbol with"
+            " its definition and callers, and stay quiet for other exact-string searches."
+            " They also give each session MIMRY's rules and a repo map, refresh the index in"
+            " the background, and need trust first: run `/hooks` in Codex to review them."
         ),
         "hermes": (
             "Hermes: this skill is installed under `.hermes/skills/mimry/` or the Hermes profile"
@@ -1057,24 +1060,27 @@ def hook_table(platform_key: str) -> dict[str, list[tuple[str, str, bool]]]:
         # hence the anchors.
         search = f"^(?:Bash|PowerShell|Glob|Grep|Read|{MCP_QUERY_NAME})$"
         edit = "Edit|Write|MultiEdit|NotebookEdit"
-    session_start = [("startup|resume", "hook-refresh", True)]
-    table = {}
-    if platform_key != "codex":
-        session_start.append(("compact", "hook-compact", False))
-        # Foreground, so the rules and map reach each start (#657).
-        session_start.append(("startup|resume|clear|compact", "hook-session", False))
-        # The turn-end mark closes the session's feedback window. Only
-        # Claude Code has been checked to run it.
-        table["Stop"] = [("", "hook-stop", True)]
-        # Foreground: only then does its note reach the subagent.
-        table["SubagentStart"] = [("", "hook-subagent", False)]
+    # Codex adds "fork" to the session note's starts (its docs list it).
+    session_matcher = (
+        "startup|resume|clear|compact|fork"
+        if platform_key == "codex"
+        else "startup|resume|clear|compact"
+    )
     return {
         # Status checks every event and matcher, so an install from
         # before the refresh, restore and turn-end hooks needs repair.
         "PreToolUse": [(search, "hook-check", False)],
-        "SessionStart": session_start,
+        "SessionStart": [
+            ("startup|resume", "hook-refresh", True),
+            ("compact", "hook-compact", False),
+            # Foreground, so the rules and map reach each start (#657).
+            (session_matcher, "hook-session", False),
+        ],
         "PostToolUse": [(edit, "hook-refresh", True)],
-        **table,
+        # The turn-end mark closes the session's feedback window.
+        "Stop": [("", "hook-stop", True)],
+        # Foreground: only then does its note reach the subagent.
+        "SubagentStart": [("", "hook-subagent", False)],
     }
 
 
@@ -1145,30 +1151,37 @@ def _has_hook(root: Path, cfg: MimryPlatform) -> bool | None:
     )
 
 
-# Claude Code reads its user-level hooks from settings.json in its
-# config folder. It is the only agent with user-level hooks.
-_USER_HOOK_FILE = Path("settings.json")
+# The hooks file at user level, in the agent's config folder: Claude
+# Code's settings.json and Codex's hooks.json.
+_USER_HOOK_FILES = {"claude-code": Path("settings.json"), "codex": Path("hooks.json")}
 
 
 def _user_level_hooks(key: str) -> bool:
-    """True when this platform's user-level install adds hooks.
+    """True when this platform has user-level hooks."""
+    return key in _USER_HOOK_FILES
 
-    Those hooks are on by default. Codex hooks are per project.
+
+def _default_hooks(key: str, project: bool) -> bool:
+    """True when an install adds this platform's hooks by default.
+
+    Claude Code's hooks are on in both scopes. Codex's are on at user
+    level only; in a project they stay opt-in with --hooks.
     """
-    return key == "claude-code"
+    return key == "claude-code" or (key == "codex" and not project)
 
 
 def _hook_scope(root: Path, cfg: MimryPlatform, project: bool) -> tuple[Path, MimryPlatform]:
     """The folder and platform whose hooks file one scope uses.
 
-    The user scope of Claude Code is its config folder and
-    settings.json, so the functions that take a root and a platform
-    work on it as they do on a project. Only call it for a platform
-    with user-level hooks.
+    The user scope is the agent's config folder and its user hooks
+    file, so the functions that take a root and a platform work on it
+    as they do on a project. Only call it for a platform with
+    user-level hooks.
     """
     if project:
         return root, cfg
-    return _claude_config_dir().resolve(), replace(cfg, hook_path=_USER_HOOK_FILE)
+    config_dir = _claude_config_dir() if cfg.key == "claude-code" else _codex_config_dir()
+    return config_dir.resolve(), replace(cfg, hook_path=_USER_HOOK_FILES[cfg.key])
 
 
 def _legacy_hooks_file(root: Path, cfg: MimryPlatform) -> Path | None:
@@ -1177,7 +1190,7 @@ def _legacy_hooks_file(root: Path, cfg: MimryPlatform) -> Path | None:
     None when the agent never had one, and for user-level hooks, which
     never lived anywhere else.
     """
-    if cfg.hook_path == _USER_HOOK_FILE:
+    if cfg.hook_path == _USER_HOOK_FILES.get(cfg.key):
         return None
     legacy = _LEGACY_HOOK_PATHS.get(cfg.key)
     return (root / legacy).resolve() if legacy else None
@@ -2177,7 +2190,7 @@ def _remove_opted_out_hooks(
     --no-hooks works as --no-prompt-hook does for the prompt hook. Other
     keys and hooks stay, and a file MIMRY made goes once it is empty.
     """
-    if hooks is not False or cfg.key != "claude-code":
+    if hooks is not False or not _user_level_hooks(cfg.key):
         return []
     scope_root, scope_cfg = _hook_scope(root, cfg, project)
     recorded = frozenset(_read_created(_read_state(dst), _state_base(dst, root, project)))
@@ -2205,9 +2218,11 @@ def install_skill(
     cfg = platforms()[key]
     root = root.resolve()
     # None means the platform's default. Claude Code gets its hooks and
-    # the prompt hook by default, in both scopes. Codex stays opt-in.
+    # the prompt hook by default, in both scopes. Codex's are on at user
+    # level only.
+    requested_hooks = hooks
     if hooks is None:
-        hooks = _user_level_hooks(key)
+        hooks = _default_hooks(key, project)
     if prompt_hook is None:
         prompt_hook = hooks and key == "claude-code"
     # Refuse before writing anything, so a bad flag never leaves a
@@ -2224,9 +2239,14 @@ def install_skill(
     dst = (root / cfg.project_path if project else cfg.global_path).resolve()
     # The Claude Code plugin ships user-level hooks of its own, so MIMRY
     # adds none beside it. The choice is still recorded as made.
-    plugin_hooks = hooks and not project and _user_level_hooks(key) and _plugin_installed()
+    plugin_hooks = hooks and not project and key == "claude-code" and _plugin_installed()
     add_hooks = hooks and not plugin_hooks
     hook_root, hook_cfg = _hook_scope(root, cfg, project) if hooks else (root, cfg)
+    # Codex's user-level hooks already run MIMRY's hooks, so project
+    # hooks beside them would run every hook twice.
+    if add_hooks and project and key == "codex" and _has_any_hook(*_hook_scope(root, cfg, False)):
+        ui.detail("Skipped the project hooks: the Codex user-level hooks already run them")
+        add_hooks = False
     # Never merge into a hooks file that cannot be parsed: that would
     # replace everything in it. Skip the hooks, show them, exit 1.
     hooks_problem = _hooks_problem(hook_root, hook_cfg) if add_hooks else None
@@ -2240,7 +2260,7 @@ def install_skill(
         extras.append(f"always-on instructions in {cfg.always_on_file.as_posix()}")
     hook_target = _install_hooks(hook_root, hook_cfg, dry_run=True) if add_hooks else None
     if hook_target:
-        extras.append(f"hooks in {_shown(hook_target, root, project)} that {_hooks_summary(key)}")
+        extras.append(f"hooks in {_shown(hook_target, root, project)} that {_hooks_summary()}")
     # --no-prompt-hook drops a prompt hook the install already has
     # (#671).
     dropped_prompt = _dropped_prompt_hook(hook_root, hook_cfg, prompt_hook) if add_hooks else None
@@ -2263,8 +2283,6 @@ def install_skill(
         _say_dropped_prompt_hook(dropped_prompt, root, project, dry_run=True)
         if add_hooks and not hook_target:
             ui.detail(f"{cfg.label} has no hook support; the always-on instructions cover it")
-        if not project and key == "codex":
-            ui.detail(_hooks_hint(key))
         if not _mcp_disabled(not mcp):
             register_mcp(cfg, dry_run=True)
         if hooks_problem:
@@ -2281,14 +2299,15 @@ def install_skill(
     created = [path for path in _missing_paths(targets) if path not in skill_paths]
     _write_skill_files(dst, key)
     base = _state_base(dst, root, project)
-    opted_out = _remove_opted_out_hooks(root, cfg, dst, project=project, hooks=hooks)
+    opted_out = _remove_opted_out_hooks(root, cfg, dst, project=project, hooks=requested_hooks)
     _record_install(
         dst,
         created=created,
         base=base,
         mcp=mcp,
         key=key,
-        hooks=hooks if key == "claude-code" else None,
+        # A default-off install records no choice.
+        hooks=hooks if (requested_hooks is not None or hooks) else None,
         prompt_hook=prompt_hook,
     )
     if always_on:
@@ -2313,8 +2332,8 @@ def install_skill(
         ui.detail(_PLUGIN_HOOKS_NOTE)
     if add_hooks and not hook_target:
         ui.detail(f"{cfg.label} has no hook support; the always-on instructions cover it")
-    if not project and key == "codex":
-        ui.detail(_hooks_hint(key))
+    if hook_target and key == "codex":
+        ui.detail("Codex will ask to review the hooks: run /hooks in Codex and trust them")
     if not _mcp_disabled(not mcp):
         register_mcp(cfg, dry_run=False)
     if moved_hooks:
@@ -2348,27 +2367,14 @@ def _say_dropped_prompt_hook(
         ui.detail(f"{verb} the prompt hook from {_shown(path, root, project)}")
 
 
-def _hooks_summary(key: str) -> str:
-    """What the installed hooks do on this platform, for the install
-    message (#673). Codex gets only the search answers and the index
-    refresh: hook_table gives it no session, subagent or turn-end hook.
-    """
-    if key == "codex":
-        return (
-            "answer searches for named symbols and broad searches with ranked files,"
-            " and refresh the index in the background"
-        )
+def _hooks_summary() -> str:
+    """What the installed hooks do, for the install message (#673)."""
     return (
         "answer searches for named symbols and broad searches with ranked files,"
         " give each session MIMRY's rules and a repo map, brief subagents,"
         " refresh the index in the background, and close the session's feedback"
         " window when a turn ends"
     )
-
-
-def _hooks_hint(key: str) -> str:
-    """Hooks live in project files, so user scope has none."""
-    return f"Hooks are per project: run mimry install --platform {key} --project --hooks in a repo"
 
 
 def _skill_path(cfg: MimryPlatform, root: Path, project: bool) -> Path:
@@ -2506,7 +2512,8 @@ def uninstall_skill(
         hook_root, hook_cfg = _hook_scope(root, cfg, project)
         removed_hooks = _remove_hooks(hook_root, hook_cfg, created)
         settings.extend(_settings_line(path, root, project, "hooks") for path in removed_hooks)
-        _drop_hooks_exclude(hook_root, hook_cfg, removed_hooks)
+        if project:
+            _drop_hooks_exclude(hook_root, hook_cfg, removed_hooks)
     keep_record = project and not shared_with and _record_still_needed(root, cfg, created)
     removed: list[Path] = []
     if shared_with:
@@ -2850,8 +2857,8 @@ def _refresh_hooks(
 
     An install that has hooks keeps and repairs them. Claude Code adds
     its default hooks where there are none, unless the record opted out
-    or the plugin ships them. Codex hooks are opt-in, so Codex gets the
-    repair only.
+    or the plugin ships them. Codex adds its hooks at user level only,
+    so a project install gets the repair alone.
     """
     written: list[Path] = []
     if project:
@@ -2880,9 +2887,9 @@ def _refresh_hooks(
         prompt = _has_prompt_hook(hook_root, hook_cfg)
     else:
         state = _read_state(dst)
-        if key != "claude-code" or state.get("hooks") is False:
+        if not _default_hooks(key, project) or state.get("hooks") is False:
             return written
-        if not project and _plugin_installed():
+        if key == "claude-code" and not project and _plugin_installed():
             return written
         prompt = state.get("prompt_hook") is not False
     if not _hooks_current(hook_root, hook_cfg, prompt=prompt):
@@ -3019,7 +3026,7 @@ def cmd_install(a) -> int:
     if prompt_flag and no_prompt_hook:
         raise SystemExit(ui.error_text("--prompt-hook and --no-prompt-hook cannot be combined"))
     # None keeps the platform's default: Claude Code's hooks and prompt
-    # hook are on, and Codex hooks stay opt-in.
+    # hook are on, and Codex's project hooks stay opt-in.
     hooks = False if no_hooks else (True if a.hooks else None)
     prompt_hook = False if no_prompt_hook else (True if prompt_flag else None)
     install_skill(

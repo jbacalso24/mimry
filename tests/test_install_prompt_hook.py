@@ -195,15 +195,15 @@ def test_install_message_says_what_the_hooks_do_now(repo, capsys):
     assert "name `mimry find`" not in out
 
 
-def test_codex_message_claims_only_the_hooks_codex_gets():
-    """Codex has no session, subagent or turn-end hook (#673)."""
-    text = installer._hooks_summary("codex")
+def test_hooks_message_names_every_hook_both_agents_get():
+    """Codex gets the same hooks as Claude Code (#677)."""
+    text = installer._hooks_summary()
 
     assert "answer searches for named symbols" in text
     assert "refresh the index in the background" in text
-    assert "rules" not in text
-    assert "subagents" not in text
-    assert "feedback" not in text
+    assert "MIMRY's rules" in text
+    assert "brief subagents" in text
+    assert "close the session's feedback" in text
 
 
 def test_no_prompt_hook_says_it_removed_the_prompt_hook(repo, capsys):
