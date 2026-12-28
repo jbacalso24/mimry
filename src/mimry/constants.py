@@ -5,6 +5,8 @@ import re
 SCHEMA_VERSION = "0.2.0"
 # Index settings committed at the root of the indexed folder.
 SETTINGS_FILE = "mimry.toml"
+# A compiler's index of definitions and references, read when present.
+SCIP_FILE = "index.scip"
 HEAVY_IGNORES = {
     # Tester-owned acceptance suites are intentionally outside ordinary
     # agent indexing. This is cooperative workflow isolation, not a

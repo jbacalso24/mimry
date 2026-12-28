@@ -270,6 +270,11 @@ def backup_path(path: Path) -> Path:
     return path.with_name(f"{path.name}.bak")
 
 
+def compact_json(payload: Any) -> str:
+    """JSON without indentation, for the graph: a quarter smaller."""
+    return json.dumps(payload, sort_keys=True, separators=(",", ":")) + "\n"
+
+
 def atomic_write_json(path: Path, payload: Any, *, keep_backup: bool = False) -> None:
     """Atomically write JSON, keeping the last committed one as LKG."""
     text = json.dumps(payload, indent=2, sort_keys=True) + "\n"
@@ -308,9 +313,22 @@ def path_is_dir(path: Path) -> bool:
     return stat.S_ISDIR(mode)
 
 
+def parse_json_bytes(data: bytes) -> Any:
+    """``json.loads``, once per read scope for a large file.
+
+    One search reads the graph from the generation and from the visible
+    copy, which hold the same bytes. Callers must not change the result.
+    """
+    if len(data) < 1_000_000:
+        return json.loads(data.decode("utf-8"))
+    return scoped(
+        ("json", hashlib.sha256(data).digest()), lambda: json.loads(data.decode("utf-8"))
+    )
+
+
 def _parse_json(path: Path) -> Any:
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return parse_json_bytes(path.read_bytes())
     except json.JSONDecodeError as exc:
         raise StateCorruptionError(
             path, f"invalid JSON at line {exc.lineno}, column {exc.colno}"
@@ -510,8 +528,37 @@ def validate_generation(pointer: dict[str, Any]) -> None:
         return  # legacy layout; migrated on the next successful index
     scoped(
         ("validate_generation", str(pointer["indexPath"]), generation_id),
-        lambda: _validate_generation(pointer, generation_id),
+        lambda: _validate_once(pointer, generation_id),
     )
+
+
+# The generation this process validated last, and what its files looked
+# like. One command opens the index several times, and hashing a large
+# generation each time took a third of a search.
+_VALIDATED: dict[str, tuple] = {}
+
+
+def _validate_once(pointer: dict[str, Any], generation_id: str) -> None:
+    """Validate again only when a file of the generation has changed."""
+    idx = Path(pointer["indexPath"])
+    try:
+        idx.lstat()
+        seen = (
+            str(idx),
+            generation_id,
+            *(
+                (info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+                for name in (GENERATION_MANIFEST, *GENERATION_ARTIFACTS)
+                for info in ((idx / name).lstat(),)
+            ),
+        )
+    except OSError:
+        seen = None
+    if seen is not None and _VALIDATED.get("last") == seen:
+        return
+    _validate_generation(pointer, generation_id)
+    if seen is not None:
+        _VALIDATED["last"] = seen
 
 
 def _validate_generation(pointer: dict[str, Any], generation_id: str) -> None:

@@ -132,7 +132,7 @@ MIMRY is pre-1.0, so the minor number marks the bigger changes and the patch num
 
 ## Release policy
 
-1. Pick the version as described in [Choosing the version](#choosing-the-version), then update `version` in `pyproject.toml` and the matching changelog section.
+1. Pick the version as described in [Choosing the version](#choosing-the-version), then update `version` in `pyproject.toml`, the matching changelog section, and the version in `Formula/mimry.rb` and `bucket/mimry.json`, which Homebrew and Scoop install from.
    Run `uv run python scripts/build_plugin.py` so the Claude Code plugin pins the new version.
    Run `uv run python scripts/build_changelog.py` so the site's changelog shows the new release.
    The plugin reaches users only after the tag is on PyPI, because `uvx` fetches the pinned version from there.

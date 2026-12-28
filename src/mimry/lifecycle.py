@@ -617,6 +617,8 @@ def stale_summary(fresh: dict) -> str:
     )
     if fresh.get("settings_changed"):
         summary = ", ".join(filter(None, (summary, "mimry.toml changed")))
+    if fresh.get("scip_changed"):
+        summary = ", ".join(filter(None, (summary, "index.scip changed")))
     if fresh.get("outdated_build"):
         return ", ".join(filter(None, (summary, "indexed by a different MIMRY version")))
     return summary

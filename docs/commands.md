@@ -120,7 +120,7 @@ When files changed since the last index, `find`, `explain`, `path`, `why` and th
 `mimry install --platform claude-code` adds a `UserPromptSubmit` hook that runs `mimry hook-prompt`, along with the other hooks, at user level and with `--project`.
 For each submitted task it ranks the prompt against the index, as `find` does, and adds a note naming the files MIMRY ranks first, with the lines to read, and the `mimry preflight` command for the full pack.
 The note is at most 800 characters and names at most five files.
-It prints nothing for a slash command, for a prompt under five words once code blocks and links are removed, for a chat prompt that names no code, for a prompt with the same words as an earlier one in the session, for a repo with no index, and for an index past 10,000 files or with a graph over 35 MB, where a search takes over a second.
+It prints nothing for a slash command, for a prompt under five words once code blocks and links are removed, for a chat prompt that names no code, for a prompt with the same words as an earlier one in the session, for a repo with no index, and for an index past 20,000 files or with a graph over 80 MB, where a search takes about three seconds.
 A prompt names code when it has an identifier, a source file name, or a word that appears in an indexed file path.
 The hook never refreshes the index, and it logs each query with the session id, so session feedback and `mimry stats` see it.
 `MIMRY_PROMPT_HOOK=0` turns it off, and `mimry install --platform claude-code --no-prompt-hook` leaves it out, removing it from an install that has it.
@@ -143,7 +143,7 @@ Codex has no such event.
 
 The prompt hook adds a note next to the hooks in Claude Code.
 When you submit a task, the hook ranks it against the index and adds a short note naming the files MIMRY ranks first, with the lines to read.
-The note stays under 800 characters, and the hook prints nothing for a slash command, a prompt under five words, a chat prompt that names no code, a prompt repeated in the same session, or a repo over 10,000 indexed files or with a graph over 35 MB.
+The note stays under 800 characters, and the hook prints nothing for a slash command, a prompt under five words, a chat prompt that names no code, a prompt repeated in the same session, or a repo over 20,000 indexed files or with a graph over 80 MB.
 A prompt names code when it has an identifier, a source file name, or a word that appears in an indexed file path.
 It is on by default with the hooks. Add `--no-prompt-hook` to leave it out:
 
@@ -228,7 +228,7 @@ A call on a receiver whose type MIMRY could not read is matched by name only, an
 An HTTP request linked to the route that answers it says ` (route match)`.
 Extracted rows print exactly as before.
 With `--json`, each result or step carries a `confidence` field set to `EXTRACTED` or `INFERRED`.
-It also carries `resolved_by`, which says how the call reached its target: `type` (through the receiver's declared type, `super`, or a base of `self`), `scope` (the same file or class, or the same Go package), `import`, `route` (an HTTP request matched to its route), or `name` (matched by name only).
+It also carries `resolved_by`, which says how the call reached its target: `scip` (named by the repository's `index.scip`, see [supported languages](languages.md#compiler-indexes-scip)), `type` (through the receiver's declared type, `super`, or a base of `self`), `scope` (the same file or class, or the same Go package), `import`, `route` (an HTTP request matched to its route), or `name` (matched by name only).
 A callers or callees row matched by name also carries `same_name`, the number of other functions or methods with that name, and it is left out when there are none.
 
 Some calls cannot be linked: the receiver's type is unknown and more than one method has that name.

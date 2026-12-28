@@ -1,0 +1,70 @@
+name: Packages
+
+# Installs MIMRY with Homebrew and Scoop the way a user does.
+on:
+  pull_request:
+    paths: [Formula/**, bucket/**, .github/workflows/packages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  released:
+    # A release pull request names a version that has no tag yet.
+    runs-on: ubuntu-latest
+    outputs:
+      yes: ${{ steps.tag.outputs.yes }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: tag
+        run: |
+          version=$(jq -r .version bucket/mimry.json)
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version"; then
+            echo "yes=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::v$version is not released yet, so there is nothing to install"
+          fi
+
+  homebrew:
+    needs: released
+    if: needs.released.outputs.yes == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install from this commit
+        run: |
+          export PATH="/home/linuxbrew/.linuxbrew/bin:$PATH"
+          git checkout -q -B main
+          brew tap jbacalso24/mimry "$GITHUB_WORKSPACE"
+          brew install jbacalso24/mimry/mimry
+          brew test jbacalso24/mimry/mimry
+          mkdir /tmp/shop && cd /tmp/shop
+          echo 'def checkout(): return 1' > pay.py
+          mimry init && mimry find checkout | grep pay.py
+
+  scoop:
+    needs: released
+    if: needs.released.outputs.yes == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install from this commit
+        shell: pwsh
+        run: |
+          Invoke-RestMethod https://get.scoop.sh -OutFile install.ps1
+          ./install.ps1 -RunAsAdmin
+          $env:PATH = "$HOME\scoop\shims;$env:PATH"
+          scoop install "$env:GITHUB_WORKSPACE\bucket\mimry.json"
+          mkdir C:\shop | Out-Null; cd C:\shop
+          Set-Content pay.py 'def checkout(): return 1'
+          mimry --version; if ($LASTEXITCODE) { exit 1 }
+          mimry init; if ($LASTEXITCODE) { exit 1 }
+          if (-not (mimry find checkout | Select-String pay.py)) { exit 1 }
+          scoop uninstall mimry

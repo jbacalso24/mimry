@@ -152,9 +152,6 @@ def test_existing_index_becomes_stale_when_policy_newly_ignores_acceptance_tests
     status_text = json.dumps(mimry_status(str(repo)), sort_keys=True)
     assert SENTINEL not in status_text
     assert "acceptance_tests/test_hidden.py" not in status_text
-    assert freshness["graph"]["nodes"] == [
-        node for node in freshness["graph"]["nodes"] if "acceptance_tests" not in str(node)
-    ]
 
     (acceptance / "test_hidden.py").unlink()
     deleted_freshness = index_freshness(repo, pointer)

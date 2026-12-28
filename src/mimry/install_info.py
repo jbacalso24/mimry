@@ -9,7 +9,16 @@ from pathlib import Path
 
 
 def install_channel() -> str | None:
-    """The install channel: "uv tool", "pipx", or None."""
+    """How MIMRY was installed: "uv tool", "pipx", "brew", "scoop"."""
+    parts = Path(sys.prefix).parts
+    if ("Cellar", "mimry") in zip(parts, parts[1:], strict=False):
+        return "brew"
+    # The Scoop package holds a uv tool folder, so this check is first.
+    if any(
+        (folder / "install.json").is_file() and (folder / "manifest.json").is_file()
+        for folder in Path(sys.prefix).parents[:2]
+    ):
+        return "scoop"
     if (Path(sys.prefix) / "uv-receipt.toml").is_file():
         return "uv tool"
     if "pipx" in Path(sys.prefix).parts:
@@ -23,13 +32,18 @@ def upgrade_argv(channel: str | None) -> list[str]:
         return ["uv", "tool", "upgrade", "mimry"]
     if channel == "pipx":
         return ["pipx", "upgrade", "mimry"]
+    if channel == "brew":
+        return ["brew", "upgrade", "mimry"]
+    if channel == "scoop":
+        return ["scoop", "update", "mimry"]
     return [sys.executable, "-m", "pip", "install", "--upgrade", "mimry"]
 
 
 def embed_command() -> str:
     """The command that adds the embeddings extra."""
     channel = install_channel()
-    if channel == "uv tool":
+    # Homebrew and Scoop packages have no extras.
+    if channel in ("uv tool", "brew", "scoop"):
         return 'uv tool install "mimry[embed]"'
     # pipx inject with the extra on the main package keeps its recorded
     # source, so the install is not swapped for the index copy.

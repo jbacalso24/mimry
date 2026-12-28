@@ -10,12 +10,13 @@ import hashlib
 import re
 import tomllib
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from .constants import SETTINGS_FILE
 from .core.documents import DOCUMENT_EXTENSIONS
 from .core.languages import EXTENSION_LANGUAGE
+from .core.scip import scip_identity
 from .search import _path_glob_matches, _validated_globs
 
 _INDEX_KEYS = ("include", "exclude", "max_file_bytes", "languages")
@@ -95,6 +96,8 @@ class IndexSettings:
     languages: tuple[tuple[str, str], ...] = ()
     markdown_ids: tuple[str, ...] = ()
     markdown_ignored: tuple[str, ...] = ()
+    # Identifies the repository's index.scip, None without one.
+    scip: str | None = None
 
     def admits(self, rel_path: str) -> bool:
         """Whether a canonical repository-relative path passes the
@@ -127,6 +130,10 @@ def index_settings(root) -> IndexSettings:
     """The settings under ``root``, or the defaults when there is no
     ``mimry.toml``.
     """
+    return replace(_file_settings(root), scip=scip_identity(root))
+
+
+def _file_settings(root) -> IndexSettings:
     path = Path(root) / SETTINGS_FILE
     try:
         raw = path.read_bytes()

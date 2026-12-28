@@ -118,3 +118,21 @@ A piece of a file the parser cannot read costs only itself, so an annotated type
 Closure-assigned fields and operator methods such as `<<` are not symbols.
 
 Other extensions can be mapped to a supported language in `mimry.toml`, see [Configuration](configuration.md).
+
+## Compiler indexes (SCIP)
+
+MIMRY reads calls from the source, so some receivers have a type it cannot tell.
+A [SCIP](https://github.com/sourcegraph/scip) index, made by a tool that runs the language's own type checker, has the answer.
+Put one at the repository root as `index.scip` and MIMRY uses it for the calls it would otherwise match by name only or leave out:
+
+```bash
+npx @sourcegraph/scip-python index . --project-name my-app
+npx @sourcegraph/scip-typescript index
+```
+
+- MIMRY never makes, downloads or updates the file, and works the same without it.
+- A call that the index places in a library is no longer linked to a function of yours with the same name.
+- A file edited after the index was made is read from its source, so remake the index from time to time, for example in CI.
+- The next query picks up a new, changed or removed `index.scip` by itself.
+- The file is usually not worth committing: add it to `.gitignore`.
+- A file over 256 MB, or one that cannot be read, is named in a warning and left out.

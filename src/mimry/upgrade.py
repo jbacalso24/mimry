@@ -154,6 +154,10 @@ def _reinstall_command() -> str:
         return "uv tool install --force mimry"
     if channel == "pipx":
         return "pipx reinstall mimry"
+    if channel == "brew":
+        return "brew reinstall mimry"
+    if channel == "scoop":
+        return "scoop update --force mimry"
     return command_text([sys.executable, "-m", "pip", "install", "--force-reinstall", "mimry"])
 
 
@@ -526,7 +530,7 @@ def _upgrade(stop_servers: bool) -> int:
 
     channel = install_channel()
     argv = upgrade_argv(channel)
-    if channel in ("uv tool", "pipx"):
+    if channel is not None:
         resolved = shutil.which(argv[0])
         if resolved is None:
             ui.fail(

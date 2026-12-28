@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import fnmatch
-import json
 import math
 import re
 from functools import cache
@@ -43,6 +42,7 @@ from .paths import canonical_cached_rel_path
 from .pieces import best_ranges, piece_file_ranking, piece_matches, piece_term_counts
 from .security import filter_index_records
 from .semantic import merge_semantic_rows, semantic_rows
+from .state import parse_json_bytes
 from .storage import connect, load_jsonl, load_pointer
 
 # `--language py` means python: extensions work as language names.
@@ -847,7 +847,7 @@ def find_rows(
 
     clusters = {}
     if graph and (idx / "graph.json").exists():
-        clusters = json.loads((idx / "graph.json").read_text()).get("clusters", {})
+        clusters = parse_json_bytes((idx / "graph.json").read_bytes()).get("clusters", {})
     terms = query_terms(q)
     fuse_keywords = len(set(terms)) >= KEYWORD_FUSE_MIN_TERMS
     fuse_embeddings = len(set(terms)) >= EMBED_FUSE_MIN_TERMS and embed.available()

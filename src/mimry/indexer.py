@@ -39,6 +39,7 @@ from .core.resolve import (
     resolve_table_refs,
 )
 from .core.route_links import resolve_requests
+from .core.scip import ScipError, ScipIndex, scip_file
 from .core.tsconfig import build_ts_paths
 from .embed import build_title_cache
 from .history import update_history
@@ -83,6 +84,7 @@ from .state import (
     atomic_write_json,
     atomic_write_text,
     backup_path,
+    compact_json,
     fsync_tree,
     generation_manifest,
     load_json_state,
@@ -785,6 +787,7 @@ def _call_graph_edges(
     declared=None,
     inheritance=None,
     unlinked=None,
+    scip=None,
 ) -> list[dict]:
     """symbol -> symbol. Fills ``unlinked``, see resolve_calls."""
     edges = []
@@ -795,6 +798,7 @@ def _call_graph_edges(
         declared=declared,
         inheritance=inheritance,
         unlinked=unlinked,
+        scip=scip,
     ):
         if e.get("caller_symbol") is None or e.get("target_symbol") is None:
             continue
@@ -953,6 +957,32 @@ def _finalize_graph(graph) -> dict:
     return graph
 
 
+# shortcut: the whole file is decoded in memory by Python code. Read it
+# as a stream if a real index passes this.
+SCIP_SIZE_LIMIT = 256 * 1024 * 1024
+
+
+def _read_scip(root, settings: IndexSettings, files, symbols_by_file) -> ScipIndex | None:
+    """The repository's SCIP index, or None without a usable one.
+
+    A file edited after the index was made is left out of it, so the
+    source always wins over a stale index.
+    """
+    path = scip_file(root) if settings.scip else None
+    if path is None:
+        return None
+    try:
+        info = path.stat()
+        if info.st_size > SCIP_SIZE_LIMIT:
+            ui.warn(f"{path.name} is too large to read; calls are linked without it")
+            return None
+        fresh = {f["rel_path"] for f in files if f["mtime"] <= info.st_mtime}
+        return ScipIndex(path.read_bytes(), symbols_by_file, fresh)
+    except (OSError, ScipError) as exc:
+        ui.warn(f"{path.name} could not be read ({exc}); calls are linked without it")
+        return None
+
+
 def _build_core_graph(
     files,
     symbols,
@@ -963,6 +993,7 @@ def _build_core_graph(
     symbols_by_file,
     references,
     settings: IndexSettings | None = None,
+    scip: ScipIndex | None = None,
 ):
     """Assemble the relationship graph.
 
@@ -1012,6 +1043,7 @@ def _build_core_graph(
         declared=declared,
         inheritance=inheritance,
         unlinked=unlinked,
+        scip=scip,
     )
     # Calls by name that may reach a symbol but have no edge (#710).
     graph["unlinked_calls"] = {
@@ -1335,7 +1367,11 @@ def write_index(root, ptr, *, full: bool = False, copy_from: Path | None = None)
             parse_errors = _parse_error_paths(files)
             too_deep = nested_too_deep_paths(files)
             documents = _document_stats(files)
-            kept = _unchanged_generation(root, ptr, previous, record, files, symbols, unindexable)
+            kept = None
+            if settings.scip == ptr.get("scipIndex"):
+                kept = _unchanged_generation(
+                    root, ptr, previous, record, files, symbols, unindexable
+                )
             if kept is not None:
                 # Nothing to publish, but HEAD may have moved, so the
                 # commit tables are brought up to date in place.
@@ -1376,6 +1412,7 @@ def write_index(root, ptr, *, full: bool = False, copy_from: Path | None = None)
                 symbols_by_file,
                 references,
                 settings,
+                scip=_read_scip(root, settings, files, symbols_by_file),
             )
         finally:
             progress.done()
@@ -1464,7 +1501,8 @@ def write_index(root, ptr, *, full: bool = False, copy_from: Path | None = None)
                 [{"file": key, "exports": value} for key, value in exports.items()],
             )
             atomic_write_json(staging / "dependencies.json", imports)
-            atomic_write_json(staging / "graph.json", graph)
+            graph_json = compact_json(graph)
+            atomic_write_text(staging / "graph.json", graph_json)
             atomic_write_json(staging / UNINDEXABLE_FILE, unindexable)
             atomic_write_json(
                 staging / "file-hashes.json",
@@ -1532,6 +1570,7 @@ def write_index(root, ptr, *, full: bool = False, copy_from: Path | None = None)
                 "schemaVersion": SCHEMA_VERSION,
                 "worktreeFingerprint": fingerprint,
                 "indexSettings": settings.digest,
+                "scipIndex": settings.scip,
             }
             if fingerprint is None:
                 # ptr may carry the previous generation's fingerprint.
@@ -1543,7 +1582,7 @@ def write_index(root, ptr, *, full: bool = False, copy_from: Path | None = None)
             # Write visible graph artifacts after successful publication
             out = graph_output_dir(root)
             out.mkdir(parents=True, exist_ok=True)
-            atomic_write_json(out / "graph.json", graph)
+            atomic_write_text(out / "graph.json", graph_json)
             atomic_write_text(
                 out / "GRAPH_REPORT.md", render_report(graph, commit=_git_commit(root))
             )

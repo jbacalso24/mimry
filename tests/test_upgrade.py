@@ -99,6 +99,8 @@ def test_latest_version_equal_to_current_exits_0_and_runs_nothing(host, capsys):
     [
         ("uv tool", ["uv", "tool", "upgrade", "mimry"]),
         ("pipx", ["pipx", "upgrade", "mimry"]),
+        ("brew", ["brew", "upgrade", "mimry"]),
+        ("scoop", ["scoop", "update", "mimry"]),
         (None, [upgrade.sys.executable, "-m", "pip", "install", "--upgrade", "mimry"]),
     ],
 )
@@ -701,6 +703,8 @@ def test_windows_script_refreshes_only_inside_the_success_branch():
     [
         ("uv tool", 'uv tool install "mimry[embed]"'),
         ("pipx", 'pipx inject mimry "mimry[embed]"'),
+        ("brew", 'uv tool install "mimry[embed]"'),
+        ("scoop", 'uv tool install "mimry[embed]"'),
         (None, 'pip install "mimry[embed]"'),
     ],
 )
@@ -708,3 +712,27 @@ def test_embed_command_names_the_channel_that_installed_mimry(monkeypatch, chann
     monkeypatch.setattr(install_info, "install_channel", lambda: channel)
 
     assert install_info.embed_command() == command
+
+
+@pytest.mark.parametrize(
+    ("prefix", "files", "channel"),
+    [
+        ("Cellar/mimry/1.0.0/libexec", (), "brew"),
+        # MIMRY installed with pip into Homebrew's own Python.
+        ("Cellar/python@3.13/3.13.1/Frameworks", (), None),
+        ("apps/mimry/1.0.0/tools/mimry", ("install.json", "manifest.json"), "scoop"),
+        ("uv/tools/mimry", (), "uv tool"),
+    ],
+)
+def test_the_channel_is_read_from_where_mimry_is_installed(
+    tmp_path, monkeypatch, prefix, files, channel
+):
+    folder = tmp_path / prefix
+    folder.mkdir(parents=True)
+    if "tools" in prefix:
+        (folder / "uv-receipt.toml").touch()
+    for name in files:
+        (folder.parents[1] / name).touch()
+    monkeypatch.setattr(install_info.sys, "prefix", str(folder))
+
+    assert install_info.install_channel() == channel

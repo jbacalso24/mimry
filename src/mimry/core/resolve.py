@@ -8,6 +8,7 @@ from pathlib import PurePosixPath
 
 from .data_files import is_ci_workflow
 from .languages import language_for
+from .scip import ScipIndex
 from .tsconfig import resolve_ts_alias
 
 SYMBOL_KIND_PRIORITY = {
@@ -1220,6 +1221,7 @@ def resolve_calls(
     declared: dict[str, dict[str, list]] | None = None,
     inheritance: list[dict] | None = None,
     unlinked: dict[str, dict[str, set[int]]] | None = None,
+    scip: ScipIndex | None = None,
 ) -> list[dict]:
     """Resolve call sites to the symbols they invoke.
 
@@ -1236,6 +1238,8 @@ def resolve_calls(
     what resolve_inheritance returned, resolved once by the caller.
     ``unlinked`` is filled with the calls that may reach a symbol of the
     repo but that MIMRY could not link: {name: {file: lines}}.
+    ``scip`` answers, as "scip", for a call that would otherwise have a
+    "name" link or none.
 
     A call with a "receiver" (self, this, cls) prefers a method of the
     class around it, then a method of its bases. A call on a receiver
@@ -1273,6 +1277,14 @@ def resolve_calls(
     def left_out(name: str, path: str, line: int | None) -> None:
         if unlinked is not None and line is not None:
             unlinked.setdefault(name, {}).setdefault(path, set()).add(line)
+
+    def settled(targets: list[dict] | None, path: str, line: int | None, name: str):
+        """The targets, or what the SCIP index says when they are a
+        guess by name."""
+        if scip is None or (targets and any(t["by"] != "name" for t in targets)):
+            return targets
+        exact = scip.targets(path, line, name)
+        return targets if exact is None else exact
 
     # Process each file's calls
     for file_path, call_list in calls.items():
@@ -1334,6 +1346,7 @@ def resolve_calls(
             # by a bare name.
             if on is not None and candidates:
                 targets = receivers.resolve(file_path, call, call_line, enclosing_class)
+                targets = settled(targets, file_path, call_line, callee_name)
                 if targets is None and receivers.is_method_name(callee_name, file_path):
                     left_out(callee_name, file_path, call_line)
                 for target_info in targets or ():
@@ -1371,8 +1384,12 @@ def resolve_calls(
             if target_info is None and candidates:
                 target_info = _unique_owner(candidates[0], file_path, owners_by_name)
 
-            if target_info:
-                _append_call(results, file_path, caller, target_info)
+            targets = settled(
+                [target_info] if target_info else None, file_path, call_line, callee_name
+            )
+            if targets is not None:
+                for target_info in targets:
+                    _append_call(results, file_path, caller, target_info)
             elif receivers.may_reach(file_path, call, imported_targets):
                 left_out(callee_name, file_path, call_line)
 
@@ -1425,7 +1442,7 @@ def _append_call(results: list[dict], file_path: str, caller: dict | None, targe
 
 # How a call reached its target, surest first. Rows and edges carry it
 # as resolved_by.
-BY_RANK = {"type": 0, "scope": 1, "import": 2, "route": 3, "name": 4}
+BY_RANK = {"scip": 0, "type": 1, "scope": 2, "import": 3, "route": 4, "name": 5}
 _TYPE_KINDS = frozenset(("class", "interface", "type", "enum", "struct", "record"))
 _BASE_DEPTH = 5
 _REEXPORT_DEPTH = 3

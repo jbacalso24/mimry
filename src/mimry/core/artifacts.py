@@ -27,6 +27,7 @@ from ..security import (
     stat_identity,
     text_mentions_ignored_path,
 )
+from ..state import parse_json_bytes
 from .resolve import BY_RANK, SYMBOL_KIND_PRIORITY, call_family
 
 GRAPH_ARTIFACT_FILES = ("graph.json", "GRAPH_REPORT.md", "manifest.json")
@@ -45,7 +46,7 @@ def _iso_mtime(path: Path) -> str | None:
 
 def _load_json(path: Path) -> Any:
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return parse_json_bytes(path.read_bytes())
     except (OSError, json.JSONDecodeError):
         return None
 
@@ -1040,10 +1041,15 @@ def graph_rows(
         if src:
             nodes_by_file[src].append(n)
     path_tokens = {src: text_terms(src) for src in nodes_by_file}
+    # Splitting every label is the slow part on a large graph. Tokens
+    # that match share their first three letters (term_matches_token),
+    # so a label without such a start has nothing to match.
+    may_match = re.compile("|".join(re.escape(t[:3] if len(t) > 3 else t) for t in located))
     label_tokens = {
-        id(n): text_terms(f"{n.get('label', '')} {n.get('norm_label', '')}")
+        id(n): text_terms(text) if may_match.search(text.lower()) else frozenset()
         for file_nodes in nodes_by_file.values()
         for n in file_nodes
+        for text in (f"{n.get('label', '')} {n.get('norm_label', '')}",)
     }
     matches = matching_tokens(located, set().union(*path_tokens.values(), *label_tokens.values()))
 
