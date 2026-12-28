@@ -70,7 +70,11 @@ def id_pattern(text: str) -> re.Pattern[str]:
         if repeats > _ID_REPEATS:
             raise ValueError(f"use at most {_ID_REPEATS} repeats")
         after_atom = False
-    return re.compile(text, re.ASCII)
+    try:
+        return re.compile(text, re.ASCII)
+    except re.error as exc:
+        # Such as the reversed range in `[z-a]`.
+        raise ValueError(str(exc)) from exc
 
 
 @dataclass(frozen=True)

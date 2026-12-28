@@ -177,7 +177,7 @@ def test_without_settings_the_candidates_are_unchanged(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "text", ["(a+)+$", "a|b", "C.*", "a+?", "a+b+c+", r"\d{5,2}", "x" * 65, ""]
+    "text", ["(a+)+$", "a|b", "C.*", "a+?", "a+b+c+", r"\d{5,2}", "[z-a]", "x" * 65, ""]
 )
 def test_id_pattern_rejects_groups_and_unbounded_repeats(text):
     with pytest.raises(ValueError):
