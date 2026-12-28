@@ -1400,7 +1400,7 @@ def _append_call(results: list[dict], file_path: str, caller: dict | None, targe
 
 # How a call reached its target, surest first. Rows and edges carry it
 # as resolved_by.
-BY_RANK = {"type": 0, "scope": 1, "import": 2, "name": 3}
+BY_RANK = {"type": 0, "scope": 1, "import": 2, "route": 3, "name": 4}
 _TYPE_KINDS = frozenset(("class", "interface", "type", "enum", "struct", "record"))
 _BASE_DEPTH = 5
 _REEXPORT_DEPTH = 3

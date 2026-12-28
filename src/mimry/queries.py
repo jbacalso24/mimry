@@ -1470,6 +1470,8 @@ def inferred_mark(confidence: str, resolved_by: str | None = None) -> str:
     only match says so: its receiver's type was not known."""
     if resolved_by == "name":
         return " (name only)"
+    if resolved_by == "route":
+        return " (route match)"
     return " (inferred)" if confidence == "INFERRED" else ""
 
 

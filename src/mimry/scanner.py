@@ -39,6 +39,7 @@ from .core.documents import (
     extract_document_parts,
     is_document,
 )
+from .core.http_routes import python_http
 from .core.languages import (
     EXTENSION_LANGUAGE,
     is_objc_header,
@@ -870,6 +871,8 @@ def _receiver_references(result: dict, references: dict) -> None:
     for key, value in result.get("receivers", {}).items():
         if value:
             references[key] = value
+    if result.get("http"):
+        references["http"] = result["http"]
 
 
 def _python_call(node: ast.Call) -> dict | None:
@@ -1327,7 +1330,10 @@ def adapt(
         try:
             source = _source_text(content)
             tree = ast.parse(source)
+            decorators: set[int] = set()
+            http: list[dict] = []
             for node in ast.walk(tree):
+                http += python_http(node, decorators)
                 if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                     kind = "class" if isinstance(node, ast.ClassDef) else "function"
                     sid = stable_id(f["file_id"], node.name, kind, getattr(node, "lineno", 0))
@@ -1383,6 +1389,7 @@ def adapt(
                     references.setdefault("abstract", []).append(node.name)
             references["types"] = _python_types(tree)
             references["returns"] = _python_returns(tree)
+            references["http"] = http
         except (SyntaxError, RecursionError, MemoryError) as e:
             # The last two: Python's own parser on a very deep nesting.
             f = file_record(

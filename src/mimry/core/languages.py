@@ -21,6 +21,7 @@ from .data_files import (
     is_requirements_name,
     loads_jsonc,
 )
+from .http_routes import annotated_routes, call_http
 from .receiver_types import RECEIVER_LANGUAGES, call_receiver, declared_types
 from .sql_files import (
     extract_statement,
@@ -2736,6 +2737,7 @@ def _script_block(path: Path, text: str, dialect: str) -> tuple[dict, str]:
         "imports": imports,
         "calls": result["calls"],
         "inherits": result["inherits"],
+        "http": result.get("http", []),
     }
     return block, (status if status != "ok" else result["status"])
 
@@ -2833,6 +2835,7 @@ def _extract_embedded(path: Path, lang: str, source: str) -> dict:
     imports: list[dict] = []
     calls: list[dict] = []
     inherits: list[dict] = []
+    http: list[dict] = []
     statuses: list[str] = []
     if lang == "html":
         tag_definitions, tag_imports = _html_tags(root, raw)
@@ -2851,12 +2854,14 @@ def _extract_embedded(path: Path, lang: str, source: str) -> dict:
         imports += block["imports"]
         calls += block["calls"]
         inherits += block["inherits"]
+        http += block.get("http", [])
         statuses.append(status)
     return {
         "definitions": definitions,
         "imports": imports,
         "calls": calls,
         "inherits": inherits,
+        "http": http,
         "status": next((status for status in statuses if status != "ok"), "ok"),
     }
 
@@ -3708,6 +3713,7 @@ def extract(path: str | Path, source: str, language: str | None = None) -> dict:
     imports: list[dict] = []
     calls: list[dict] = []
     inherits: list[dict] = []
+    http: list[dict] = []
     seen_defs: set[tuple[str, int | None]] = set()
     base_kinds = node_types.get("bases", frozenset())
 
@@ -3773,6 +3779,7 @@ def extract(path: str | Path, source: str, language: str | None = None) -> dict:
                         }
                     )
                     owners.append(node.parent.start_byte if node.parent is not None else None)
+                    http += annotated_routes(lang, node, source, name)
                     # Heritage hangs directly off the type declaration.
                     # Functions have no such child, so this never fires
                     # for them.
@@ -3806,6 +3813,7 @@ def extract(path: str | Path, source: str, language: str | None = None) -> dict:
             call_name = _call_name(lang, node, source)
             if call_name:
                 calls.append(_call_fact(lang, node, source, call_name))
+                http += call_http(lang, node, source, call_name)
 
     if lang in ("haskell", "elixir"):
         definitions = _merge_equations(
@@ -3827,6 +3835,7 @@ def extract(path: str | Path, source: str, language: str | None = None) -> dict:
             "imports": imports,
             "calls": calls,
             "inherits": inherits,
+            "http": http,
             "status": "parse_error:tree_sitter_has_error",
         }
 
@@ -3835,6 +3844,7 @@ def extract(path: str | Path, source: str, language: str | None = None) -> dict:
         "imports": imports,
         "calls": calls,
         "inherits": inherits,
+        "http": http,
         "status": "ok",
     }
     if lang in RECEIVER_LANGUAGES:
