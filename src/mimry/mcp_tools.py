@@ -985,11 +985,14 @@ def mimry_why(
 @_state_guard
 @_requires_text("query", "query", '"share extension removed"')
 @_index_operation(exclusive=True, refresh=True, read_only_retry=True)
-def mimry_history(query: str, limit: int = 10, root: str | None = None) -> dict[str, Any]:
+def mimry_history(
+    query: str, limit: int = 10, root: str | None = None, refs: list[str] | None = None
+) -> dict[str, Any]:
     """Find the commits that added, removed or renamed matching files.
 
     Reads the commit history MIMRY keeps in the index. limit is how many
-    commits to return, newest first among equal matches.
+    commits to return, newest first among equal matches. refs, such as
+    a branch or tag, adds for each commit whether it is in that ref.
     """
     if limit < 1:
         return {
@@ -1003,7 +1006,7 @@ def mimry_history(query: str, limit: int = 10, root: str | None = None) -> dict[
     con = connect_read_only(idx) if read_only else connect(idx)
     try:
         payload = history_payload(
-            con, root_path, sanitize_query(query), limit, read_only=read_only
+            con, root_path, sanitize_query(query), limit, read_only=read_only, refs=refs
         )
     finally:
         con.close()

@@ -7,6 +7,7 @@ set of rules for which files MIMRY indexes.
 from __future__ import annotations
 
 import hashlib
+import re
 import tomllib
 import unicodedata
 from dataclasses import dataclass
@@ -30,6 +31,52 @@ class IndexSettingsError(ValueError):
     """``mimry.toml`` cannot be read, or names an invalid setting."""
 
 
+# The [markdown] ids patterns: a small part of regular expressions, so a
+# pattern from the repository cannot make matching backtrack. Groups,
+# alternatives, anchors and lazy repeats are not in it.
+_ID_MAX_CHARS = 64
+_ID_REPEATS = 2
+_ID_TOKEN = re.compile(
+    r"\\[dw]|\[[A-Za-z0-9_\-]{1,32}\]|[A-Za-z0-9_\-]|[?+*]|\{\d{1,2}(?:,\d{1,2})?\}"
+)
+
+
+def id_pattern(text: str) -> re.Pattern[str]:
+    """The compiled ID pattern, or a ValueError naming the bad part.
+
+    Allowed: letters, digits, _ and -, \\d, \\w, [...] classes of
+    those, and the repeats ? + * {m,n}, at most two per pattern, each
+    right after a letter, digit or class.
+    """
+    if not text or len(text) > _ID_MAX_CHARS:
+        raise ValueError(f"use 1 to {_ID_MAX_CHARS} characters")
+    pos, repeats, after_atom = 0, 0, False
+    while pos < len(text):
+        token = _ID_TOKEN.match(text, pos)
+        if token is None:
+            raise ValueError(f"{text[pos]!r} is not allowed")
+        piece = token.group()
+        pos = token.end()
+        if piece[0] not in "?+*{":
+            after_atom = True
+            continue
+        if not after_atom:
+            raise ValueError("a repeat must follow a letter, digit, \\d, \\w or class")
+        if piece[0] == "{":
+            low, _, high = piece[1:-1].partition(",")
+            if int(low) > int(high or low) or int(high or low) > _ID_MAX_CHARS:
+                raise ValueError(f"{piece} is not a valid repeat")
+        repeats += 1
+        if repeats > _ID_REPEATS:
+            raise ValueError(f"use at most {_ID_REPEATS} repeats")
+        after_atom = False
+    try:
+        return re.compile(text, re.ASCII)
+    except re.error as exc:
+        # Such as the reversed range in `[z-a]`.
+        raise ValueError(str(exc)) from exc
+
+
 @dataclass(frozen=True)
 class IndexSettings:
     """Which files the index covers, as ``mimry.toml`` states.
@@ -46,6 +93,8 @@ class IndexSettings:
     max_file_bytes: int | None = None
     digest: str | None = None
     languages: tuple[tuple[str, str], ...] = ()
+    markdown_ids: tuple[str, ...] = ()
+    markdown_ignored: tuple[str, ...] = ()
 
     def admits(self, rel_path: str) -> bool:
         """Whether a canonical repository-relative path passes the
@@ -111,13 +160,44 @@ def index_settings(root) -> IndexSettings:
         raise IndexSettingsError(
             f"{SETTINGS_FILE} [index] max_file_bytes: must be a positive integer, got {limit!r}"
         )
+    ids, ignored = _markdown_ids(table)
     return IndexSettings(
         include=include,
         exclude=_globs(index, "exclude") or (),
         max_file_bytes=limit,
         digest=hashlib.sha256(raw).hexdigest(),
         languages=_languages(index),
+        markdown_ids=ids,
+        markdown_ignored=ignored,
     )
+
+
+def _markdown_ids(table: dict) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """The valid [markdown] ids patterns, and a message per ignored one.
+
+    A pattern outside the allowed syntax is ignored, not an error, so
+    one bad line does not stop the index.
+    """
+    markdown = table.get("markdown", {})
+    if not isinstance(markdown, dict):
+        raise IndexSettingsError(f"{SETTINGS_FILE}: [markdown] must be a table")
+    unknown = sorted(set(markdown) - {"ids"})
+    if unknown:
+        raise IndexSettingsError(f"{SETTINGS_FILE}: unknown setting {unknown[0]!r} in [markdown]")
+    if "ids" not in markdown:
+        return (), ()
+    patterns = markdown["ids"]
+    if not isinstance(patterns, list) or not all(isinstance(p, str) for p in patterns):
+        raise IndexSettingsError(f"{SETTINGS_FILE} [markdown] ids: must be a list of strings")
+    valid, ignored = [], []
+    for text in patterns:
+        try:
+            id_pattern(text)
+        except ValueError as exc:
+            ignored.append(f"{SETTINGS_FILE} [markdown] ids {text!r} ignored: {exc}")
+        else:
+            valid.append(unicodedata.normalize("NFC", text))
+    return tuple(valid), tuple(ignored)
 
 
 def _languages(index: dict) -> tuple[tuple[str, str], ...]:

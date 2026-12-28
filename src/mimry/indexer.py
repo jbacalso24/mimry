@@ -14,6 +14,7 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
+from . import ui
 from .adapters.config_manifest import is_config_manifest
 from .cache_safety import validated_cache_home
 from .constants import SCHEMA_VERSION
@@ -210,6 +211,7 @@ _REFERENCE_KEYS = (
     "go_module",
     "ts_config",
     "groovy_package",
+    "markdown_ids",
     *RECEIVER_KEYS,
 )
 
@@ -848,6 +850,26 @@ def _doc_link_graph_edges(doc_links, rel_paths, file_id_of) -> list[dict]:
     return edges
 
 
+def _markdown_id_edges(id_refs, rel_paths, file_id_of) -> tuple[list[dict], dict[str, list]]:
+    """symbol -> file for the code-span paths of an ID row that name an
+    indexed file, and those files per symbol id, for `mimry symbol`.
+    """
+    edges, files_of = [], {}
+    for rows in id_refs.values():
+        for row in rows:
+            targets = [posixpath.normpath(path) for path in row["paths"]]
+            linked = [t for t in dict.fromkeys(targets) if t in rel_paths]
+            if not linked:
+                continue
+            files_of[row["symbol_id"]] = linked
+            for target in linked:
+                source = f"symbol:{row['symbol_id']}"
+                edges.append(
+                    _edge(source, f"file:{file_id_of[target]}", "references", "EXTRACTED")
+                )
+    return edges, files_of
+
+
 def _xcode_reference_edges(xcode_refs, rel_paths, file_id_of) -> list[dict]:
     """file -> file, from Xcode project references."""
     edges = []
@@ -966,6 +988,11 @@ def _build_core_graph(
     }
     graph["edges"] += _inheritance_graph_edges(inheritance, symbol_ids)
     graph["edges"] += _doc_link_graph_edges(split_refs["doc_links"], rel_paths, file_id_of)
+    id_edges, id_files = _markdown_id_edges(split_refs["markdown_ids"], rel_paths, file_id_of)
+    graph["edges"] += id_edges
+    for symbol in symbols:
+        if symbol["symbol_id"] in id_files:
+            symbol["files"] = id_files[symbol["symbol_id"]]
     graph["edges"] += _sql_ref_graph_edges(
         resolve_table_refs(split_refs["table_refs"], _sql_object_symbols(files, symbols)),
         file_id_of,
@@ -1220,6 +1247,8 @@ def write_index(root, ptr, *, full: bool = False, copy_from: Path | None = None)
         # file is read, so the digest recorded below matches what was
         # applied.
         settings = index_settings(root)
+        for message in settings.markdown_ignored:
+            ui.warn(message)
         donor = None if copy_from is None else _adapt_cache_of(copy_from, settings)
         _cleanup_generations(root, base, ptr)
         previous = None if full or not ptr.get("generationId") else Path(ptr["indexPath"])

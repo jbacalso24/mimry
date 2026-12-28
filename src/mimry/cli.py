@@ -526,6 +526,13 @@ def build_parser():
         help="Words from the commit message, or a file name or path the commit changed",
     )
     s.add_argument("--limit", type=int, default=10, help="How many commits to show (default 10)")
+    s.add_argument(
+        "--in",
+        dest="refs",
+        action="append",
+        metavar="REF",
+        help="Say whether each commit is in REF (a branch, tag or commit); repeat for more",
+    )
     s.add_argument("--json", action="store_true", help="Print the matching commits as JSON")
     s.set_defaults(func=cmd_history)
     s = sub.add_parser("why", help="Explain why a file or symbol ranked for a task query")

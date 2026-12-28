@@ -69,7 +69,7 @@ more
 ## Next
 end
 """
-    symbols, edges = markdown_heading_symbols("fid", text)
+    symbols, edges, _refs = markdown_heading_symbols("fid", text)
 
     # Check the symbols have correct names, line_start, and line_end
     result = [(s["name"], s["line_start"], s["line_end"]) for s in symbols]
@@ -161,7 +161,7 @@ def test_symbol_falls_back_to_file_names(tmp_path: Path) -> None:
 def test_heading_with_a_secret_is_not_a_symbol() -> None:
     """Test that headings containing secrets are not extracted."""
     text = "## Token ghp_" + "a" * 36 + "\n"
-    symbols, edges = markdown_heading_symbols("fid", text)
+    symbols, edges, _refs = markdown_heading_symbols("fid", text)
     assert symbols == []
     assert edges == []
 
@@ -171,9 +171,49 @@ def test_heading_lines_count_newlines_only():
     text must not shift later headings, and CRLF must not leak into
     titles."""
     text = "# One\r\nfeed\x0cstill line two\r\n## Two ##\r\nsep same line\r\n## Three\r\n"
-    symbols, _ = markdown_heading_symbols("fid", text)
+    symbols, _, _refs = markdown_heading_symbols("fid", text)
     assert [(s["name"], s["line_start"], s["line_end"]) for s in symbols] == [
         ("One", 1, 5),
         ("Two", 3, 4),
         ("Three", 5, 5),
     ]
+
+
+def test_markdown_id_rows_and_headings_are_symbols_only_with_patterns() -> None:
+    """ID rows and headings are symbols only with [markdown] ids."""
+    text = (
+        "# Claims\n\n"
+        "| ID | Text |\n|---|---|\n"
+        "| C10 | Handles `src/auth.py` login |\n"
+        "| **`C11`** | plain |\n"
+        "| x | not an id |\n\n"
+        "## C12 Retries\nbody\n\n"
+        "```\n| C13 | in a fence |\n```\n"
+    )
+    plain_symbols, _, plain_refs = markdown_heading_symbols("fid", text)
+    assert [s["kind"] for s in plain_symbols] == ["heading", "heading"]
+    assert plain_refs == []
+
+    symbols, edges, refs = markdown_heading_symbols("fid", text, ("C\\d+",))
+
+    ids = [(s["name"], s["kind"], s["line_start"], s["line_end"]) for s in symbols]
+    assert ids == [
+        ("Claims", "heading", 1, 14),
+        ("C12", "heading", 9, 14),
+        ("C10", "id", 5, 5),
+        ("C11", "id", 6, 6),
+    ]
+    by_name = {s["name"]: s for s in symbols}
+    assert by_name["C10"]["detail"] == "| C10 | Handles `src/auth.py` login |"
+    assert by_name["C12"]["detail"] == "C12 Retries"
+    assert len(edges) == len(symbols)
+    # Spans are kept as written; the indexer keeps only indexed files.
+    spans = {r["symbol_id"]: r["paths"] for r in refs}
+    assert spans[by_name["C10"]["symbol_id"]] == ["src/auth.py"]
+
+
+def test_markdown_id_text_with_a_secret_is_not_a_symbol() -> None:
+    """Row text that redaction changes is skipped, as for a heading."""
+    text = "| C10 | password=tomatocanary42 |\n"
+    symbols, _, _ = markdown_heading_symbols("fid", text, ("C\\d+",))
+    assert symbols == []
