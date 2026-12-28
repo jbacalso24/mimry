@@ -308,7 +308,7 @@ def _in_python_package(importer: str, rel_paths: set[str]) -> bool:
 
 
 _SUFFIX_INDEX_LANGUAGES = frozenset(
-    ("lua", "perl", "powershell", "elixir", "haskell", "ocaml", "ocaml_interface")
+    ("lua", "perl", "powershell", "elixir", "haskell", "ocaml", "ocaml_interface", "proto")
 )
 
 
@@ -332,6 +332,15 @@ def _resolve_bash(
     importer: str, module: str, rel_paths: set[str], exact_lookup: dict
 ) -> dict | None:
     return _resolve_script_path(importer, module, rel_paths)
+
+
+def _resolve_proto(
+    importer: str, module: str, rel_paths: set[str], exact_lookup: dict
+) -> dict | None:
+    """A proto import is a path with its extension, under a proto root,
+    so it matches a file by its whole path suffix.
+    """
+    return _exact_suffix_match(module, exact_lookup)
 
 
 def _resolve_workflow(importer: str, module: str, rel_paths: set[str]) -> dict | None:
@@ -863,6 +872,7 @@ _SCRIPT_RESOLVERS = {
     "html": _resolve_html,
     "hcl": _resolve_hcl,
     "xml": _resolve_xml,
+    "proto": _resolve_proto,
 }
 
 

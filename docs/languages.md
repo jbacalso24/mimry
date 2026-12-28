@@ -47,6 +47,8 @@ Programming languages give symbols, imports, calls and inheritance; markup, styl
 | TOML | `.toml` |
 | XML | `.csproj`, `.fsproj`, `.nuspec`, `.plist`, `.props`, `.resx`, `.targets`, `.vbproj`, `.xaml`, `.xml`, `.xsd` |
 | Terraform (HCL) | `.hcl`, `.tf`, `.tfvars` |
+| Protocol Buffers | `.proto` |
+| GraphQL | `.gql`, `.graphql` |
 
 Fortran is read in free form only. Fixed-form `.f` and `.for` files do not parse with the grammar MIMRY uses, so they get no symbols or edges.
 
@@ -54,6 +56,10 @@ VB.NET gives its classes, modules, structures, interfaces, enums, subs, function
 Imports give import edges, and Inherits and Implements give inheritance edges, read from the type's header lines because the grammar reads those as errors.
 VB names are case-insensitive, so a call to `savecustomer()` finds `Sub SaveCustomer`.
 A constructor (`Sub New`) takes its type's name, as a C# constructor does.
+
+Protocol Buffers give each `service`, `rpc`, `message` (nested ones too) and `enum`.
+An `import` gives an import edge to the `.proto` file it names, by the path after the proto root.
+GraphQL gives each type, input, interface, enum, union, scalar and `extend type`, and the fields of `Query`, `Mutation` and `Subscription`, but not the fields of other types.
 
 `.pp` and `.m` are checked first, because most `.pp` files are Puppet and most `.m` files are MATLAB.
 A `.pp` file is Pascal only when it has a `unit`, `program` or `library` line, and a `.m` file is Objective-C only when it has an `@interface`, `@implementation`, `@protocol` or `#import` line.

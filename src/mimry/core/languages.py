@@ -117,6 +117,9 @@ EXTENSION_LANGUAGE = {
     ".tf": "hcl",
     ".tfvars": "hcl",
     ".hcl": "hcl",
+    ".proto": "proto",
+    ".graphql": "graphql",
+    ".gql": "graphql",
 }
 
 # Display name for each EXTENSION_LANGUAGE value.
@@ -166,6 +169,8 @@ LANGUAGE_LABELS: dict[str, str] = {
     "toml": "TOML",
     "xml": "XML",
     "hcl": "Terraform (HCL)",
+    "proto": "Protocol Buffers",
+    "graphql": "GraphQL",
     # Symbol-only languages, with no extension entry.
     "markdown": "Markdown",
     "sql": "SQL",
@@ -280,6 +285,28 @@ NODE_TYPES = {
         ),
         "imports": frozenset(["imports_statement"]),
         "calls": frozenset(["invocation"]),
+    },
+    "proto": {
+        "definitions": frozenset(["service", "rpc", "message", "enum"]),
+        "imports": frozenset(["import"]),
+        "calls": frozenset(),
+    },
+    "graphql": {
+        # Only operation roots' fields count (_graphql_root_field_name).
+        "definitions": frozenset(
+            [
+                "object_type_definition",
+                "object_type_extension",
+                "input_object_type_definition",
+                "interface_type_definition",
+                "union_type_definition",
+                "enum_type_definition",
+                "scalar_type_definition",
+                "field_definition",
+            ]
+        ),
+        "imports": frozenset(),
+        "calls": frozenset(),
     },
     "java": {
         # Constructors are declared separately from methods; without
@@ -780,6 +807,16 @@ _LANGUAGE_KINDS = {
     ("vb", "interface_block"): "interface",
     ("vb", "enum_block"): "enum",
     ("vb", "property_declaration"): "variable",
+    ("proto", "service"): "interface",
+    ("proto", "message"): "class",
+    ("proto", "enum"): "enum",
+    ("graphql", "object_type_definition"): "type",
+    ("graphql", "object_type_extension"): "type",
+    ("graphql", "input_object_type_definition"): "type",
+    ("graphql", "interface_type_definition"): "interface",
+    ("graphql", "union_type_definition"): "type",
+    ("graphql", "enum_type_definition"): "enum",
+    ("graphql", "scalar_type_definition"): "type",
 }
 
 
@@ -1079,6 +1116,8 @@ def _definition_name(language: str, node: Any, source: bytes) -> str | None:
         # `Sub New` has no name of its own; like a C# constructor, it is
         # named for its type.
         return _first_identifier(node.parent, source) if node.parent is not None else None
+    if language == "graphql" and node.type == "field_definition":
+        return _graphql_root_field_name(node, source)
 
     try:
         named = node.child_by_field_name("name")
@@ -2941,6 +2980,20 @@ def _vb_import(node: Any, source: bytes) -> str | None:
     return "".join(_text(source, names[-1]).split()) if names else None
 
 
+def _graphql_root_field_name(node: Any, source: bytes) -> str | None:
+    """A field of an operation root (Query, Mutation, Subscription). The
+    fields of every other type are not symbols.
+    """
+    owner = node.parent.parent if node.parent is not None else None
+    if owner is None or owner.type not in ("object_type_definition", "object_type_extension"):
+        return None
+    if _first_identifier(owner, source) not in _GRAPHQL_ROOT_TYPES:
+        return None
+    return _first_identifier(node, source)
+
+
+_GRAPHQL_ROOT_TYPES = frozenset(("Query", "Mutation", "Subscription"))
+
 _IMPORT_READERS = {
     "vb": _vb_import,
     "rust": _rust_import,
@@ -3369,7 +3422,7 @@ _DATA_EXTRACTORS = {
 # Grammars that recover from a syntax error and keep the nodes around
 # it. VB's grammar reads Inherits lines as errors, so a VB class with a
 # base type is an error tree.
-_RECOVERING_LANGUAGES = _STYLE_LANGUAGES | frozenset(("vb",))
+_RECOVERING_LANGUAGES = _STYLE_LANGUAGES | frozenset(("vb", "proto", "graphql"))
 
 # Languages that parse the whole file at once, not as a node walk.
 _WHOLE_FILE_LANGUAGES = _EMBEDDED_LANGUAGES | DATA_LANGUAGES | {"sql", "groovy"}

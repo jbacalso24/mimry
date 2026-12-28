@@ -3978,3 +3978,146 @@ class TestVbCallEdges:
         assert {(e["child_symbol"], e["base_symbol"], e["base_file"]) for e in edges} == {
             ("Customers", "baserepo", "Data/Base.vb"),
         }
+
+
+PROTO_BILLING = """syntax = "proto3";
+import "common/money.proto";
+service BillingService {
+  rpc ChargeCard (ChargeRequest) returns (ChargeResponse);
+}
+message ChargeRequest {
+  message Card { string number = 1; }
+  Card card = 1;
+}
+message Invoice {
+  int64 id = 1;
+  enum Status { OPEN = 0; }
+}
+"""
+
+GRAPHQL_SCHEMA = """type Query {
+  invoice(id: ID!): Invoice
+}
+type Mutation {
+  chargeCard(amount: Int!): Invoice
+}
+extend type Query {
+  version: String
+}
+type Invoice {
+  total: Int
+}
+input InvoiceInput {
+  total: Int
+}
+interface Node {
+  id: ID!
+}
+union Result = Invoice | Node
+scalar Date
+enum Status {
+  OPEN
+}
+"""
+
+
+class TestProtoSymbols:
+    def test_services_rpcs_messages_and_enums_are_symbols(self):
+        result = extract("billing/billing.proto", PROTO_BILLING)
+
+        assert result["status"] == "ok"
+        assert {(d["name"], d["kind"]) for d in result["definitions"]} == {
+            ("BillingService", "interface"),
+            ("ChargeCard", "function"),
+            ("ChargeRequest", "class"),
+            ("Card", "class"),
+            ("Invoice", "class"),
+            ("Status", "enum"),
+        }
+
+    def test_nested_messages_keep_their_own_lines(self):
+        result = extract("billing/billing.proto", PROTO_BILLING)
+
+        lines = {d["name"]: d["line_start"] for d in result["definitions"]}
+        assert lines["Card"] == 7
+        assert lines["Status"] == 12
+
+    def test_import_is_read_as_the_path_it_names(self):
+        result = extract("billing/billing.proto", PROTO_BILLING)
+
+        assert [i["module"] for i in result["imports"]] == ["common/money.proto"]
+
+    def test_import_links_to_the_proto_file_it_names(self):
+        from mimry.core.resolve import resolve_imports
+
+        rel_paths = {"api/billing.proto", "api/common/money.proto", "other/money.proto"}
+
+        results = resolve_imports({"api/billing.proto": ["common/money.proto"]}, rel_paths)
+
+        assert [(r["importer"], r["target"]) for r in results] == [
+            ("api/billing.proto", "api/common/money.proto")
+        ]
+
+    def test_a_syntax_error_keeps_the_symbols_around_it(self):
+        source = (
+            'syntax = "proto3";\nmessage Broken { int32 = ; }\nmessage Invoice { int64 id = 1; }\n'
+        )
+
+        result = extract("billing/broken.proto", source)
+
+        assert result["status"] == "ok"
+        assert "Invoice" in {d["name"] for d in result["definitions"]}
+
+    def test_proto_extension_is_its_own_language(self):
+        assert language_for("api/billing.proto") == "proto"
+
+
+class TestGraphqlSymbols:
+    def test_types_inputs_interfaces_enums_unions_and_scalars_are_symbols(self):
+        result = extract("schema/schema.graphql", GRAPHQL_SCHEMA)
+
+        assert result["status"] == "ok"
+        kinds = {(d["name"], d["kind"]) for d in result["definitions"]}
+        assert {
+            ("Invoice", "type"),
+            ("InvoiceInput", "type"),
+            ("Node", "interface"),
+            ("Result", "type"),
+            ("Date", "type"),
+            ("Status", "enum"),
+        } <= kinds
+
+    def test_only_the_fields_of_the_operation_roots_are_symbols(self):
+        result = extract("schema/schema.graphql", GRAPHQL_SCHEMA)
+
+        fields = {d["name"] for d in result["definitions"] if d["kind"] == "function"}
+        assert fields == {"invoice", "chargeCard", "version"}
+
+    def test_subscription_fields_are_symbols_too(self):
+        result = extract("schema/sub.graphql", "type Subscription {\n  onInvoice: Invoice\n}\n")
+
+        assert {(d["name"], d["kind"]) for d in result["definitions"]} == {
+            ("Subscription", "type"),
+            ("onInvoice", "function"),
+        }
+
+    def test_extend_type_keeps_its_own_line(self):
+        result = extract("schema/schema.graphql", GRAPHQL_SCHEMA)
+
+        extension = [d for d in result["definitions"] if d["name"] == "Query"]
+        assert sorted((d["kind"], d["line_start"]) for d in extension) == [
+            ("type", 1),
+            ("type", 7),
+        ]
+
+    def test_a_syntax_error_keeps_the_types_around_it(self):
+        source = "type Broken {\n  id: \n}\ntype Good {\n  id: ID\n}\n"
+
+        result = extract("schema/broken.graphql", source)
+
+        assert result["status"] == "ok"
+        assert "Good" in {d["name"] for d in result["definitions"]}
+
+    def test_graphql_and_gql_extensions_are_graphql(self):
+        assert language_for("schema.graphql") == "graphql"
+        assert language_for("schema.gql") == "graphql"

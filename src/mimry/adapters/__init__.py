@@ -97,7 +97,8 @@ BUILTIN_ADAPTERS: tuple[AdapterInfo, ...] = (
             " and inheritance relationships, CSS, SCSS, HTML, Vue, and Svelte selectors,"
             " element ids, components, and imports, SQL tables, views, functions, triggers and"
             " indexes, Groovy and Gradle classes, methods and tasks, and JSON, YAML, TOML, XML"
-            " and Terraform keys, ids and resources without reading every file."
+            " and Terraform keys, ids and resources, Protocol Buffers services, messages"
+            " and RPCs, and GraphQL types and root fields without reading every file."
         ),
         notes=(
             "Extracts definitions (functions, classes, structs, interfaces, traits, enums),"
