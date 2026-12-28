@@ -2616,6 +2616,8 @@ def symbol_matches(ptr: dict, name: str) -> list[dict]:
             "language": s["language"],
             "path": files.get(s["file_id"], {}).get("rel_path", s["file_id"]),
             "line_start": s.get("line_start"),
+            "detail": s.get("detail"),
+            "files": s.get("files", []),
         }
         for s in visible_symbols
         if needle in s["name"].lower()

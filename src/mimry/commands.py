@@ -1206,6 +1206,12 @@ def cmd_symbol(a):
             for m in matches[:SYMBOL_DISPLAY_LIMIT]
         ]
     )
+    for m in matches[:SYMBOL_DISPLAY_LIMIT]:
+        # An ID row shows its text, and the files its code spans name.
+        if m.get("detail"):
+            ui.detail(plain(m["detail"]), indent=6)
+        for linked in m.get("files", []):
+            ui.detail(f"links {linked}", indent=6)
     if len(matches) > SYMBOL_DISPLAY_LIMIT:
         ui.detail(
             ui.faint(
