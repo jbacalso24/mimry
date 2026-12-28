@@ -777,6 +777,7 @@ def mimry_brief(query: str, agent: str, root: str | None = None, limit: int = 8)
 
 @tool
 @_state_guard
+@_requires_text("name", "name", '"parse_config"')
 @_index_operation(refresh=True)
 def mimry_symbol(
     name: str,

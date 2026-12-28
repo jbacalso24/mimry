@@ -1605,3 +1605,26 @@ def test_path_file_typed_in_another_case_is_found(tmp_path):
     res = _mimry(repo, cache, "path", "WEB/client.ts", "app/shapes.py")
 
     assert "matched WEB/client.ts" in res.stdout + res.stderr
+
+
+@pytest.mark.parametrize("command", ["symbol", "callers", "callees"])
+@pytest.mark.parametrize("name", ["", "   "])
+def test_a_blank_name_is_a_usage_error_not_a_list_of_everything(tmp_path, command, name):
+    cache = tmp_path / "cache"
+    repo = _indexed_repo(tmp_path, cache, {"app/one.py": ONE})
+
+    res = _mimry(repo, cache, command, name)
+
+    assert res.returncode == 2
+    assert "Give a name" in res.stdout + res.stderr
+
+
+def test_mcp_symbol_blank_name_returns_empty_name(tmp_path, monkeypatch):
+    cache = tmp_path / "cache"
+    monkeypatch.setenv("MIMRY_CACHE_HOME", str(cache))
+    repo = _repo(tmp_path, cache)
+
+    payload = mcp_tools.mimry_symbol(" ", str(repo))
+
+    assert payload["returncode"] == 2
+    assert payload["error"]["code"] == "empty_name"

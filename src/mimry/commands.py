@@ -1055,12 +1055,14 @@ def _location(path: str, line) -> str:
     return f"{path}:{line}" if line else path
 
 
+@_requires_text("name", "name", "mimry callers parse_config")
 @_fresh_index
 @_index_reader
 def cmd_callers(a):
     return _print_calls(a, "callers")
 
 
+@_requires_text("name", "name", "mimry callees parse_config")
 @_fresh_index
 @_index_reader
 def cmd_callees(a):
@@ -1166,6 +1168,7 @@ def cmd_why(a):
 SYMBOL_DISPLAY_LIMIT = 50
 
 
+@_requires_text("name", "name", "mimry symbol parse_config")
 @_fresh_index
 @_index_reader
 def cmd_symbol(a):

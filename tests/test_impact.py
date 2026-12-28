@@ -594,3 +594,18 @@ def test_impact_file_typed_in_another_case_is_found(tmp_path):
     payload = _json(repo, cache, "b", "--file", "APP/CHAIN.PY")
 
     assert payload.get("error") is None
+
+
+def test_base_outside_a_git_repository_says_so(tmp_path):
+    cache = tmp_path / "cache"
+    folder = tmp_path / "folder"
+    folder.mkdir()
+    (folder / "m.py").write_text("def a():\n    return 1\n", encoding="utf-8")
+    assert _mimry(folder, cache, "init").returncode == 0
+    assert _mimry(folder, cache, "index").returncode == 0
+
+    res = _mimry(folder, cache, "impact", "--base", "main")
+
+    assert res.returncode == 1
+    assert "This folder is not a git repository" in res.stdout + res.stderr
+    assert "No commit, branch or tag" not in res.stdout + res.stderr

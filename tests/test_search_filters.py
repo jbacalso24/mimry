@@ -12,7 +12,7 @@ from mimry.indexer import write_index
 from mimry.mcp_tools import mimry_find
 from mimry.paths import idx_path
 from mimry.pieces import piece_file_ranking, piece_files
-from mimry.search import _path_glob_matches, _search_scope, find_rows
+from mimry.search import _path_glob_matches, _search_scope, _validated_globs, find_rows
 from mimry.storage import load_pointer, save_pointer
 
 FIXTURE = Path(__file__).parent / "fixtures" / "simple_repo"
@@ -581,3 +581,10 @@ def test_learned_order_moves_a_source_file_above_a_doc(tmp_path):
     assert [row["path"] for row in ranked] == ["src/app.py", "docs/design.md"]
     assert [row["score"] for row in ranked] == [100, 90]
     assert all("learned" in row["parts"] for row in ranked)
+
+
+def test_a_bracket_glob_without_a_close_is_a_literal_not_an_error():
+    # fnmatch reads an unclosed "[" as a plain character.
+    assert _validated_globs(["[bad"], "path glob") == ("[bad",)
+    assert _path_glob_matches("[bad", "[bad")
+    assert not _path_glob_matches("bad", "[bad")

@@ -47,7 +47,7 @@ from .core.artifacts import (
 from .core.languages import EXTENSION_LANGUAGE
 from .core.resolve import BODY_KINDS, symbol_selection_key
 from .freshness import index_freshness
-from .history import history_mentions
+from .history import NOT_A_REPO, history_mentions
 from .indexer import write_index
 from .intent import (
     TEST_TERMS,
@@ -1688,6 +1688,8 @@ def _merge_base(root: Path, ref: str) -> tuple[str, tuple[str, str] | None]:
         root, "rev-parse", "--verify", "--quiet", "--end-of-options", f"{ref}^{{commit}}"
     )
     if commit is None:
+        if _git_stdout(root, "rev-parse", "--is-inside-work-tree") is None:
+            return "", ("not_a_repo", NOT_A_REPO)
         message = f'No commit, branch or tag named "{ref}".'
         if _git_stdout(root, "rev-parse", "--verify", "--quiet", f"origin/{ref}^{{commit}}"):
             message += f" Did you mean origin/{ref}?"
