@@ -176,6 +176,20 @@ To show the session total in Claude Code's status line, set this in your Claude 
 {"statusLine": {"type": "command", "command": "mimry stats --statusline"}}
 ```
 
+For more than one number, install the status bar, a separate Claude Code plugin:
+
+```text
+/plugin marketplace add jbacalso24/mimry
+/plugin install mimry-bar@mimry
+```
+
+It is one line above the prompt: whether the index is fresh, this session's MIMRY lookups and greps, and how many of the files edited after a lookup were in MIMRY's top 5.
+A file the session created is not counted, since no lookup could have named it.
+`More` adds the last query with its top files, and buttons to reindex, run `mimry doctor` or open the context pack.
+While an index run is going, the line shows its current step.
+Hide it for one repository with `Hide`, and bring it back with `/mimry-bar`.
+It needs a Claude Code version that can load mods, and everything it shows comes from this machine.
+
 ## Output
 
 Every command answers the same way: one line that says what happened, a few indented details, and a next step only when something needs doing.
