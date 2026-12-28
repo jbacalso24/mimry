@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -40,7 +41,7 @@ from .core.resolve import (
 from .core.tsconfig import build_ts_paths
 from .embed import build_title_cache
 from .history import update_history
-from .paths import graph_output_dir, idx_path, now, pointer_file
+from .paths import graph_output_dir, idx_path, mdir, now, pointer_file
 from .pieces import (
     PIECES_FTS_CREATE,
     document_body,
@@ -146,23 +147,33 @@ def _seed_database(previous: Path, staging: Path) -> None:
 class _Progress:
     """One self-overwriting status line on stderr.
 
-    Only for an interactive terminal.
+    Only for an interactive terminal. The same line also goes to
+    ``report`` once a second, for the status bar.
     """
 
-    def __init__(self, enabled: bool):
+    def __init__(self, enabled: bool, report: Path | None = None):
         self.enabled = enabled
         self.last = 0.0
+        self.report = report
+        self.reported = float("-inf")
 
     def __call__(self, message: str, *, force: bool = False) -> None:
+        clock = time.monotonic()
+        if self.report is not None and clock - self.reported >= 1:
+            self.reported = clock
+            with contextlib.suppress(OSError):
+                self.report.write_text(message, encoding="utf-8")
         if not self.enabled:
             return
-        clock = time.monotonic()
         if force or clock - self.last >= 0.1:
             self.last = clock
             sys.stderr.write(f"\r\x1b[K{message}")
             sys.stderr.flush()
 
     def done(self) -> None:
+        if self.report is not None:
+            with contextlib.suppress(OSError):
+                self.report.unlink(missing_ok=True)
         if self.enabled:
             sys.stderr.write("\r\x1b[K")
             sys.stderr.flush()
@@ -189,6 +200,8 @@ def _symbol_order(symbol: dict) -> tuple:
     )
 
 
+# The current step of an index run, in .mimry/ while it runs.
+PROGRESS_FILE = "progress"
 SKIPPED = "skipped"
 UNINDEXABLE = "unindexable"
 MISSING_DEPENDENCY = "parse_error:MissingDependency"
@@ -1207,7 +1220,7 @@ def write_index(root, ptr, *, full: bool = False, copy_from: Path | None = None)
     # Validate before creating anything: mkdir below would make a
     # refused folder look like a MIMRY cache.
     validated_cache_home(root)
-    progress = _Progress(_stderr_is_tty())
+    progress = _Progress(_stderr_is_tty(), mdir(root) / PROGRESS_FILE)
     base = idx_path(ptr["rootId"])
     generations = base / "generations"
     base.mkdir(parents=True, exist_ok=True)

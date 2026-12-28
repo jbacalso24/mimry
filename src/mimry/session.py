@@ -72,6 +72,7 @@ FILE_LOG = "session-files.jsonl"
 # One row per search a hook call made, by kind (#658). Trimmed only once
 # the file passes its byte cap, so the hook never reads it to append.
 SEARCH_LOG = "session-searches.jsonl"
+SHOWN_LIMIT = 5
 SEARCH_LINE_LIMIT = 5000
 SEARCH_LOG_MAX_BYTES = 1_000_000
 START_LOG = "session-starts.jsonl"
@@ -234,10 +235,12 @@ def _stamp(row: dict[str, Any]) -> float | None:
         return None
 
 
-def log_file_event(root: Path, session: str, action: str, raw_paths: list[Any]) -> None:
+def log_file_event(
+    root: Path, session: str, action: str, raw_paths: list[Any], *, new: bool = False
+) -> None:
     """Append an ``opened`` or ``changed`` event per repo path.
 
-    Never raises.
+    ``new`` marks a file the edit created. Never raises.
     """
     try:
         state = _state_dir(root)
@@ -250,10 +253,8 @@ def log_file_event(root: Path, session: str, action: str, raw_paths: list[Any]) 
         # Under the append lock: a rewrite of this log cannot drop it.
         with _append_lock(state):
             for rel in rels:
-                _append(
-                    state / FILE_LOG,
-                    {"time": when, "session": session, "action": action, "path": rel},
-                )
+                row = {"time": when, "session": session, "action": action, "path": rel}
+                _append(state / FILE_LOG, {**row, "new": True} if new else row)
     except Exception:
         # The log is optional; never fail the hook or the command.
         pass
@@ -435,8 +436,14 @@ def log_hook_command(root: Path, session: str, queries: list[str]) -> None:
         pass
 
 
-def log_searches(root: Path, session: str, kinds: list[str]) -> None:
+def log_searches(
+    root: Path, session: str, kinds: list[str], paths: list[str] | None = None
+) -> None:
     """Append one row per search a hook call made: mimry or grep.
+
+    A ``shown`` row carries the ``paths`` an answer named first instead.
+    The query log drops them once a query's window closes, and the
+    status bar's hit rate needs the whole session.
 
     The append is the locked one the file log uses. The file is read
     only once it has grown past SEARCH_LOG_MAX_BYTES, and is then cut
@@ -450,7 +457,8 @@ def log_searches(root: Path, session: str, kinds: list[str]) -> None:
         path = state / SEARCH_LOG
         with _append_lock(state):
             for kind in kinds:
-                _append(path, {"time": when, "session": session, "kind": kind})
+                row: dict[str, Any] = {"time": when, "session": session, "kind": kind}
+                _append(path, row if paths is None else {**row, "paths": paths})
             if path.stat().st_size > SEARCH_LOG_MAX_BYTES:
                 _write_rows(path, _read_rows(path), limit=SEARCH_LINE_LIMIT)
     except Exception:
@@ -540,6 +548,8 @@ def record_query(
         if tag:
             row["session"] = tag
         _append(state / QUERY_LOG, row)
+        if tag and row["shown"]:
+            log_searches(root, tag, ["shown"], row["shown"][:SHOWN_LIMIT])
     except Exception:
         pass
 

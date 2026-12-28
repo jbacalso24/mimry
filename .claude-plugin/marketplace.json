@@ -9,6 +9,11 @@
       "name": "mimry",
       "source": "./plugins/mimry",
       "description": "Local code search and MCP server for AI coding agents. Ranks the files a coding task touches."
+    },
+    {
+      "name": "mimry-bar",
+      "source": "./plugins/mimry-bar",
+      "description": "A status bar for MIMRY: index state, lookups against greps, and hit rate."
     }
   ]
 }
