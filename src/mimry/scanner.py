@@ -55,6 +55,7 @@ from .notebooks import notebook_source
 from .paths import cache_home, canonical_rel_path, stable_id
 from .reuse import code_fingerprint
 from .security import (
+    REDACTED,
     _has_heavy_ignore,
     contains_sensitive_data,
     has_sensitive_content,
@@ -892,6 +893,28 @@ def _python_call(node: ast.Call) -> dict | None:
     return call
 
 
+def _python_tree(source: str, raw: bytes | None) -> ast.Module:
+    """The tree of a Python file's indexed text.
+
+    Redacting a value over several lines can leave text that does not
+    parse. The structure then comes from the file itself (``raw``), with
+    every name and string that the redacted text does not hold emptied,
+    so nothing redacted is recorded (#717).
+    """
+    try:
+        return ast.parse(source)
+    except SyntaxError:
+        if raw is None or REDACTED not in source:
+            raise
+    tree = ast.parse(_source_text(raw))
+    kept: dict[str, bool] = {}
+    for node in ast.walk(tree):
+        for field, value in ast.iter_fields(node):
+            if isinstance(value, str) and not kept.setdefault(value, value in source):
+                setattr(node, field, "")
+    return tree
+
+
 def _python_types(tree: ast.Module) -> list[dict]:
     """Declared types of names, by scope.
 
@@ -1326,7 +1349,7 @@ def adapt(
         f = file_record(path, root, "python-ast", "ok", hint, snapshot)
         try:
             source = _source_text(content)
-            tree = ast.parse(source)
+            tree = _python_tree(source, snapshot[0] if ext == ".py" else None)
             for node in ast.walk(tree):
                 if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                     kind = "class" if isinstance(node, ast.ClassDef) else "function"

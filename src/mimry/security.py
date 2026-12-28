@@ -2092,8 +2092,10 @@ def _redacted_value_end(match: re.Match[str], scanner: _Scanner) -> int | None:
         and (match.start() == 0 or text[match.start() - 1] in "\r\n")
     ):
         # On a line of its own, as in ``.env`` and YAML, a comma is part
-        # of the value.
-        return _LINE_REST_RE.match(text, end).end()
+        # of the value. One that ends the line separates items in code
+        # and stays, or the redacted file would not parse.
+        rest = _LINE_REST_RE.match(text, end)
+        return end if rest.group().strip() == "," else rest.end()
     return end
 
 
