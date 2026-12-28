@@ -2190,7 +2190,7 @@ def _remove_opted_out_hooks(
     --no-hooks works as --no-prompt-hook does for the prompt hook. Other
     keys and hooks stay, and a file MIMRY made goes once it is empty.
     """
-    if hooks is not False:
+    if hooks is not False or not _user_level_hooks(cfg.key):
         return []
     scope_root, scope_cfg = _hook_scope(root, cfg, project)
     recorded = frozenset(_read_created(_read_state(dst), _state_base(dst, root, project)))

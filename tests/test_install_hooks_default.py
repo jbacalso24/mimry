@@ -233,6 +233,10 @@ def test_codex_hooks_follow_codex_home(home, tmp_path, monkeypatch, capsys):
     assert not _codex_hooks(home).exists()
 
 
+def test_no_hooks_works_for_an_agent_without_hooks(home, capsys):
+    assert main(["install", "--platform", "cursor", "--no-hooks", *NO_MCP]) == 0
+
+
 def test_codex_project_hooks_stay_opt_in(home, repo, capsys):
     assert main(["--root", str(repo), "install", "--platform", "codex", "--project", *NO_MCP]) == 0
     assert not (repo / ".codex" / "hooks.json").exists()
