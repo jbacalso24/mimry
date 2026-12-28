@@ -174,11 +174,12 @@ def test_a_file_named_after_a_long_filler_is_still_found(repo, monkeypatch, caps
 def test_a_megabyte_prompt_is_decided_quickly(repo, monkeypatch, capsys, shape):
     prompt = "please fix the code in " + shape + " fix it"
 
-    started = time.perf_counter()
+    # CPU time, not wall time: a busy machine is not a complexity bug.
+    started = time.process_time()
     _prompt(monkeypatch, capsys, repo, prompt)
 
-    # Each shape takes about 50 ms; the bound leaves room for slow CI.
-    assert time.perf_counter() - started < 0.5
+    # Each shape takes about 50 ms; a quadratic scan takes minutes.
+    assert time.process_time() - started < 2.0
 
 
 def test_prompt_hook_prints_nothing_when_switched_off(repo, monkeypatch, capsys):
