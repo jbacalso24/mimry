@@ -96,6 +96,7 @@ from .queries import (
     run_path,
     run_preflight,
     run_why,
+    shown_name,
     symbol_matches,
     symbol_source,
     write_context_pack,
@@ -1086,7 +1087,10 @@ def _print_calls(a, relation: str) -> int:
         if payload["ambiguous"]:
             print(ambiguity_message(name, payload["candidates"]))
             ui.table(
-                [(_location(c["path"], c["line"]), c["kind"]) for c in payload["candidates"]],
+                [
+                    (_location(c["path"], c["line"]), c["kind"], shown_name(c))
+                    for c in payload["candidates"]
+                ],
                 indent=4,
             )
             return 0
@@ -1094,7 +1098,10 @@ def _print_calls(a, relation: str) -> int:
         if payload["error"]["code"] == "unknown_line":
             ui.detail("Candidates:")
             ui.table(
-                [(_location(c["path"], c["line"]), c["kind"]) for c in payload["candidates"]],
+                [
+                    (_location(c["path"], c["line"]), c["kind"], shown_name(c))
+                    for c in payload["candidates"]
+                ],
                 indent=4,
             )
         elif payload["error"]["code"] == "unknown_file":
@@ -1152,7 +1159,7 @@ def _print_call_answer(payload: dict, name: str, relation: str, depth: int) -> N
 
 
 def _call_row(result: dict, depth: int) -> tuple:
-    name = result["name"] + inferred_mark(result["confidence"], result.get("resolved_by"))
+    name = shown_name(result) + inferred_mark(result["confidence"], result.get("resolved_by"))
     cells = [name, result["kind"], f"line {result['line']}" if result["line"] else ""]
     if depth > 1:
         cells.append("direct" if result["depth"] == 1 else f"{result['depth']} calls away")
@@ -1207,7 +1214,7 @@ def cmd_symbol(a):
     ui.table(
         [
             (
-                m["name"],
+                shown_name(m),
                 m["kind"],
                 m["path"] + (f":{m['line_start']}" if m["line_start"] else ""),
             )
@@ -1250,13 +1257,16 @@ def _print_symbol_source(answer: dict) -> int:
             return 1
         print(ambiguity_message(answer["name"], answer["candidates"]))
         ui.table(
-            [(_location(c["path"], c["line"]), c["kind"]) for c in answer["candidates"]],
+            [
+                (_location(c["path"], c["line"]), c["kind"], shown_name(c))
+                for c in answer["candidates"]
+            ],
             indent=4,
         )
         return 0
     picked, source = answer["picked"], answer["source"]
     path, first, last = source["path"], source["start_line"], source["end_line"]
-    ui.title(f"{picked['kind']} {answer['name']} ({path}:{first}-{last})")
+    ui.title(f"{picked['kind']} {shown_name(picked)} ({path}:{first}-{last})")
     print()
     if "status" in source:
         reason = _WITHHELD_REASON[source["status"]]

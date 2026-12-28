@@ -609,3 +609,14 @@ def test_base_outside_a_git_repository_says_so(tmp_path):
     assert res.returncode == 1
     assert "This folder is not a git repository" in res.stdout + res.stderr
     assert "No commit, branch or tag" not in res.stdout + res.stderr
+
+
+def test_impact_dotted_name_picks_the_method(tmp_path):
+    store = "class Store:\n    def save(self, o):\n        return o\n"
+    repo, cache = _repo(tmp_path, {"app/store.py": store, "pyproject.toml": PYPROJECT})
+
+    payload = _json(repo, cache, "Store.save")
+
+    assert [(t["name"], t["kind"], t["owner"]) for t in payload["targets"]] == [
+        ("save", "method", "Store")
+    ]

@@ -1599,6 +1599,8 @@ def calls_payload(
         }
         return payload
     file, line = split_file_line(file, line)
+    owners = method_owners(fresh["files"], fresh["symbols"])
+    name, file, line = _dotted_method(name, file, line, fresh["files"], fresh["symbols"], owners)
     wanted = _file_filter(file, root, fresh) if file else None
     span_ends = _symbol_ends(_symbols_by_path(fresh)) if line is not None else None
     payload = call_lookup(load_graph(root), name, relation, depth, wanted, line, span_ends)
@@ -1606,6 +1608,8 @@ def calls_payload(
         payload["error"] = _unindexed_file_error(file, root, fresh) or _missing_target_error(
             name, file, payload, line
         )
+    rows = [payload["target"], *payload["results"], *payload.get("candidates", [])]
+    _mark_methods(rows, owners)
     return payload
 
 
@@ -2049,6 +2053,11 @@ def impact_payload(
         message = f"The graph files are {health['status']}, so impact can't be checked"
         return _impact_error(payload, "graph_not_current", message)
     graph = load_graph(root)
+    owners = method_owners(fresh["files"], fresh["symbols"])
+    if target is not None:
+        target, file, line = _dotted_method(
+            target, file, line, fresh["files"], fresh["symbols"], owners
+        )
     files_by_id = {f["file_id"]: f["rel_path"] for f in fresh["files"]}
     indexed = set(files_by_id.values())
     symbols_by_path = _symbols_by_path(fresh)
@@ -2100,6 +2109,7 @@ def impact_payload(
             if lookup["ambiguous"]:
                 # Candidates answer until --file or --line picks one.
                 message = ambiguity_message(target, candidates)
+                _mark_methods(candidates, owners)
                 payload.update(summary=message, ambiguous=True, candidates=candidates)
                 return payload
             if lookup.get("line_missed"):
@@ -2159,6 +2169,7 @@ def impact_payload(
             if file_tests:
                 fallback.append(rel)
                 tests = sorted(set(tests) | set(file_tests))
+    _mark_methods([*targets, *callers], owners)
     payload.update(
         targets=targets,
         callers=callers,
@@ -2212,7 +2223,7 @@ def _print_impact(payload: dict) -> None:
     if payload.get("ambiguous"):
         print(payload["summary"])
         ui.table(
-            [(_at(c["path"], c["line"]), c["kind"]) for c in payload["candidates"]],
+            [(_at(c["path"], c["line"]), c["kind"], shown_name(c)) for c in payload["candidates"]],
             indent=4,
         )
         return
@@ -2222,7 +2233,10 @@ def _print_impact(payload: dict) -> None:
         suggestions = error.get("suggestions") or []
         if candidates and error["code"] == "unknown_line":
             ui.detail("Candidates:")
-            ui.table([(_at(c["path"], c["line"]), c["kind"]) for c in candidates], indent=4)
+            ui.table(
+                [(_at(c["path"], c["line"]), c["kind"], shown_name(c)) for c in candidates],
+                indent=4,
+            )
         elif candidates:
             ui.detail("Did you mean:")
             ui.table([(c["name"], _at(c["path"], c["line"])) for c in candidates], indent=4)
@@ -2235,7 +2249,7 @@ def _print_impact(payload: dict) -> None:
         print()
         ui.title(f"Targets ({len(payload['targets']):,})")
         ui.listing(
-            [f"{t['name']} ({_at(t['path'], t['line'])})" for t in payload["targets"]],
+            [f"{shown_name(t)} ({_at(t['path'], t['line'])})" for t in payload["targets"]],
             IMPACT_SHOWN,
         )
     by_depth: dict[int, list[dict]] = defaultdict(list)
@@ -2250,7 +2264,7 @@ def _print_impact(payload: dict) -> None:
         ui.title(f"{heading} ({counts})")
         ui.listing(
             [
-                f"{r['name']} ({_at(r['path'], r['line'])})"
+                f"{shown_name(r)} ({_at(r['path'], r['line'])})"
                 f"{inferred_mark(r['confidence'], r.get('resolved_by'))}"
                 for r in source
             ],
@@ -2352,20 +2366,23 @@ def outline_payload(root: Path, ptr: dict, file: str) -> dict:
     for sym in sorted(_targetable(file_syms), key=lambda s: symbol_selection_key(s, rel)):
         chosen.setdefault((sym["name"], sym.get("line_start")), sym)
     spans = sorted(_symbol_spans(list(chosen.values())), key=lambda t: (t[1], -t[2], t[0]["name"]))
-    enclosing: list[int] = []
+    enclosing: list[tuple[int, str]] = []
     for sym, start, end in spans:
-        while enclosing and enclosing[-1] < start:
+        while enclosing and enclosing[-1][0] < start:
             enclosing.pop()
+        kind = sym["kind"]
+        if kind == "function" and enclosing and enclosing[-1][1] in _CLASS_KINDS:
+            kind = "method"
         payload["symbols"].append(
             {
                 "name": sym["name"],
-                "kind": sym["kind"],
+                "kind": kind,
                 "line_start": start,
                 "line_end": None if end == _OPEN_END else end,
                 "depth": len(enclosing),
             }
         )
-        enclosing.append(end)
+        enclosing.append((end, sym["kind"]))
     return payload
 
 
@@ -2607,31 +2624,115 @@ def _joined(items: list[str], total: int) -> str:
     return ", ".join(items) + (f", +{total - len(items):,} more" if total > len(items) else "")
 
 
+_CLASS_KINDS = ("class", "interface")
+
+
+def method_owners(files: list[dict], symbols: list[dict]) -> dict[tuple[str, int], str]:
+    """(path, line) of each function that sits directly in a class span,
+    mapped to the class's name. The nesting is the one outline shows.
+    Only the shown kind changes: the index keeps "function".
+    """
+    paths = {f["file_id"]: f["rel_path"] for f in files}
+    by_file: dict[str, list[dict]] = defaultdict(list)
+    for sym in symbols:
+        if sym.get("file_id") in paths and None not in (
+            sym.get("line_start"),
+            sym.get("line_end"),
+        ):
+            by_file[sym["file_id"]].append(sym)
+    owners: dict[tuple[str, int], str] = {}
+    for file_id, syms in by_file.items():
+        syms.sort(key=lambda s: (s["line_start"], -s["line_end"]))
+        stack: list[dict] = []
+        for sym in syms:
+            while stack and stack[-1]["line_end"] < sym["line_end"]:
+                stack.pop()
+            if sym.get("kind") == "function" and stack and stack[-1].get("kind") in _CLASS_KINDS:
+                owners[(paths[file_id], sym["line_start"])] = stack[-1]["name"]
+            stack.append(sym)
+    return owners
+
+
+def _mark_methods(rows: list, owners: dict, line_key: str = "line") -> None:
+    """Show each method row as kind method, with its owner, in place."""
+    for row in rows:
+        if row is None:
+            continue
+        owner = owners.get((row.get("path"), row.get(line_key)))
+        if owner is not None:
+            row.update(owner=owner, kind="method")
+
+
+def shown_name(row: dict) -> str:
+    """A method's name as Owner.name, else the name."""
+    return f"{row['owner']}.{row['name']}" if row.get("owner") else row["name"]
+
+
+def _dotted_method(name, file, line, files, symbols, owners):
+    """``Store.save`` picks the method ``save`` of class ``Store`` when
+    no symbol has that whole name and exactly one method fits. Otherwise
+    the name, file and line come back as they were.
+    """
+    if not name or "." not in name or any(s["name"] == name for s in symbols):
+        return name, file, line
+    owner_name, _, base = name.rpartition(".")
+    paths = {f["file_id"]: f["rel_path"] for f in files}
+    sites = sorted(
+        {
+            (paths[s["file_id"]], s["line_start"])
+            for s in symbols
+            if s["name"] == base
+            and s.get("file_id") in paths
+            and owners.get((paths[s["file_id"]], s.get("line_start"))) == owner_name
+        }
+    )
+    if len(sites) != 1:
+        return name, file, line
+    path, start = sites[0]
+    return base, file or path, start if line is None else line
+
+
+def _visible_records(ptr: dict) -> tuple[list[dict], list[dict]]:
+    idx = Path(ptr["indexPath"])
+    return filter_index_records(load_jsonl(idx / "files.jsonl"), load_jsonl(idx / "symbols.jsonl"))
+
+
 def symbol_matches(ptr: dict, name: str) -> list[dict]:
     """Symbols whose name contains ``name``; falling back to file
     names.
 
     Agents often ask for a script or module by name, and a file such as
     ``scan_standards.py`` need not define a symbol called that.
+    A dotted name (``Store.save``) also finds the method of that class.
     """
-    idx = Path(ptr["indexPath"])
-    visible_files, visible_symbols = filter_index_records(
-        load_jsonl(idx / "files.jsonl"), load_jsonl(idx / "symbols.jsonl")
-    )
+    visible_files, visible_symbols = _visible_records(ptr)
     files = {f["file_id"]: f for f in visible_files}
-    needle = name.lower()
-    matches = [
-        {
+    owners = method_owners(visible_files, visible_symbols)
+
+    def row(s: dict) -> dict:
+        path = files.get(s["file_id"], {}).get("rel_path", s["file_id"])
+        out = {
             "name": s["name"],
             "kind": s["kind"],
             "language": s["language"],
-            "path": files.get(s["file_id"], {}).get("rel_path", s["file_id"]),
+            "path": path,
             "line_start": s.get("line_start"),
             **{key: s[key] for key in ("detail", "files") if s.get(key)},
         }
-        for s in visible_symbols
-        if needle in s["name"].lower()
-    ]
+        _mark_methods([out], owners, "line_start")
+        return out
+
+    needle = name.lower()
+    matches = [row(s) for s in visible_symbols if needle in s["name"].lower()]
+    if not matches and "." in name:
+        owner_name, _, base = name.rpartition(".")
+        matches = [
+            row(s)
+            for s in visible_symbols
+            if s["name"] == base
+            and owners.get((files.get(s["file_id"], {}).get("rel_path"), s.get("line_start")))
+            == owner_name
+        ]
     if matches:
         return matches
     return [
@@ -2661,10 +2762,14 @@ def symbol_source(
     (from ``calls_payload``, as ``mimry callers`` gives them), or the
     candidates when several share the name.
     """
+    files, symbols = _visible_records(ptr)
+    owners = method_owners(files, symbols)
+    file, line = split_file_line(file, line)
+    name, file, line = _dotted_method(name, file, line, files, symbols, owners)
     everything = _named_definitions(root, ptr, name)
     if not everything:
         return None
-    file, line = split_file_line(file, line)
+    _mark_methods(everything, owners)
     rows = _narrow_definitions(root, everything, file, line)
     answer = {
         "name": name,

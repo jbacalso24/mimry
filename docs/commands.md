@@ -211,6 +211,8 @@ Scripts and hooks can tell an answer from a miss by the exit code.
 | Invalid argument values, such as a bad depth or outcome | 2 |
 
 A name that several symbols share exits 0 and lists the candidates with their `path:line`.
+A function inside a class, such as a Python method, is shown as kind `method` with its owner, as `Store.save`, in these lists and in `--json`.
+`Store.save` picks that method for `symbol`, `callers`, `callees` and `impact` when no symbol has the whole dotted name.
 Add `--file <path>` when they are in different files, or `--line N` (or `--file <path>:N`) when some share one.
 A `--line` that starts no candidate and spans none exits 1 and lists the candidates.
 `path` between two indexed names with no connection also exits 0, because that is an answer.

@@ -1402,7 +1402,7 @@ def test_line_picks_the_definition_for_callers_callees_and_impact(tmp_path):
 
     impact = _mimry(repo, cache, "impact", "ReadInConfig", "--line", "10")
     assert impact.returncode == 0, impact.stderr
-    assert "Targets (1)\n  ReadInConfig (pkg/config.py:10)" in impact.stdout
+    assert "Targets (1)\n  Viper.ReadInConfig (pkg/config.py:10)" in impact.stdout
     assert "reload (pkg/config.py:13)" in impact.stdout
     assert "use_function" not in impact.stdout
 
@@ -1628,3 +1628,72 @@ def test_mcp_symbol_blank_name_returns_empty_name(tmp_path, monkeypatch):
 
     assert payload["returncode"] == 2
     assert payload["error"]["code"] == "empty_name"
+
+
+METHOD_STORE = """class Store:
+    def save(self, o):
+        return o
+
+    def twice(self, o):
+        return self.save(o)
+
+
+def save(x):
+    return x
+"""
+
+METHOD_CALLER = """from .store import save
+
+
+def refund(order_id):
+    return save(order_id)
+"""
+
+
+def test_a_method_is_shown_by_its_owner_and_kind(tmp_path):
+    cache = tmp_path / "cache"
+    repo = _indexed_repo(
+        tmp_path, cache, {"app/store.py": METHOD_STORE, "app/orders.py": METHOD_CALLER}
+    )
+
+    payload = json.loads(_mimry(repo, cache, "callers", "save", "--json").stdout)
+
+    assert payload["ambiguous"] is True
+    shown = {(c["kind"], c.get("owner"), c["name"], c["line"]) for c in payload["candidates"]}
+    assert shown == {("method", "Store", "save", 2), ("function", None, "save", 9)}
+
+
+def test_dotted_name_picks_that_method_for_callers_and_callees(tmp_path):
+    cache = tmp_path / "cache"
+    repo = _indexed_repo(
+        tmp_path, cache, {"app/store.py": METHOD_STORE, "app/orders.py": METHOD_CALLER}
+    )
+
+    callers = json.loads(_mimry(repo, cache, "callers", "Store.save", "--json").stdout)
+    callees = json.loads(_mimry(repo, cache, "callees", "Store.twice", "--json").stdout)
+
+    assert callers["target"]["line"] == 2 and callers["target"]["owner"] == "Store"
+    assert [r["name"] for r in callers["results"]] == ["twice"]
+    assert [(r["name"], r["owner"]) for r in callees["results"]] == [("save", "Store")]
+
+
+def test_dotted_name_that_matches_no_method_keeps_today_s_error(tmp_path):
+    cache = tmp_path / "cache"
+    repo = _indexed_repo(tmp_path, cache, {"app/store.py": METHOD_STORE})
+
+    res = _mimry(repo, cache, "callers", "Nope.save")
+
+    assert res.returncode == 1
+    assert 'No function or method named "Nope.save"' in res.stdout + res.stderr
+
+
+def test_mcp_dotted_symbol_returns_the_method(tmp_path, monkeypatch):
+    cache = tmp_path / "cache"
+    monkeypatch.setenv("MIMRY_CACHE_HOME", str(cache))
+    repo = _indexed_repo(tmp_path, cache, {"app/store.py": METHOD_STORE})
+
+    payload = mcp_tools.mimry_symbol("Store.save", str(repo), relations="callers")
+
+    assert payload["target"]["owner"] == "Store"
+    assert payload["target"]["kind"] == "method"
+    assert payload["target"]["name"] == "save"
