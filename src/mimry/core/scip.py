@@ -107,7 +107,7 @@ class ScipIndex:
 
     def __init__(self, data: bytes, symbols_by_file: dict[str, list[dict]], fresh: set[str]):
         self._symbols = symbols_by_file
-        self._defined: dict[str, tuple[str, int]] = {}
+        self._defined: dict[str, tuple[str, int] | None] = {}
         self._used: dict[tuple[str, int], set[str]] = {}
         self._names: dict[str, str | None] = {}
         for number, start, end in _fields(data, 0, len(data)):
@@ -122,12 +122,10 @@ class ScipIndex:
                 "",
             )
             path = posixpath.normpath(path.replace("\\", "/"))
-            if path not in fresh:
-                continue
             for symbol, line, is_definition in _occurrences(data, start, end):
                 if is_definition:
-                    self._defined.setdefault(symbol, (path, line))
-                else:
+                    self._defined.setdefault(symbol, (path, line) if path in fresh else None)
+                elif path in fresh:
                     self._used.setdefault((path, line), set()).add(symbol)
 
     def _name(self, symbol: str) -> str | None:
@@ -147,9 +145,11 @@ class ScipIndex:
             return None
         found = []
         for symbol in sorted(used):
-            where = self._defined.get(symbol)
-            if where is None:
+            if symbol not in self._defined:
                 continue
+            where = self._defined[symbol]
+            if where is None:
+                return None  # defined in a file that has changed since
             around = [
                 s
                 for s in self._symbols.get(where[0], ())

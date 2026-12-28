@@ -134,6 +134,11 @@ def test_a_broken_index_is_named_and_ignored(repo, capsys, data):
     assert _links(repo) == before
 
 
+def test_a_definition_in_an_edited_file_is_not_taken_for_a_library():
+    assert ScipIndex(INDEX, {}, {"app.py", "stores.py"}).targets("app.py", 7, "find") == []
+    assert ScipIndex(INDEX, {}, {"app.py"}).targets("app.py", 2, "find") is None
+
+
 def test_paths_outside_the_repository_are_left_out():
     data = _scip({"../secrets.py": [(ORDERS_FIND, 1, False)], "a.py": []})
     index = ScipIndex(data, {}, {"a.py"})
