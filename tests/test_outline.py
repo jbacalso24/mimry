@@ -6,6 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from mimry import mcp_tools
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -219,3 +221,24 @@ def test_a_blank_file_is_a_usage_error(tmp_path):
     assert res.returncode == 2
     assert "Give a file path" in res.stdout + res.stderr
     assert mcp_tools.mimry_outline("", root=str(repo))["error"]["code"] == "empty_file"
+
+
+def test_a_path_typed_in_another_case_is_found(tmp_path):
+    repo, cache = _repo(tmp_path, {"app/orders.py": ORDERS, "pyproject.toml": PYPROJECT})
+
+    res = _mimry(repo, cache, "outline", "APP/ORDERS.PY")
+
+    assert res.returncode == 0, res.stderr
+    assert "not in the index" not in res.stdout
+
+
+@pytest.mark.skipif(sys.platform in ("win32", "darwin"), reason="needs a case-sensitive disk")
+def test_two_paths_that_differ_only_in_case_are_not_guessed(tmp_path):
+    repo, cache = _repo(
+        tmp_path, {"app/Orders.py": ORDERS, "app/orders.py": ORDERS, "pyproject.toml": PYPROJECT}
+    )
+
+    res = _mimry(repo, cache, "outline", "APP/ORDERS.PY")
+
+    assert res.returncode == 1
+    assert "APP/ORDERS.PY is not in the index." in res.stdout

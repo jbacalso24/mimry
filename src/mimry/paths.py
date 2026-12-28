@@ -129,6 +129,22 @@ def normalize_file_filter(file: str, root) -> str:
     return posixpath.normpath(text)
 
 
+def indexed_file_filter(file: str, root, indexed) -> str:
+    """The indexed path a user's ``--file`` value names.
+
+    An exact match, or a path ending in the value, wins as the graph
+    filter reads it. Otherwise the one indexed path that matches
+    ignoring case. Two or none keep the normalized value, which then
+    matches nothing.
+    """
+    wanted = normalize_file_filter(file, root)
+    if any(p == wanted or p.endswith("/" + wanted) for p in indexed):
+        return wanted
+    folded = wanted.casefold()
+    found = [p for p in indexed if p.casefold() == folded or p.casefold().endswith("/" + folded)]
+    return found[0] if len(found) == 1 else wanted
+
+
 def canonical_cached_rel_path(value: object) -> str | None:
     """Canonicalize an untrusted cached repository path, or reject it.
 

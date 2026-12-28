@@ -1589,3 +1589,19 @@ def test_an_endpoint_and_its_function_are_one_symbol(tmp_path):
     assert [r["name"] for r in callees["results"]] == ["check"]
     assert [r["name"] for r in impact["callers"]] == ["retry"]
     assert [t["name"] for t in whole_file["targets"]] == ["refund_order", "check", "retry"]
+
+
+def test_path_file_typed_in_another_case_is_found(tmp_path):
+    cache = tmp_path / "cache"
+    repo = _indexed_repo(
+        tmp_path,
+        cache,
+        {
+            "WEB/client.ts": "export function api() {\n  return 1;\n}\n",
+            "app/shapes.py": "def total(x):\n    return x\n",
+        },
+    )
+
+    res = _mimry(repo, cache, "path", "WEB/client.ts", "app/shapes.py")
+
+    assert "matched WEB/client.ts" in res.stdout + res.stderr

@@ -79,6 +79,7 @@ from .paths import (
     TASK_PACK_PATTERN,
     canonical_cached_rel_path,
     context_file,
+    indexed_file_filter,
     normalize_file_filter,
     output_dir,
     task_context_file,
@@ -509,7 +510,7 @@ def _named_files(root: Path, values: list[str], fresh: dict) -> tuple[list[str],
     named: list[str] = []
     missing: list[tuple] = []
     for value in values:
-        path = normalize_file_filter(value, root)
+        path = indexed_file_filter(value, root, indexed)
         if path in indexed:
             if path not in named:
                 named.append(path)
@@ -1458,7 +1459,7 @@ def _looks_like_path(text: str) -> bool:
 
 
 def _unindexed_path(root: Path, text: str, indexed: set[str]) -> bool:
-    return _looks_like_path(text) and normalize_file_filter(text, root) not in indexed
+    return _looks_like_path(text) and indexed_file_filter(text, root, indexed) not in indexed
 
 
 def _step_relation(step: dict) -> str:
@@ -1598,7 +1599,7 @@ def calls_payload(
         }
         return payload
     file, line = split_file_line(file, line)
-    wanted = normalize_file_filter(file, root) if file else None
+    wanted = _file_filter(file, root, fresh) if file else None
     span_ends = _symbol_ends(_symbols_by_path(fresh)) if line is not None else None
     payload = call_lookup(load_graph(root), name, relation, depth, wanted, line, span_ends)
     if payload["target"] is None and not payload["ambiguous"]:
@@ -1606,6 +1607,11 @@ def calls_payload(
             name, file, payload, line
         )
     return payload
+
+
+def _file_filter(file: str, root: Path, fresh: dict) -> str:
+    """A user's --file value as the indexed path it names."""
+    return indexed_file_filter(file, root, [f["rel_path"] for f in fresh["files"]])
 
 
 def _unindexed_file_error(file: str | None, root: Path, fresh: dict) -> dict | None:
@@ -1618,7 +1624,8 @@ def _unindexed_file_error(file: str | None, root: Path, fresh: dict) -> dict | N
         return None
     wanted = normalize_file_filter(file, root)
     paths = sorted(f["rel_path"] for f in fresh["files"])
-    if any(path == wanted or path.endswith("/" + wanted) for path in paths):
+    resolved = indexed_file_filter(file, root, paths)
+    if any(path == resolved or path.endswith("/" + resolved) for path in paths):
         return None
     suggestions = difflib.get_close_matches(wanted, paths, n=3, cutoff=0.6)
     message = f"{file} is not in the index."
@@ -2079,11 +2086,11 @@ def impact_payload(
             ]
         target_files = touched
         label = "The working tree" if base is None else f"Changes since {base}"
-    elif not file and line is None and (rel := normalize_file_filter(target, root)) in indexed:
+    elif not file and line is None and (rel := _file_filter(target, root, fresh)) in indexed:
         picks = _file_picks(symbols_by_path, rel) + _file_sql_objects(fresh, rel)
         target_files, label = {rel}, rel
     else:
-        wanted = normalize_file_filter(file, root) if file else None
+        wanted = _file_filter(file, root, fresh) if file else None
         span_ends = _symbol_ends(symbols_by_path) if line is not None else None
         lookup = call_lookup(graph, target, "callers", depth, wanted, line, span_ends)
         if lookup["target"] is None:
@@ -2314,8 +2321,8 @@ def outline_payload(root: Path, ptr: dict, file: str) -> dict:
     """
     fresh = index_freshness(root, ptr)
     payload: dict = {"path": None, "language": None, "symbols": []}
-    wanted = normalize_file_filter(file, root)
     paths = sorted(f["rel_path"] for f in fresh["files"])
+    wanted = indexed_file_filter(file, root, paths)
     matches = [p for p in paths if p == wanted] or [p for p in paths if p.endswith("/" + wanted)]
     if not matches:
         miss = _unindexed_file_error(file, root, fresh)
@@ -2735,7 +2742,7 @@ def _narrow_definitions(
     one starting there, else the one spanning it), as callers do.
     """
     if file:
-        wanted = normalize_file_filter(file, root)
+        wanted = indexed_file_filter(file, root, sorted({r["path"] for r in rows}))
         rows = [r for r in rows if r["path"] == wanted or r["path"].endswith("/" + wanted)]
     if line is not None:
         starts = [r for r in rows if r["line"] == line]

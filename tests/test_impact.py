@@ -586,3 +586,11 @@ def test_mcp_base_returns_the_same_payload_as_the_cli(tmp_path, monkeypatch):
 
     assert via_mcp == via_cli
     assert {t["name"] for t in via_mcp["targets"]} == {"a"}
+
+
+def test_impact_file_typed_in_another_case_is_found(tmp_path):
+    repo, cache = _repo(tmp_path, {"app/chain.py": CHAIN, "pyproject.toml": PYPROJECT})
+
+    payload = _json(repo, cache, "b", "--file", "APP/CHAIN.PY")
+
+    assert payload.get("error") is None
