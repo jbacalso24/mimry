@@ -1,10 +1,10 @@
 {
-    "version": "0.10.8",
+    "version": "0.11.0",
     "description": "Local repository memory for AI coding agents",
     "homepage": "https://jbacalso24.github.io/mimry/",
     "license": "MIT",
     "depends": "uv",
-    "url": "https://github.com/jbacalso24/mimry/releases/download/v0.10.8/mimry-0.10.8-py3-none-any.whl",
+    "url": "https://github.com/jbacalso24/mimry/releases/download/v0.11.0/mimry-0.11.0-py3-none-any.whl",
     "installer": {
         "script": [
             "$env:UV_TOOL_DIR = \"$dir\\tools\"",
