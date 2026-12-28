@@ -21,6 +21,7 @@ NO_MCP = ["--no-mcp", "--no-global-gitignore"]
 USER_HOOK = {"matcher": "Bash", "hooks": [{"type": "command", "command": "echo user-hook"}]}
 # One command per row of the hook table, plus the opt-in prompt hook.
 DEFAULT_COMMANDS = sum(len(rows) for rows in installer.hook_table("claude-code").values()) + 1
+CODEX_COMMANDS = sum(len(rows) for rows in installer.hook_table("codex").values())
 
 
 @pytest.fixture
@@ -197,11 +198,109 @@ def test_refresh_does_not_add_user_hooks_while_the_plugin_is_installed(
     assert not _settings(home).exists()
 
 
-def test_codex_hooks_stay_per_project(home, capsys):
+def _codex_hooks(home: Path) -> Path:
+    return home / ".codex" / "hooks.json"
+
+
+def _codex_record(home: Path) -> dict:
+    return _load(home / ".codex" / "skills" / "mimry" / ".mimry_state.json")
+
+
+def test_codex_user_level_install_adds_hooks_and_keeps_the_users_own(home, capsys):
+    _codex_hooks(home).parent.mkdir(parents=True)
+    _codex_hooks(home).write_text(
+        json.dumps({"hooks": {"PreToolUse": [USER_HOOK]}}), encoding="utf-8"
+    )
+
     assert main(["install", "--platform", "codex", *NO_MCP]) == 0
-    assert not (home / ".codex" / "hooks.json").exists()
+
+    data = _load(_codex_hooks(home))
+    assert data["hooks"]["PreToolUse"][0] == USER_HOOK
+    assert len(_mimry_commands(data)) == CODEX_COMMANDS
+    assert _codex_record(home)["hooks"] is True
+    assert "Codex will ask to review the hooks: run /hooks in Codex and trust them" in (
+        capsys.readouterr().out
+    )
+
+
+def test_codex_hooks_follow_codex_home(home, tmp_path, monkeypatch, capsys):
+    codex_home = tmp_path / "codex-home"
+    monkeypatch.setenv("CODEX_HOME", str(codex_home))
+
+    assert main(["install", "--platform", "codex", *NO_MCP]) == 0
+
+    assert len(_mimry_commands(_load(codex_home / "hooks.json"))) == CODEX_COMMANDS
+    assert not _codex_hooks(home).exists()
+
+
+def test_codex_project_hooks_stay_opt_in(home, repo, capsys):
+    assert main(["--root", str(repo), "install", "--platform", "codex", "--project", *NO_MCP]) == 0
+    assert not (repo / ".codex" / "hooks.json").exists()
+
+    project_install = ["--root", str(repo), "install", "--platform", "codex", "--project"]
+    assert main([*project_install, "--hooks", *NO_MCP]) == 0
+
+    assert len(_mimry_commands(_load(repo / ".codex" / "hooks.json"))) == CODEX_COMMANDS
+
+
+def test_codex_no_hooks_is_remembered_by_refresh(home, repo, capsys):
+    assert main(["install", "--platform", "codex", "--no-hooks", *NO_MCP]) == 0
+    assert not _codex_hooks(home).exists()
+    assert _codex_record(home)["hooks"] is False
+
+    assert main(["--root", str(repo), "install", "--refresh"]) == 0
+
+    assert not _codex_hooks(home).exists()
+
+
+def test_refresh_adds_codex_user_hooks_to_an_install_without_them(home, repo, capsys):
+    assert main(["install", "--platform", "codex", *NO_MCP]) == 0
+    _codex_hooks(home).unlink()
+    state = _codex_record(home)
+    state.pop("hooks")
+    state.pop("prompt_hook")
+    (home / ".codex" / "skills" / "mimry" / ".mimry_state.json").write_text(
+        json.dumps(state), encoding="utf-8"
+    )
+
+    assert main(["--root", str(repo), "install", "--refresh"]) == 0
+
+    assert len(_mimry_commands(_load(_codex_hooks(home)))) == CODEX_COMMANDS
+
+
+def test_codex_project_hooks_are_skipped_beside_the_user_level_ones(home, repo, capsys):
+    assert main(["install", "--platform", "codex", *NO_MCP]) == 0
+
+    project_install = ["--root", str(repo), "install", "--platform", "codex", "--project"]
+    assert main([*project_install, "--hooks", *NO_MCP]) == 0
+
+    assert not (repo / ".codex" / "hooks.json").exists()
+    assert "Skipped the project hooks: the Codex user-level hooks already run them" in (
+        capsys.readouterr().out
+    )
+
+
+def test_codex_uninstall_removes_only_mimry_hooks(home, capsys):
+    _codex_hooks(home).parent.mkdir(parents=True)
+    _codex_hooks(home).write_text(
+        json.dumps({"hooks": {"PreToolUse": [USER_HOOK]}}), encoding="utf-8"
+    )
+    assert main(["install", "--platform", "codex", *NO_MCP]) == 0
+
+    assert main(["uninstall", "--platform", "codex", "--no-mcp"]) == 0
+
+    assert _load(_codex_hooks(home))["hooks"] == {"PreToolUse": [USER_HOOK]}
+
+
+def test_codex_unreadable_hooks_file_is_left_alone(home, capsys):
+    _codex_hooks(home).parent.mkdir(parents=True)
+    _codex_hooks(home).write_text("{not json", encoding="utf-8")
+
     with pytest.raises(SystemExit):
-        main(["install", "--platform", "codex", "--hooks", *NO_MCP])
+        main(["install", "--platform", "codex", *NO_MCP])
+
+    assert _codex_hooks(home).read_text(encoding="utf-8") == "{not json"
+    assert "Skipped the MIMRY hooks: could not read" in capsys.readouterr().out
 
 
 def test_hook_commands_exit_quietly_in_a_folder_mimry_did_not_set_up(
