@@ -262,6 +262,7 @@ _REASON_PHRASES = (
     ("config-manifest", "project config"),
     ("reached by mimry graph relationship", "connected to other matches"),
     ("feedback", "helped in past tasks"),
+    ("similar past commit", "changed in similar past commits"),
     ("semantic", "similar wording"),
     ("content hint match", "content matches"),
     ("metadata match", "content matches"),

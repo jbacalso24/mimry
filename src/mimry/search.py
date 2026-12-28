@@ -726,6 +726,8 @@ def _row_evidence(row, file, terms, defined, term_pieces):
         items.append((50, row["graph_link"]))
     if row.get("feedback_helped"):
         items.append((40, f"helped in {_plural(row['feedback_helped'], 'past task')} like this"))
+    if row.get("similar_commits"):
+        items.append((40, f"changed in {_plural(row['similar_commits'], 'similar past commit')}"))
     top_terms = sorted(term_pieces.items(), key=lambda item: (-item[1], item[0]))
     for term, count in top_terms[:EVIDENCE_TERMS]:
         items.append((20 + min(count, 10), f'"{term}" in {_places(count)}'))

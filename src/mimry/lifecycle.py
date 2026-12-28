@@ -276,7 +276,8 @@ def _set_up_new_worktree(root: Path) -> dict | None:
 
     The index and .mimry/ are gitignored, so a fresh worktree has
     neither. Initialize it, copy the main worktree's config.toml and
-    build the worktree's own index. Returns the index stats with
+    build the worktree's own index, without parsing again the files the
+    main worktree's index holds. Returns the index stats with
     ``set_up_worktree`` set, or None when root is not such a worktree.
     """
     output = _git_output(root, "rev-parse", "--show-toplevel", "--git-common-dir")
@@ -310,7 +311,7 @@ def _set_up_new_worktree(root: Path) -> dict | None:
     main_config = mdir(main) / "config.toml"
     if main_config.is_file():
         shutil.copyfile(main_config, mdir(top) / "config.toml")
-    stats = write_index(top, require(top, validate=False), full=True)
+    stats = write_index(top, require(top, validate=False), full=True, copy_from=main)
     stats["set_up_worktree"] = True
     return stats
 

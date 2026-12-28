@@ -5,6 +5,8 @@ query, and the files it added or modified that still exist at HEAD are
 the gold files. Two arms run the same tasks in the same order. The off
 arm runs `mimry find` only. The on arm also records each task's top 10
 suggestions and its gold files as feedback, so later tasks can use it.
+With `--learn commits` the on arm records nothing: its index holds the
+commits older than the task instead.
 
 The replay works on a clone of HEAD, so --repo is only read. README.md
 has the protocol, the metrics and what is not covered.
@@ -25,6 +27,7 @@ import math
 import os
 import re
 import shutil
+import sqlite3
 import stat
 import sys
 from collections import Counter
@@ -134,6 +137,34 @@ def index_arm(root: Path, cache: Path) -> dict[str, str]:
     return env
 
 
+def hold_commits(root: Path) -> Path:
+    """Take the commit history out of an index, and return its database.
+
+    The index is built at HEAD, so its history holds the replayed
+    commits themselves: the answer to every task.
+    """
+    pointer = json.loads((root / ".mimry" / "pointer.json").read_text(encoding="utf-8"))
+    db = Path(pointer["indexPath"]) / "mimry.sqlite"
+    con = sqlite3.connect(db)
+    con.execute("create table held_commits as select * from commits")
+    con.execute("delete from commits")
+    con.commit()
+    con.close()
+    return db
+
+
+def show_commits_before(db: Path, sha: str) -> None:
+    """Put back the commits older than ``sha``."""
+    con = sqlite3.connect(db)
+    con.execute(
+        "insert or ignore into commits select * from held_commits"
+        " where id < (select id from held_commits where sha = ?)",
+        (sha,),
+    )
+    con.commit()
+    con.close()
+
+
 def _key(rank: int | None) -> float:
     return math.inf if rank is None else rank
 
@@ -210,9 +241,14 @@ def record(
 
 
 def replay(
-    roots: dict[str, Path], envs: dict[str, dict[str, str]], tasks: list[dict], work: Path
+    roots: dict[str, Path],
+    envs: dict[str, dict[str, str]],
+    tasks: list[dict],
+    work: Path,
+    learn: str,
 ) -> list[dict]:
     payload = work / "feedback-payload.json"
+    databases = {arm: hold_commits(roots[arm]) for arm in ARMS}
     seen_gold: set[str] = set()
     rows: list[dict] = []
     for position, task in enumerate(tasks, 1):
@@ -226,10 +262,12 @@ def replay(
             for arm in ARMS:
                 env = envs[arm]
                 root = roots[arm]
+                if arm == "on" and learn == "commits":
+                    show_commits_before(databases[arm], task["sha"])
                 out = loc.mimry(root, env, "find", "--limit", str(FIND_LIMIT), "--", task["query"])
                 ranked = loc.parse_find(out, depth=FIND_LIMIT)
                 row[arm] = score_arm(ranked, task["gold"])
-                if arm == "on":
+                if arm == "on" and learn == "feedback":
                     record(root, env, task, ranked[:SUGGESTED], payload)
         except RuntimeError as exc:
             row |= {"status": "error", "error": str(exc)[-500:]}
@@ -331,6 +369,12 @@ def main(argv: list[str] | None = None) -> int:
         help="Non-merge commits to take from HEAD, before skips",
     )
     parser.add_argument(
+        "--learn",
+        choices=("feedback", "commits"),
+        default="feedback",
+        help="What the on arm learns from: recorded feedback or the older commits",
+    )
+    parser.add_argument(
         "--work",
         type=Path,
         required=True,
@@ -350,12 +394,13 @@ def main(argv: list[str] | None = None) -> int:
     tasks, skipped = plan_tasks(roots["off"], args.commits)
     print(f"{len(tasks)} tasks, {sum(skipped.values())} commits skipped", file=sys.stderr)
     envs = {arm: index_arm(roots[arm], work / "cache" / arm) for arm in ARMS}
-    rows = replay(roots, envs, tasks, work)
+    rows = replay(roots, envs, tasks, work, args.learn)
     scored = [row for row in rows if row["status"] == "scored"]
     history = [row for row in scored if row["with_history"]]
     summary = {
         "repo": str(args.repo.resolve()),
         "commits": args.commits,
+        "learn": args.learn,
         "scored": len(scored),
         "errors": len(rows) - len(scored),
         "skipped": dict(skipped),

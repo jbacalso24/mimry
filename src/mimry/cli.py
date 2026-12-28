@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gc
 import os
 import sys
 
@@ -911,6 +912,9 @@ def main(argv=None):
             "hook-subagent": cmd_hook_subagent,
         }[name]
         configure_console()
+        # One short lookup per process: collecting cycles while it loads
+        # the graph takes a quarter of the time and frees nothing.
+        gc.disable()
         return run(SimpleNamespace(root=hook_root))
     from pathlib import Path
 

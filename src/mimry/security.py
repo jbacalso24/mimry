@@ -3714,7 +3714,13 @@ def in_mimry_install_folder(path: str) -> bool:
 def path_has_ignored_part(path: str | Path) -> bool:
     """Classify artifact/index paths without opening their source."""
 
-    normalized = str(path).replace("\\", "/")
+    return _text_has_ignored_part(str(path))
+
+
+# A search asks this about the file of every graph node.
+@functools.lru_cache(maxsize=1 << 17)
+def _text_has_ignored_part(path: str) -> bool:
+    normalized = path.replace("\\", "/")
     return _has_heavy_ignore(
         part for part in normalized.split("/") if part not in {"", "."}
     ) or in_mimry_install_folder(normalized)

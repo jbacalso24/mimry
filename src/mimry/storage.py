@@ -354,11 +354,15 @@ def load_jsonl(path):
     if not path.exists():
         return []
     try:
-        return [
-            json.loads(line)
-            for line in path.read_text(encoding="utf-8").splitlines()
-            if line.strip()
-        ]
+        lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        try:
+            # One parse of the whole file is several times faster.
+            rows = json.loads(f"[{','.join(lines)}]")
+            if len(rows) == len(lines):
+                return rows
+        except json.JSONDecodeError:
+            pass  # Line by line, so the error names its place.
+        return [json.loads(line) for line in lines]
     except json.JSONDecodeError as exc:
         raise StateCorruptionError(
             path, f"invalid JSONL at line {exc.lineno}, column {exc.colno}"

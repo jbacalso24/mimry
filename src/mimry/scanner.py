@@ -51,6 +51,7 @@ from .core.languages import extract as extract_language
 from .core.receiver_types import MAX_CHAIN, named_with_a_type
 from .core.tsconfig import is_config_name, parse_tsconfig
 from .intent import CAMEL_BOUNDARY_RE, CJK_RUN_RE, STOPWORDS, TOKEN_RE, cjk_bigrams
+from .notebooks import notebook_source
 from .paths import cache_home, canonical_rel_path, stable_id
 from .reuse import code_fingerprint
 from .security import (
@@ -145,12 +146,15 @@ def size_limit(path, settings: IndexSettings | None = None) -> int:
     """Largest file size, in bytes, the scanner reads for this path.
 
     Documents keep their own cap; ``max_file_bytes`` replaces the
-    default for every other file.
+    default for every other file. A notebook defaults to that cap too.
     """
     if Path(path).suffix.lower() in DOCUMENT_EXTENSIONS:
         return MAX_DOCUMENT_FILE_BYTES
     if settings is not None and settings.max_file_bytes is not None:
         return settings.max_file_bytes
+    if Path(path).suffix.lower() == ".ipynb":
+        # Mostly outputs, such as plots, which the index leaves out.
+        return MAX_DOCUMENT_FILE_BYTES
     return SCANNER_FILE_SIZE_LIMIT
 
 
@@ -1241,7 +1245,14 @@ def indexable_bytes(path, data: bytes) -> bytes:
     keep the line count, so line numbers still match the file, and the
     redacted text must pass the same check. Anything else with a secret
     is refused, as before.
+
+    A notebook keeps only its code and markdown cells as Python text
+    (see notebooks.py), so outputs are never indexed. Only the kept text
+    is checked: the image data in an output can look like a secret.
     """
+    if path.suffix.lower() == ".ipynb":
+        # None: the cells cannot be read safely, so nothing is kept.
+        data = notebook_source(data) or b""
     if not has_sensitive_content(path, data=data):
         return data
     refused = SensitiveContentError("secret-bearing content is not indexable")
@@ -1311,7 +1322,7 @@ def adapt(
             # The `run:` scripts a workflow calls (#690), as imports.
             result = extract_language(path, _source_text(content), language="yaml")
             imports = [i["module"] for i in result.get("imports", [])]
-    elif ext == ".py":
+    elif ext in (".py", ".ipynb"):
         f = file_record(path, root, "python-ast", "ok", hint, snapshot)
         try:
             source = _source_text(content)

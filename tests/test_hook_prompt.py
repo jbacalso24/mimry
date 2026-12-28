@@ -218,7 +218,7 @@ def test_prompt_hook_prints_nothing_past_the_index_size_limits(repo, monkeypatch
     monkeypatch.setattr(hook, "PROMPT_MAX_FILES", 1)
     assert _prompt(monkeypatch, capsys, repo, PROMPT) == ""
 
-    monkeypatch.setattr(hook, "PROMPT_MAX_FILES", 3000)
+    monkeypatch.setattr(hook, "PROMPT_MAX_FILES", 10_000)
     monkeypatch.setattr(hook, "PROMPT_GRAPH_MAX_BYTES", 1)
     graph_path(repo).parent.mkdir(parents=True, exist_ok=True)
     graph_path(repo).write_text("{}", encoding="utf-8")
