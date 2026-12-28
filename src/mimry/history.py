@@ -30,6 +30,8 @@ HISTORY_MENTION_LINES = 2
 # one of them may change.
 SIMILAR_COMMITS = 20
 SIMILAR_COMMIT_FILES = 50
+# Commits on a ref that a cherry-pick search compares, newest first.
+CHERRY_SEARCH_COMMITS = 1000
 
 GIT_MISSING = "git is not installed, so commit history is unavailable"
 NOT_A_REPO = "This folder is not a git repository, so it has no commit history"
@@ -90,6 +92,88 @@ def _source(root: Path) -> tuple[str | None, str | None, bool]:
 
 def _is_ancestor(root: Path, old: str, head: str) -> bool:
     return _git(root, "merge-base", "--is-ancestor", old, head).returncode == 0
+
+
+def resolve_refs(root: Path, refs: list[str]) -> tuple[dict[str, str], str | None]:
+    """Commit ids of refs, or a message naming the first unknown one."""
+    resolved: dict[str, str] = {}
+    for ref in refs:
+        found = _git(root, "rev-parse", "--verify", "-q", "--end-of-options", f"{ref}^{{commit}}")
+        if found.returncode != 0:
+            return {}, f'No commit, branch or tag named "{ref}".'
+        resolved[ref] = found.stdout.decode("utf-8").strip()
+    return resolved, None
+
+
+def _patch_ids(root: Path, *log_args: str) -> list[tuple[str, str]]:
+    """(patch id, commit id) for each commit that log_args selects."""
+    diff = _git(root, "log", "-p", "--no-color", "--no-ext-diff", "--no-merges", *log_args)
+    if diff.returncode != 0:
+        return []
+    ids = subprocess.run(
+        ["git", "-C", str(root), "patch-id", "--stable"],
+        input=diff.stdout,
+        capture_output=True,
+        check=False,
+    )
+    return [tuple(line.split()) for line in ids.stdout.decode("utf-8").splitlines()]
+
+
+def _cherry_pick_of(root: Path, sha: str, tip: str, paths: list[str]) -> str | None:
+    """The commit on tip with the same patch as sha, if there is one.
+
+    Only commits on tip that touch the same paths are compared, newest
+    first, up to CHERRY_SEARCH_COMMITS of them, so a miss past that
+    limit reads as not found.
+    """
+    if not paths:
+        return None
+    own = _patch_ids(root, "-1", sha)
+    if not own:
+        return None
+    candidates = _patch_ids(
+        root, f"--max-count={CHERRY_SEARCH_COMMITS}", tip, "--not", sha, "--", *paths
+    )
+    for patch_id, commit in candidates:
+        if patch_id == own[0][0]:
+            return commit
+    return None
+
+
+def ref_answer(
+    root: Path, sha: str, paths: list[str], refs: dict[str, str], shallow: bool
+) -> list[dict[str, Any]]:
+    """Whether the commit sha is in each ref, one answer per ref.
+
+    The answer is "yes", "cherry-picked" (with the commit that carries
+    the same patch), "not-found", or "unknown" on a shallow clone, where
+    a missing commit may just be past the clone's history.
+    """
+    answers: list[dict[str, Any]] = []
+    for name, tip in refs.items():
+        if _is_ancestor(root, sha, tip):
+            answers.append({"ref": name, "answer": "yes", "sha": None})
+            continue
+        equivalent = _cherry_pick_of(root, sha, tip, paths)
+        if equivalent:
+            answers.append({"ref": name, "answer": "cherry-picked", "sha": equivalent})
+        elif shallow:
+            answers.append({"ref": name, "answer": "unknown", "sha": None})
+        else:
+            answers.append({"ref": name, "answer": "not-found", "sha": None})
+    return answers
+
+
+def ref_text(answer: dict[str, Any]) -> str:
+    """One terminal line for a ref answer."""
+    name = answer["ref"]
+    if answer["answer"] == "yes":
+        return f"in {name}: yes"
+    if answer["answer"] == "cherry-picked":
+        return f"in {name}: yes, as {answer['sha'][:7]} (cherry-picked)"
+    if answer["answer"] == "unknown":
+        return f"in {name}: unknown, the clone is shallow"
+    return f"not found in {name}"
 
 
 def _read_log(root: Path, head: str, since: str | None) -> list[dict[str, Any]] | None:
@@ -381,12 +465,19 @@ def path_text(path: dict[str, Any]) -> str:
 
 
 def history_payload(
-    con: sqlite3.Connection, root: Path, query: str, limit: int, *, read_only: bool = False
+    con: sqlite3.Connection,
+    root: Path,
+    query: str,
+    limit: int,
+    *,
+    read_only: bool = False,
+    refs: list[str] | None = None,
 ) -> dict[str, Any]:
     """What `mimry history --json` prints and mimry_history returns.
 
     A repository without usable history gets an error object instead.
-    The caller holds the index lock, since update_history writes.
+    With refs, each commit says whether it is in each of them. The
+    caller holds the index lock, since update_history writes.
     """
     if read_only:
         row = con.execute("select shallow, unavailable from history_state where id = 1").fetchone()
@@ -400,21 +491,38 @@ def history_payload(
     if synced["status"] in ("unavailable", "error"):
         code = "no_history" if synced["status"] == "unavailable" else "history_failed"
         return {"returncode": 1, "error": {"code": code, "message": synced["reason"]}}
-    return {
+    resolved: dict[str, str] = {}
+    if refs:
+        resolved, problem = resolve_refs(root, refs)
+        if problem:
+            return {"returncode": 2, "error": {"code": "unknown_ref", "message": problem}}
+    commits = []
+    for commit in read_history(con, query, limit):
+        entry = {
+            "sha": commit["sha"],
+            "shortSha": commit["sha"][:7],
+            "date": commit["date"],
+            "subject": commit["subject"],
+            "pathCount": len(commit["paths"]),
+            "paths": commit["paths"],
+        }
+        if resolved:
+            paths = [
+                name
+                for path in commit["paths"]
+                for name in (path["path"], path["oldPath"])
+                if name
+            ]
+            entry["inRefs"] = ref_answer(root, commit["sha"], paths, resolved, synced["shallow"])
+        commits.append(entry)
+    payload: dict[str, Any] = {
         "query": query,
         "shallow": synced["shallow"],
-        "commits": [
-            {
-                "sha": commit["sha"],
-                "shortSha": commit["sha"][:7],
-                "date": commit["date"],
-                "subject": commit["subject"],
-                "pathCount": len(commit["paths"]),
-                "paths": commit["paths"],
-            }
-            for commit in read_history(con, query, limit)
-        ],
+        "commits": commits,
     }
+    if resolved:
+        payload["refs"] = list(resolved)
+    return payload
 
 
 # The tokens a query can name a path with, as named_paths reads them.
