@@ -538,6 +538,11 @@ def cmd_stats(a):
     start = Path(a.root)
     root = find_repo(start) or start.resolve()
     session = (getattr(a, "session", None) or os.environ.get("MIMRY_SESSION_ID", "")).strip()
+    if getattr(a, "bar", False):
+        from .bar import bar_report
+
+        print(json.dumps(bar_report(root, session)))
+        return 0
     report = savings_report(root, session)
     if getattr(a, "json", False):
         print(json.dumps(report, indent=2, sort_keys=True))

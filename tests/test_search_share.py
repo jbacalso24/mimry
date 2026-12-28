@@ -41,7 +41,8 @@ def _rows(repo: Path) -> list[dict]:
 
 
 def _kinds(repo: Path) -> list[tuple[str, str]]:
-    return [(row["session"], row["kind"]) for row in _rows(repo)]
+    # A "shown" row is what an answer listed, not a search.
+    return [(row["session"], row["kind"]) for row in _rows(repo) if row["kind"] != "shown"]
 
 
 def _stats(repo: Path, *args: str) -> str:

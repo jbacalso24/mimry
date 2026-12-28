@@ -726,6 +726,8 @@ def build_parser():
         action="store_true",
         help="Read Claude Code's status line JSON on stdin and print one line, or nothing",
     )
+    # For the mimry-bar plugin, so it stays out of the help.
+    st.add_argument("--bar", action="store_true", help=argparse.SUPPRESS)
     st.set_defaults(func=cmd_stats)
     # The hooks are internal: a parser without help stays out of
     # `mimry -h`. The installed hooks run them by name.
