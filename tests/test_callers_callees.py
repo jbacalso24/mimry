@@ -21,7 +21,8 @@ NOTE = (
 INFERRED = (
     "Inferred means MIMRY picked the target without an exact import to back it (a re-export,"
     " a method of an imported file, or a name match); check it before relying on it. A name"
-    " only link means the receiver's type is unknown, so only the name matched."
+    " only link means the receiver's type is unknown, so only the name matched. A route match"
+    " pairs a request's URL with the one route that fits it."
 )
 
 ONE = """def helper(x):

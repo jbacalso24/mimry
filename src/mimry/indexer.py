@@ -38,6 +38,7 @@ from .core.resolve import (
     resolve_sql_literal_refs,
     resolve_table_refs,
 )
+from .core.route_links import resolve_requests
 from .core.tsconfig import build_ts_paths
 from .embed import build_title_cache
 from .history import update_history
@@ -225,6 +226,7 @@ _REFERENCE_KEYS = (
     "ts_config",
     "groovy_package",
     "markdown_ids",
+    "http",
     *RECEIVER_KEYS,
 )
 
@@ -809,6 +811,23 @@ def _call_graph_edges(
     return edges
 
 
+def _route_graph_edges(links, file_id_of) -> list[dict]:
+    """Request to route handler. symbol -> symbol is a call; when an end
+    has no symbol, its file references the other end.
+    """
+    edges = []
+    for link in links:
+        source, target = link["source_id"], link["target_id"]
+        if source and target:
+            edge = _edge(f"symbol:{source}", f"symbol:{target}", "calls", "INFERRED")
+            edge["resolved_by"] = "route"
+        else:
+            end = f"symbol:{target}" if target else f"file:{file_id_of[link['target_file']]}"
+            edge = _edge(f"file:{file_id_of[link['source_file']]}", end, "references", "INFERRED")
+        edges.append(edge)
+    return edges
+
+
 def _inheritance_graph_edges(resolved, symbol_ids) -> list[dict]:
     """symbol -> symbol, child to base, from resolve_inheritance."""
     edges = []
@@ -999,6 +1018,10 @@ def _build_core_graph(
         name: {path: sorted(lines) for path, lines in sorted(files.items())}
         for name, files in sorted(unlinked.items())
     }
+    graph["edges"] += _route_graph_edges(
+        resolve_requests(split_refs["http"], symbols_by_file, import_edges, declared["bound"]),
+        file_id_of,
+    )
     graph["edges"] += _inheritance_graph_edges(inheritance, symbol_ids)
     graph["edges"] += _doc_link_graph_edges(split_refs["doc_links"], rel_paths, file_id_of)
     id_edges, id_files = _markdown_id_edges(split_refs["markdown_ids"], rel_paths, file_id_of)

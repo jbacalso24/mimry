@@ -211,9 +211,10 @@ Each graph edge is either `EXTRACTED` or `INFERRED`.
 `INFERRED` means MIMRY picked the target without an exact import to back it, such as a call through a package re-export or a method of an imported file.
 `mimry path`, `mimry callers`, `mimry callees` and `mimry impact` add ` (inferred)` to an inferred row, and print a note when one is shown.
 A call on a receiver whose type MIMRY could not read is matched by name only, and its row says ` (name only)` instead.
+An HTTP request linked to the route that answers it says ` (route match)`.
 Extracted rows print exactly as before.
 With `--json`, each result or step carries a `confidence` field set to `EXTRACTED` or `INFERRED`.
-It also carries `resolved_by`, which says how the call reached its target: `type` (through the receiver's declared type, `super`, or a base of `self`), `scope` (the same file or class, or the same Go package), `import`, or `name` (matched by name only).
+It also carries `resolved_by`, which says how the call reached its target: `type` (through the receiver's declared type, `super`, or a base of `self`), `scope` (the same file or class, or the same Go package), `import`, `route` (an HTTP request matched to its route), or `name` (matched by name only).
 A callers or callees row matched by name also carries `same_name`, the number of other functions or methods with that name, and it is left out when there are none.
 
 Some calls cannot be linked: the receiver's type is unknown and more than one method has that name.
