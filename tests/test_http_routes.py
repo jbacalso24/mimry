@@ -199,6 +199,23 @@ export function save(isNew) {
     assert links(files) == {"useOrders -> GET"}
 
 
+def test_a_prefix_that_was_not_found_must_name_the_route(links):
+    routes = """from fastapi import APIRouter
+router = APIRouter()
+
+@router.get("/{id}/chats")
+def note_chats(id): ...
+
+@router.post("/search")
+def search_notes(): ...
+"""
+    client = """export const wrong = (id) => fetch(`/api/analytics/${id}/chats`);
+export const right = (id) => fetch(`/api/v1/notes/${id}/chats`);
+export const other = () => axios.post("/memories/search");
+"""
+    assert links({"routers/note.py": routes, "web/a.ts": client}) == {"right -> note_chats"}
+
+
 def test_two_routes_that_fit_equally_give_no_link(links):
     route = "from fastapi import APIRouter\nrouter = APIRouter()\n\n\n"
     files = {

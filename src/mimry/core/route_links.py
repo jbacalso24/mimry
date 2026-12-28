@@ -14,6 +14,9 @@ from .http_routes import VERBS, route_fact, route_parts
 from .resolve import _enclosing_symbol_of
 
 _MAX_EXTRA = 4
+# A prefix any API may be served under.
+_API_PREFIX = re.compile(r"api|rest|v\d+")
+_WORDS = re.compile(r"[A-Z]?[a-z0-9]+|[A-Z]+")
 _NEXT_API = re.compile(r"(?:^|/)(?:app/(?P<app>.*)/route|pages/(?P<pages>api/.*))\.[jt]sx?$")
 
 
@@ -114,7 +117,7 @@ def _best_match(path: str, request: dict, index: dict) -> tuple[str, dict] | Non
             # A server set up in a test answers only that test.
             if route_file != path and is_test_file(route_file):
                 continue
-            fixed = _fit(wanted, parts)
+            fixed = _fit(wanted, parts, route_file)
             if fixed:
                 score = (route_file == path, fixed, -abs(len(wanted) - len(parts)))
                 scored.append((score, route_file, route))
@@ -133,14 +136,25 @@ def _best_match(path: str, request: dict, index: dict) -> tuple[str, dict] | Non
     return next(iter(top.values())) if len(top) == 1 else None
 
 
-def _fit(wanted: list[str], parts: list[str]) -> int:
+def _fit(wanted: list[str], parts: list[str], route_file: str) -> int:
     """How many fixed segments a request and a route share, or 0 when
     they do not fit. They are compared from the end: either side may
-    lack the prefix it is served under, such as `/api/v1`."""
+    lack the prefix it is served under, such as `/api/v1`.
+
+    A route whose prefix was not found takes only a request for its own
+    subject: `/notes/{}/chats` fits `/{id}/chats` in notes.py, and
+    `/analytics/{}/chats` does not."""
     shared = min(len(wanted), len(parts))
-    extra = wanted[: len(wanted) - shared] + parts[: len(parts) - shared]
-    if len(extra) > _MAX_EXTRA or "{}" in extra:
+    asked = wanted[: len(wanted) - shared]
+    served = parts[: len(parts) - shared]
+    if len(asked) + len(served) > _MAX_EXTRA or "{}" in asked + served:
         return 0
+    if named := [part for part in asked if not _API_PREFIX.fullmatch(part)]:
+        subject = {word.lower().rstrip("s") for word in _WORDS.findall(route_file)}
+        if not all(
+            word.lower().rstrip("s") in subject for part in named for word in _WORDS.findall(part)
+        ):
+            return 0
     fixed = 0
     ends = wanted[len(wanted) - shared :], parts[len(parts) - shared :]
     for want, part in zip(*ends, strict=True):
@@ -149,6 +163,9 @@ def _fit(wanted: list[str], parts: list[str]) -> int:
         if want != part:
             return 0
         fixed += 1
+    # One shared word, such as `search`, is not enough across a prefix.
+    if fixed < 2 and not all(_API_PREFIX.fullmatch(part) for part in served):
+        return 0
     return fixed
 
 
