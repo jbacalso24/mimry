@@ -1470,6 +1470,8 @@ def inferred_mark(confidence: str, resolved_by: str | None = None) -> str:
     only match says so: its receiver's type was not known."""
     if resolved_by == "name":
         return " (name only)"
+    if resolved_by == "route":
+        return " (route match)"
     return " (inferred)" if confidence == "INFERRED" else ""
 
 
@@ -2616,6 +2618,7 @@ def symbol_matches(ptr: dict, name: str) -> list[dict]:
             "language": s["language"],
             "path": files.get(s["file_id"], {}).get("rel_path", s["file_id"]),
             "line_start": s.get("line_start"),
+            **{key: s[key] for key in ("detail", "files") if s.get(key)},
         }
         for s in visible_symbols
         if needle in s["name"].lower()

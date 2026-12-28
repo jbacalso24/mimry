@@ -39,6 +39,7 @@ from .core.documents import (
     extract_document_parts,
     is_document,
 )
+from .core.http_routes import python_http
 from .core.languages import (
     EXTENSION_LANGUAGE,
     is_objc_header,
@@ -55,6 +56,7 @@ from .notebooks import notebook_source
 from .paths import cache_home, canonical_rel_path, stable_id
 from .reuse import code_fingerprint
 from .security import (
+    REDACTED,
     _has_heavy_ignore,
     contains_sensitive_data,
     has_sensitive_content,
@@ -75,22 +77,75 @@ SCANNER_FILE_SIZE_LIMIT = 1_000_000
 
 _MD_FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 _MD_HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$")
+_MD_LINK_CELL = re.compile(r"\[([^\[\]]*)\]\([^()]*\)")
+_MD_CELL_MARKS = ("**", "__", "`", "*", "_")
+_MD_CODE_SPAN = re.compile(r"`([^`]+)`")
+# An ID is short; a longer cell is never checked against the patterns.
+ID_CELL_MAX = 64
 # ponytail: a cap keeps generated docs from flooding symbols; raise it
 # if real handbooks hit it.
 MARKDOWN_HEADING_LIMIT = 500
 
 
-def markdown_heading_symbols(file_id: str, text: str) -> tuple[list[dict], list[dict]]:
+def _id_text(cell: str) -> str:
+    """A table cell or heading word without a link, bold, code or
+    emphasis wrapper around it.
+    """
+    text = cell.strip()
+    link = _MD_LINK_CELL.fullmatch(text)
+    if link:
+        text = link.group(1).strip()
+    unwrapped = True
+    while unwrapped:
+        unwrapped = False
+        for mark in _MD_CELL_MARKS:
+            if len(text) > 2 * len(mark) and text.startswith(mark) and text.endswith(mark):
+                text = text[len(mark) : -len(mark)].strip()
+                unwrapped = True
+                break
+    return text
+
+
+def _matched_id(text: str, patterns: list) -> str | None:
+    """The text when it is an ID the patterns accept, else None."""
+    if not text or len(text) > ID_CELL_MAX:
+        return None
+    return text if any(pattern.fullmatch(text) for pattern in patterns) else None
+
+
+def _row_id(line: str, patterns: list) -> str | None:
+    """The ID a Markdown table row starts with, or None.
+
+    The row's first cell must be exactly the ID, with or without a
+    leading pipe, and the row must have a second cell or a closing pipe.
+    """
+    body = line.strip()
+    if body.startswith("|"):
+        body = body[1:]
+    if "|" not in body:
+        return None
+    return _matched_id(_id_text(body.split("|", 1)[0]), patterns)
+
+
+def markdown_heading_symbols(
+    file_id: str, text: str, id_patterns: tuple[str, ...] = ()
+) -> tuple[list[dict], list[dict], list[dict]]:
     """Each ATX heading outside fenced code, as a symbol spanning
     its section.
 
     A section runs to the line before the next heading of the same or a
-    higher level, or to the end of the file.
+    higher level, or to the end of the file. With id_patterns (the
+    ``[markdown] ids`` setting), a table row whose first cell is an ID
+    becomes a symbol named by it, a heading that starts with one is
+    named by it, and the code-span paths of such a row are returned as
+    references for the indexer to resolve.
     """
+    patterns = [re.compile(p, re.ASCII) for p in id_patterns]
     lines = [line.rstrip("\r") for line in text.split("\n")]
     if lines and lines[-1] == "":
         lines.pop()
-    headings: list[tuple[int, int, str]] = []
+    headings: list[tuple[int, int, str, str | None]] = []
+    rows: list[tuple[int, str, list[str]]] = []
     fence = ""
     for number, line in enumerate(lines, 1):
         opened = _MD_FENCE.match(line)
@@ -105,27 +160,59 @@ def markdown_heading_symbols(file_id: str, text: str) -> tuple[list[dict], list[
             continue
         heading = _MD_HEADING.match(line)
         if not heading:
+            if patterns and (row := _row_id(line, patterns)):
+                detail = line.strip()
+                if redact_sensitive_text(detail) == detail:
+                    paths = [p.strip() for p in _MD_CODE_SPAN.findall(line)]
+                    rows.append((number, row, detail, paths))
             continue
         title = heading.group(2).strip()
         if not title or redact_sensitive_text(title) != title:
             continue
-        headings.append((len(heading.group(1)), number, title))
-        if len(headings) >= MARKDOWN_HEADING_LIMIT:
-            break
-    symbols, edges = [], []
-    for i, (level, start, title) in enumerate(headings):
-        end = next((line - 1 for lvl, line, _ in headings[i + 1 :] if lvl <= level), len(lines))
+        first = _matched_id(_id_text(title.split(None, 1)[0]), patterns) if patterns else None
+        if len(headings) < MARKDOWN_HEADING_LIMIT:
+            headings.append((len(heading.group(1)), number, title, first))
+    symbols, edges, id_refs = [], [], []
+    for i, (level, start, title, first) in enumerate(headings):
+        end = next((line - 1 for lvl, line, _, _ in headings[i + 1 :] if lvl <= level), len(lines))
         sid = stable_id(file_id, title, "heading", start)
+        symbol = {
+            "symbol_id": sid,
+            "file_id": file_id,
+            "name": title,
+            "kind": "heading",
+            "language": "markdown",
+            "exported": False,
+            "line_start": start,
+            "line_end": end,
+        }
+        if first:
+            symbol["name"], symbol["detail"] = first, title
+        symbols.append(symbol)
+        edges.append(
+            {
+                "edge_id": stable_id(file_id, sid, "defines"),
+                "source_type": "file",
+                "source_id": file_id,
+                "target_type": "symbol",
+                "target_id": sid,
+                "edge_type": "defines",
+                "confidence": 1.0,
+            }
+        )
+    for number, row, detail, paths in rows:
+        sid = stable_id(file_id, row, "id", number)
         symbols.append(
             {
                 "symbol_id": sid,
                 "file_id": file_id,
-                "name": title,
-                "kind": "heading",
+                "name": row,
+                "kind": "id",
                 "language": "markdown",
                 "exported": False,
-                "line_start": start,
-                "line_end": end,
+                "line_start": number,
+                "line_end": number,
+                "detail": detail,
             }
         )
         edges.append(
@@ -139,7 +226,9 @@ def markdown_heading_symbols(file_id: str, text: str) -> tuple[list[dict], list[
                 "confidence": 1.0,
             }
         )
-    return symbols, edges
+        if paths:
+            id_refs.append({"symbol_id": sid, "paths": paths})
+    return symbols, edges, id_refs
 
 
 def size_limit(path, settings: IndexSettings | None = None) -> int:
@@ -870,6 +959,8 @@ def _receiver_references(result: dict, references: dict) -> None:
     for key, value in result.get("receivers", {}).items():
         if value:
             references[key] = value
+    if result.get("http"):
+        references["http"] = result["http"]
 
 
 def _python_call(node: ast.Call) -> dict | None:
@@ -890,6 +981,28 @@ def _python_call(node: ast.Call) -> dict | None:
     if isinstance(node.func, ast.Attribute) and not receiver:
         call["on"] = _python_receiver_on(node.func.value)
     return call
+
+
+def _python_tree(source: str, raw: bytes | None) -> ast.Module:
+    """The tree of a Python file's indexed text.
+
+    Redacting a value over several lines can leave text that does not
+    parse. The structure then comes from the file itself (``raw``), with
+    every name and string that the redacted text does not hold emptied,
+    so nothing redacted is recorded (#717).
+    """
+    try:
+        return ast.parse(source)
+    except SyntaxError:
+        if raw is None or REDACTED not in source:
+            raise
+    tree = ast.parse(_source_text(raw))
+    kept: dict[str, bool] = {}
+    for node in ast.walk(tree):
+        for field, value in ast.iter_fields(node):
+            if isinstance(value, str) and not kept.setdefault(value, value in source):
+                setattr(node, field, "")
+    return tree
 
 
 def _python_types(tree: ast.Module) -> list[dict]:
@@ -1326,8 +1439,11 @@ def adapt(
         f = file_record(path, root, "python-ast", "ok", hint, snapshot)
         try:
             source = _source_text(content)
-            tree = ast.parse(source)
+            tree = _python_tree(source, snapshot[0] if ext == ".py" else None)
+            decorators: set[int] = set()
+            http: list[dict] = []
             for node in ast.walk(tree):
+                http += python_http(node, decorators)
                 if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                     kind = "class" if isinstance(node, ast.ClassDef) else "function"
                     sid = stable_id(f["file_id"], node.name, kind, getattr(node, "lineno", 0))
@@ -1383,6 +1499,7 @@ def adapt(
                     references.setdefault("abstract", []).append(node.name)
             references["types"] = _python_types(tree)
             references["returns"] = _python_returns(tree)
+            references["http"] = http
         except (SyntaxError, RecursionError, MemoryError) as e:
             # The last two: Python's own parser on a very deep nesting.
             f = file_record(
@@ -1457,7 +1574,12 @@ def adapt(
         language, definitions = package_manifest(path, _source_text(content))
         symbols, edges = _definition_records(f["file_id"], language, definitions)
     if ext in {".md", ".mdx"}:
-        symbols, edges = markdown_heading_symbols(f["file_id"], _source_text(content))
+        id_patterns = settings.markdown_ids if settings else ()
+        symbols, edges, id_refs = markdown_heading_symbols(
+            f["file_id"], _source_text(content), id_patterns
+        )
+        if id_refs:
+            references["markdown_ids"] = id_refs
     rel_path = canonical_rel_path(path, root)
     _populate_references(ext, content, references, inherits, path, root, rel_path)
     if is_config_manifest(path) and ext == ".py":

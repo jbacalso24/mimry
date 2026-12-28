@@ -250,6 +250,7 @@ MIMRY_QUERY_VALUED_OPTIONS = frozenset(
         "--agent",
         "--exclude-glob",
         "--files",
+        "--in",
         "--language",
         "--limit",
         "--offset",
@@ -1779,6 +1780,7 @@ def _hook_refresh(root: Path) -> None:
     # An edit is a changed file in the session log. A session start
     # closes the windows the last session left open.
     tool_input = payload.get("tool_input")
+    answer = payload.get("tool_response")
     if payload.get("hook_event_name") == "SessionStart":
         flush_session_feedback(root)
     elif isinstance(tool_input, dict):
@@ -1787,6 +1789,7 @@ def _hook_refresh(root: Path) -> None:
             str(payload.get("session_id") or ""),
             "changed",
             edited_paths(tool_input),
+            new=isinstance(answer, dict) and answer.get("type") == "create",
         )
     # The hook never sets MIMRY up; that is what `mimry init` is for.
     if not pointer_file(root).is_file():

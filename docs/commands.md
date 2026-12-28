@@ -20,7 +20,7 @@ Add `--verbose` (`-v`) to any command for paths, scores, and raw ranking reasons
 | `mimry callees <name>` | Functions that a function calls, with the same options |
 | `mimry impact <name-or-path>` | What a change touches: callers by depth, the files that import it, and the tests to run (`--changed` checks the working tree against HEAD, `--base REF` checks it against the merge base of REF and HEAD, `--depth` follows up to 5 calls, `--file` and `--line` pick one of several as for `callers`, `--json` for tools) |
 | `mimry outline <file>` | A file's symbols in line order, nested by line span, with their line ranges, read from the index so the file is not opened (`--json` for tools) |
-| `mimry history "<query>"` | Find the commits that added, removed or renamed files matching a query (`--limit N`, `--json` for tools) |
+| `mimry history "<query>"` | Find the commits that added, removed or renamed files matching a query (`--limit N`, `--in REF` to check a branch or tag, `--json` for tools) |
 | `mimry why <file> --query "<task>"` | Why a file ranks for a query |
 | `mimry route "<task>"` | Recommend an agent role (`--json` for tools) |
 | `mimry brief "<task>" --agent <role>` | Write a role-specific brief |
@@ -176,6 +176,20 @@ To show the session total in Claude Code's status line, set this in your Claude 
 {"statusLine": {"type": "command", "command": "mimry stats --statusline"}}
 ```
 
+For more than one number, install the status bar, a separate Claude Code plugin:
+
+```text
+/plugin marketplace add jbacalso24/mimry
+/plugin install mimry-bar@mimry
+```
+
+It is one line above the prompt: whether the index is fresh, this session's MIMRY lookups and greps, and how many of the files edited after a lookup were in MIMRY's top 5.
+A file the session created is not counted, since no lookup could have named it.
+`More` adds the last query with its top files, and buttons to reindex, run `mimry doctor` or open the context pack.
+While an index run is going, the line shows its current step.
+Hide it for one repository with `Hide`, and bring it back with `/mimry-bar`.
+It needs a Claude Code version that can load mods, and everything it shows comes from this machine.
+
 ## Output
 
 Every command answers the same way: one line that says what happened, a few indented details, and a next step only when something needs doing.
@@ -211,9 +225,10 @@ Each graph edge is either `EXTRACTED` or `INFERRED`.
 `INFERRED` means MIMRY picked the target without an exact import to back it, such as a call through a package re-export or a method of an imported file.
 `mimry path`, `mimry callers`, `mimry callees` and `mimry impact` add ` (inferred)` to an inferred row, and print a note when one is shown.
 A call on a receiver whose type MIMRY could not read is matched by name only, and its row says ` (name only)` instead.
+An HTTP request linked to the route that answers it says ` (route match)`.
 Extracted rows print exactly as before.
 With `--json`, each result or step carries a `confidence` field set to `EXTRACTED` or `INFERRED`.
-It also carries `resolved_by`, which says how the call reached its target: `type` (through the receiver's declared type, `super`, or a base of `self`), `scope` (the same file or class, or the same Go package), `import`, or `name` (matched by name only).
+It also carries `resolved_by`, which says how the call reached its target: `type` (through the receiver's declared type, `super`, or a base of `self`), `scope` (the same file or class, or the same Go package), `import`, `route` (an HTTP request matched to its route), or `name` (matched by name only).
 A callers or callees row matched by name also carries `same_name`, the number of other functions or methods with that name, and it is left out when there are none.
 
 Some calls cannot be linked: the receiver's type is unknown and more than one method has that name.
@@ -294,6 +309,13 @@ A rename shows the new path, then the old one in parentheses, as in `renamed  sr
 A query that names a file, such as `app.py` or `src/core.py`, matches only the commits that touched that path, not every commit with the same words.
 Matches rank by BM25 over the subject, body and changed paths, and a newer commit comes first on a tie.
 `--limit` sets how many commits to show (default 10), and `--json` prints the same answer for tools.
+`--in <ref>` says whether each match is in a branch, tag or commit, and it can be repeated: `--in v1.2 --in release/prod`.
+A commit reachable from the ref answers `in <ref>: yes`.
+When the ref lacks the commit but holds the same patch under another hash, the answer names that commit as `yes, as <sha> (cherry-picked)`.
+Otherwise the answer is `not found in <ref>`, which does not prove the change is missing: a squash merge or an edited backport has no matching patch.
+An unknown ref exits 2 and names it.
+On a shallow clone a commit the ref does not reach answers `unknown`, because the clone may simply lack that history.
+The MCP tool takes the same refs as `refs`, and its JSON adds `refs` and an `inRefs` list per commit.
 
 The index keeps the newest 5000 non-merge commits, and each `mimry index` adds only the commits since the last one.
 A rewritten history, such as an amended or rebased HEAD, rebuilds the stored commits.
@@ -308,6 +330,7 @@ For a string that a commit added or removed, use `git log -S "<text>"` or `git l
 ```bash
 mimry history "share extension removed"
 mimry history "login" --limit 5 --json
+mimry history "parser edge" --in v1.2 --in release/prod
 ```
 
 ```text

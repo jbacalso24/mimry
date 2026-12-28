@@ -271,7 +271,7 @@ $ mimry install --platform claude-code --status
 Run the command the status output names, for example `mimry install --platform claude-code`.
 If the status only reports an out-of-date version, run `mimry install --refresh` to rewrite every installed skill to the version you are running.
 Add `--project` to install into the current project instead of your user profile.
-Add `--always-on` with `--project` to add the project's always-on instructions. Claude Code's hooks are added by default; `--hooks` with `--project` adds Codex's.
+Add `--always-on` with `--project` to add the project's always-on instructions. Claude Code's and Codex's user-level hooks are added by default; `--hooks` with `--project` adds Codex's project hooks.
 Run `mimry install --list-platforms` to see every platform name.
 
 ## A copied .mimry folder
@@ -407,11 +407,12 @@ $ mimry callers helper
   app.py
     run (inferred)  function  :4
 
-  Calls are read from the source, so dynamic calls (callbacks, decorators, reflection) can be missing. Inferred means MIMRY picked the target without an exact import to back it (a re-export, a method of an imported file, or a name match); check it before relying on it. A name only link means the receiver's type is unknown, so only the name matched.
+  Calls are read from the source, so dynamic calls (callbacks, decorators, reflection) can be missing. Inferred means MIMRY picked the target without an exact import to back it (a re-export, a method of an imported file, or a name match); check it before relying on it. A name only link means the receiver's type is unknown, so only the name matched. A route match pairs a request's URL with the one route that fits it.
 ```
 
 `(inferred)` means MIMRY did not find an exact import that proves the call goes to that function.
 `(name only)` means the call's receiver has a type MIMRY could not read, so only the method's name matched.
+`(route match)` means an HTTP request's URL and method fit exactly one route in the repository.
 Rows without a mark come from a call on a receiver of a known type, an exact import, or a call inside the same file.
 
 **Check**

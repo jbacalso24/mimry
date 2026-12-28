@@ -580,3 +580,126 @@ def test_a_recorded_commit_is_counted_once(monkeypatch, tmp_path):
 
     assert signals["ledger.py"]["weight"] == 1.0
     assert signals["ledger.py"]["commits"] == 0
+
+
+def _ref_repo(tmp_path: Path) -> tuple[Path, Path, str]:
+    """A fix on main, copied to v1.2, and a main-only commit."""
+    cache = tmp_path / "cache"
+    repo = _init_repo(tmp_path / "repo")
+    _write(repo, "app.py", "one\n")
+    _git(repo, "add", "-A")
+    _commit(repo, "Add the app")
+    _write(repo, "app.py", "one\nfix\n")
+    _git(repo, "add", "-A")
+    _commit(repo, "Fix the parser edge case")
+    fix = _git(repo, "rev-parse", "HEAD").strip()
+    _git(repo, "checkout", "-q", "-b", "release", "HEAD~1")
+    _write(repo, "RELEASE.txt", "release\n")
+    _git(repo, "add", "-A")
+    _commit(repo, "Prepare the release")
+    _git(repo, "cherry-pick", fix)
+    _git(repo, "tag", "v1.2")
+    _git(repo, "checkout", "-q", "-")
+    _write(repo, "other.txt", "other\n")
+    _git(repo, "add", "-A")
+    _commit(repo, "Only on main side")
+    assert _mimry(repo, cache, "init", "--skip-graph").returncode == 0
+    return repo, cache, fix
+
+
+def test_in_ref_names_the_cherry_pick_and_says_not_found_otherwise(tmp_path):
+    repo, cache, fix = _ref_repo(tmp_path)
+
+    res = _mimry(repo, cache, "history", "parser edge", "--in", "v1.2")
+    assert res.returncode == 0, res.stderr
+    cherry = _git(repo, "rev-parse", "v1.2").strip()
+    assert f"in v1.2: yes, as {cherry[:7]} (cherry-picked)" in res.stdout
+
+    res = _mimry(repo, cache, "history", "only main side", "--in", "v1.2")
+    assert res.returncode == 0, res.stderr
+    assert "not found in v1.2" in res.stdout
+
+
+def test_in_ref_json_carries_the_same_answers(tmp_path):
+    repo, cache, fix = _ref_repo(tmp_path)
+
+    res = _mimry(repo, cache, "history", "parser edge", "--in", "v1.2", "--in", "HEAD", "--json")
+
+    assert res.returncode == 0, res.stderr
+    payload = json.loads(res.stdout)
+    assert payload["refs"] == ["v1.2", "HEAD"]
+    commit = payload["commits"][0]
+    assert commit["sha"] == fix
+    assert commit["inRefs"] == [
+        {
+            "ref": "v1.2",
+            "answer": "cherry-picked",
+            "sha": _git(repo, "rev-parse", "v1.2").strip(),
+        },
+        {"ref": "HEAD", "answer": "yes", "sha": None},
+    ]
+    res = _mimry(repo, cache, "history", "only main side", "--in", "v1.2", "--json")
+    assert json.loads(res.stdout)["commits"][0]["inRefs"] == [
+        {"ref": "v1.2", "answer": "not-found", "sha": None}
+    ]
+
+
+def test_unknown_ref_exits_2_and_names_it(tmp_path):
+    repo, cache, _fix = _ref_repo(tmp_path)
+
+    res = _mimry(repo, cache, "history", "parser edge", "--in", "no-such-tag")
+
+    assert res.returncode == 2
+    assert 'No commit, branch or tag named "no-such-tag".' in res.stderr
+
+
+def test_ref_starting_with_a_dash_is_not_read_as_a_git_option(tmp_path):
+    repo, cache, _fix = _ref_repo(tmp_path)
+
+    res = _mimry(repo, cache, "history", "parser edge", "--in=--output=evil")
+
+    assert res.returncode == 2
+    assert 'No commit, branch or tag named "--output=evil".' in res.stderr
+    assert not (repo / "evil").exists()
+
+
+def test_shallow_clone_says_unknown_instead_of_not_found(tmp_path):
+    cache = tmp_path / "cache"
+    source = _init_repo(tmp_path / "source")
+    _write(source, "a.txt")
+    _git(source, "add", "-A")
+    _commit(source, "Add base")
+    _git(source, "checkout", "-q", "-b", "side")
+    _write(source, "side.txt")
+    _git(source, "add", "-A")
+    _commit(source, "Side work")
+    _git(source, "checkout", "-q", "-")
+    _write(source, "main.txt")
+    _git(source, "add", "-A")
+    _commit(source, "Main work")
+    clone = tmp_path / "clone"
+    _git(
+        tmp_path, "clone", "-q", "--depth", "1", "--no-single-branch", source.as_uri(), str(clone)
+    )
+    assert _mimry(clone, cache, "init", "--skip-graph").returncode == 0
+
+    res = _mimry(clone, cache, "history", "main work", "--in", "origin/side", "--json")
+
+    assert res.returncode == 0, res.stderr
+    answers = json.loads(res.stdout)["commits"][0]["inRefs"]
+    assert answers == [{"ref": "origin/side", "answer": "unknown", "sha": None}]
+    text = _mimry(clone, cache, "history", "main work", "--in", "origin/side")
+    assert "in origin/side: unknown, the clone is shallow" in text.stdout
+
+
+def test_mcp_history_accepts_refs(tmp_path, monkeypatch):
+    repo, cache, _fix = _ref_repo(tmp_path)
+    monkeypatch.setenv("MIMRY_CACHE_HOME", str(cache))
+
+    via_mcp = mcp_tools.mimry_history("parser edge", root=str(repo), refs=["v1.2"])
+
+    assert via_mcp["refs"] == ["v1.2"]
+    assert via_mcp["commits"][0]["inRefs"][0]["answer"] == "cherry-picked"
+    bad = mcp_tools.mimry_history("parser edge", root=str(repo), refs=["no-such-tag"])
+    assert bad["returncode"] == 2
+    assert bad["error"]["code"] == "unknown_ref"

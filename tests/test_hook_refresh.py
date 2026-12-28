@@ -33,7 +33,7 @@ EDIT_MATCHER = {
 REFRESH_EVENTS = ("SessionStart", "PostToolUse")
 SESSION_START_MATCHERS = {
     "claude-code": ["startup|resume", "compact", "startup|resume|clear|compact"],
-    "codex": ["startup|resume"],
+    "codex": ["startup|resume", "compact", "startup|resume|clear|compact|fork"],
 }
 
 

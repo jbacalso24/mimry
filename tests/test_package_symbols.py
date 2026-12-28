@@ -42,6 +42,18 @@ class TestMSBuildPackages:
 
         assert _packages(result) == {"Serilog": (3, 3), "Newtonsoft.Json": (4, 4)}
 
+    def test_vbproj_package_references_are_symbols_too(self):
+        source = (
+            '<Project Sdk="Microsoft.NET.Sdk">\n'
+            "  <ItemGroup>\n"
+            '    <PackageReference Include="Dapper" Version="2.1.35" />\n'
+            "  </ItemGroup>\n"
+            "</Project>\n"
+        )
+        result = extract("Billing/Billing.vbproj", source)
+
+        assert _packages(result) == {"Dapper": (3, 3)}
+
     def test_version_as_child_element_and_multi_line_reference(self):
         source = (
             "<Project>\n"

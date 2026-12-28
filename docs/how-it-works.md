@@ -53,11 +53,11 @@ Indexing parses each file once and derives these edges from what it read:
 |---|---|---|
 | `defines` | file to symbol | every parsed definition |
 | `imports` | file to file | resolved import/using statements, and the scripts a GitHub Actions workflow's `run:` steps call |
-| `calls` | symbol to symbol | call sites resolved to a definition |
+| `calls` | symbol to symbol | call sites resolved to a definition, and HTTP requests matched to the route that answers them |
 | `inherits` | symbol to symbol | base classes and implemented interfaces |
 | `references` | file to file, file to symbol | markdown links and SQL table mentions |
 
-41 languages parsed: Python, JavaScript, TypeScript, Go, Rust, C#, Java, PHP, C, C++, Ruby, Kotlin, Scala, Groovy, Swift, Bash, PowerShell, Lua, Perl, Dart, Objective-C, Zig, Elixir, Haskell, OCaml, R, Julia, Solidity, Fortran, Pascal, CSS, SCSS, HTML, Vue, Svelte, SQL, JSON, YAML, TOML, XML and Terraform (HCL).
+44 languages parsed: Python, JavaScript, TypeScript, Go, Rust, C#, VB.NET, Java, PHP, C, C++, Ruby, Kotlin, Scala, Groovy, Swift, Bash, PowerShell, Lua, Perl, Dart, Objective-C, Zig, Elixir, Haskell, OCaml, R, Julia, Solidity, Fortran, Pascal, CSS, SCSS, HTML, Vue, Svelte, SQL, JSON, YAML, TOML, XML, Terraform (HCL), Protocol Buffers and GraphQL.
 Markdown, text, `.docx`, `.pptx`, `.xlsx`, `.pdf`, and `.svg` are indexed for content and can carry `references` edges.
 Documents up to 20 MiB are read whole: up to 2,000 pages, sections, sheets or slides and 2,000,000 characters per file.
 Results name the page, section, sheet or slide they match (`read first: pages 12-14`, `section "3.2 Retention"`).
@@ -92,10 +92,10 @@ Run `mimry status --verify` to re-hash every file, and `mimry index --full` to r
 ### Keep the index fresh automatically
 
 Three ways refresh the index for you.
-Claude Code's hooks are on by default; the other two are opt-in.
+Claude Code's hooks and Codex's user-level hooks are on by default; the other two are opt-in.
 
 - `mimry install --platform claude-code` adds agent hooks, at user level and with `--project`, that answer a search for a known symbol with its definition and callers, answer other broad searches with the files MIMRY ranks first, add a short note to each subagent as it starts, and refresh the index in the background when a session starts and after each file edit.
-  Codex needs `mimry install --project --platform codex --hooks`.
+  Codex gets the same hooks at user level by default; `mimry install --project --platform codex --hooks` adds them to a project.
   PowerShell searches are read like bash ones, and a `-g`, `--include` or Grep tool `glob` narrows the ranked files to the matching paths.
   The agent's next query does not wait for that refresh.
 - `mimry watch [--interval SECONDS]` polls in the foreground (every 2 seconds by default) and refreshes once a burst of edits settles.

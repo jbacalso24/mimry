@@ -18,6 +18,12 @@ DESCRIPTION = (
 )
 HOMEPAGE = "https://github.com/jbacalso24/mimry"
 PLUGIN_DIR = "plugins/mimry"
+# The status bar is a plugin of its own: it is a Claude Code mod, which
+# an older Claude Code cannot load. Only its manifest is generated.
+BAR = "mimry-bar"
+BAR_DIR = f"plugins/{BAR}"
+BAR_DESCRIPTION = "A status bar for MIMRY: index state, lookups against greps, and hit rate."
+BAR_MANIFEST = f"{BAR_DIR}/.claude-plugin/plugin.json"
 
 
 def _json(data: object) -> str:
@@ -46,6 +52,18 @@ def _hooks() -> dict:
     return {"hooks": hooks}
 
 
+def _manifest(name: str, description: str) -> dict:
+    return {
+        "name": name,
+        "version": __version__,
+        "description": description,
+        "homepage": HOMEPAGE,
+        "repository": HOMEPAGE,
+        "license": "MIT",
+        "author": {"name": "Judison Bacalso", "url": "https://github.com/jbacalso24"},
+    }
+
+
 def plugin_files() -> dict[str, str]:
     """Every committed plugin file, keyed by its POSIX repo path."""
     files = {
@@ -57,21 +75,13 @@ def plugin_files() -> dict[str, str]:
                 ),
                 "owner": {"name": "Judison Bacalso"},
                 "plugins": [
-                    {"name": NAME, "source": f"./{PLUGIN_DIR}", "description": DESCRIPTION}
+                    {"name": NAME, "source": f"./{PLUGIN_DIR}", "description": DESCRIPTION},
+                    {"name": BAR, "source": f"./{BAR_DIR}", "description": BAR_DESCRIPTION},
                 ],
             }
         ),
-        f"{PLUGIN_DIR}/.claude-plugin/plugin.json": _json(
-            {
-                "name": NAME,
-                "version": __version__,
-                "description": DESCRIPTION,
-                "homepage": HOMEPAGE,
-                "repository": HOMEPAGE,
-                "license": "MIT",
-                "author": {"name": "Judison Bacalso", "url": "https://github.com/jbacalso24"},
-            }
-        ),
+        f"{PLUGIN_DIR}/.claude-plugin/plugin.json": _json(_manifest(NAME, DESCRIPTION)),
+        BAR_MANIFEST: _json({**_manifest(BAR, BAR_DESCRIPTION), "types": "./types/index.d.ts"}),
         f"{PLUGIN_DIR}/.mcp.json": _json(
             {"mcpServers": {NAME: {"command": "uvx", "args": _uvx("mimry-mcp")}}}
         ),

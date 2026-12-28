@@ -3818,3 +3818,326 @@ class TestGroovySymbols:
             ("Tier", "Ranked", 5),
             ("Mixin", "Base2", 8),
         ]
+
+
+VB_CUSTOMERS = """Imports System.Data
+Imports Acme = Foo.Bar
+
+Public Class Customers
+    Inherits BaseRepo
+    Implements IRepo, IDisposable
+
+    Public Sub New()
+    End Sub
+
+    Public Sub SaveCustomer(ByVal name As String)
+        Dim sql = "INSERT INTO dbo.Orders (name) VALUES (@n)"
+        Call AuditLog(name)
+    End Sub
+
+    Private Sub AuditLog(ByVal text As String)
+    End Sub
+
+    Public Property Total As Integer
+End Class
+
+Public Interface IStore
+    Inherits IDisposable
+    Function Find(id As Integer) As Customers
+End Interface
+
+Public Enum Color
+    Red
+End Enum
+"""
+
+VB_PROGRAM = """Public Module Program
+    Public Sub Main()
+        Call savecustomer("ann")
+        Helpers.Twice(3)
+    End Sub
+End Module
+"""
+
+
+def _vb_resolved_calls(sources: dict[str, str]) -> set[tuple[str, str, str]]:
+    """(caller, target, target file) for every VB call edge."""
+    from mimry.core.resolve import resolve_calls
+
+    calls, symbols_by_file = {}, {}
+    for path, source in sources.items():
+        result = extract(path, source)
+        assert result["status"] == "ok"
+        calls[path] = result["calls"]
+        symbols_by_file[path] = result["definitions"]
+    return {
+        (e["caller_symbol"], e["target_symbol"], e["target_file"])
+        for e in resolve_calls(calls, symbols_by_file, [])
+        if e["caller_symbol"] is not None
+    }
+
+
+class TestVbSymbols:
+    def test_types_and_members_keep_their_kinds_and_lines(self):
+        result = extract("Data/Customers.vb", VB_CUSTOMERS)
+
+        found = {(d["name"], d["kind"], d["line_start"]) for d in result["definitions"]}
+        assert ("Customers", "class", 4) in found
+        assert ("SaveCustomer", "function", 11) in found
+        assert ("IStore", "interface", 22) in found
+        assert ("Color", "enum", 27) in found
+        assert ("Total", "variable", 19) in found
+
+    def test_constructor_takes_its_type_name_as_csharp_does(self):
+        result = extract("Data/Customers.vb", VB_CUSTOMERS)
+
+        constructors = [d for d in result["definitions"] if d["line_start"] == 8]
+        assert [(d["name"], d["kind"]) for d in constructors] == [("Customers", "function")]
+
+    def test_public_is_exported_and_private_is_not(self):
+        result = extract("Data/Customers.vb", VB_CUSTOMERS)
+
+        exported = {d["name"]: d["exported"] for d in result["definitions"]}
+        assert exported["SaveCustomer"] is True
+        assert exported["AuditLog"] is False
+
+    def test_module_is_a_class_with_its_subs_inside_it(self):
+        result = extract("App/Program.vb", VB_PROGRAM)
+
+        assert {(d["name"], d["kind"]) for d in result["definitions"]} == {
+            ("Program", "class"),
+            ("Main", "function"),
+        }
+
+    def test_imports_name_the_namespace_and_the_alias_target(self):
+        result = extract("Data/Customers.vb", VB_CUSTOMERS)
+
+        assert [i["module"] for i in result["imports"]] == ["System.Data", "Foo.Bar"]
+
+    def test_inherits_and_implements_come_from_the_type_line(self):
+        result = extract("Data/Customers.vb", VB_CUSTOMERS)
+
+        bases = {(i["type"], i["base"]) for i in result["inherits"]}
+        assert bases == {
+            ("Customers", "BaseRepo"),
+            ("Customers", "IRepo"),
+            ("Customers", "IDisposable"),
+            ("IStore", "IDisposable"),
+        }
+
+    def test_generic_base_is_named_without_its_arguments(self):
+        source = "Public Class Box\n    Implements IList(Of Item)\nEnd Class\n"
+
+        result = extract("Data/Box.vb", source)
+
+        assert [i["base"] for i in result["inherits"]] == ["IList"]
+
+    def test_calls_keep_the_name_as_written_in_the_source(self):
+        result = extract("App/Program.vb", VB_PROGRAM)
+
+        assert [c["name"] for c in result["calls"]] == ["savecustomer", "Twice"]
+
+    def test_a_syntax_error_keeps_the_symbols_around_it(self):
+        source = (
+            "Public Class Orders\n"
+            "    Public Sub Ship()\n"
+            "        Dim c As New Customers()\n"
+            "    End Sub\n"
+            "    Public Sub Cancel()\n"
+            "    End Sub\n"
+            "End Class\n"
+        )
+
+        result = extract("Data/Orders.vb", source)
+
+        assert result["status"] == "ok"
+        assert {d["name"] for d in result["definitions"]} >= {"Orders", "Ship", "Cancel"}
+
+
+class TestVbCallEdges:
+    def test_a_call_matches_the_sub_whatever_its_case(self):
+        edges = _vb_resolved_calls(
+            {"Data/Customers.vb": VB_CUSTOMERS, "App/Program.vb": VB_PROGRAM}
+        )
+
+        assert ("Main", "SaveCustomer", "Data/Customers.vb") in edges
+
+    def test_a_member_call_on_a_module_links_to_its_function(self):
+        helpers = (
+            "Public Module Helpers\n"
+            "    Public Function Twice(x As Integer) As Integer\n"
+            "        Return x * 2\n"
+            "    End Function\n"
+            "End Module\n"
+        )
+        caller = (
+            "Public Module Caller\n"
+            "    Public Sub Run()\n"
+            "        Helpers.Twice(3)\n"
+            "    End Sub\n"
+            "End Module\n"
+        )
+
+        edges = _vb_resolved_calls({"App/Helpers.vb": helpers, "App/Caller.vb": caller})
+
+        assert ("Run", "Twice", "App/Helpers.vb") in edges
+
+    def test_a_base_type_in_another_file_is_linked(self):
+        from mimry.core.resolve import resolve_inheritance
+
+        inherits = {"Data/Customers.vb": extract("Data/Customers.vb", VB_CUSTOMERS)["inherits"]}
+        symbols = {
+            "Data/Customers.vb": extract("Data/Customers.vb", VB_CUSTOMERS)["definitions"],
+            "Data/Base.vb": extract(
+                "Data/Base.vb", "Public MustInherit Class baserepo\nEnd Class\n"
+            )["definitions"],
+        }
+
+        edges = resolve_inheritance(inherits, symbols, [])
+
+        assert {(e["child_symbol"], e["base_symbol"], e["base_file"]) for e in edges} == {
+            ("Customers", "baserepo", "Data/Base.vb"),
+        }
+
+
+PROTO_BILLING = """syntax = "proto3";
+import "common/money.proto";
+service BillingService {
+  rpc ChargeCard (ChargeRequest) returns (ChargeResponse);
+}
+message ChargeRequest {
+  message Card { string number = 1; }
+  Card card = 1;
+}
+message Invoice {
+  int64 id = 1;
+  enum Status { OPEN = 0; }
+}
+"""
+
+GRAPHQL_SCHEMA = """type Query {
+  invoice(id: ID!): Invoice
+}
+type Mutation {
+  chargeCard(amount: Int!): Invoice
+}
+extend type Query {
+  version: String
+}
+type Invoice {
+  total: Int
+}
+input InvoiceInput {
+  total: Int
+}
+interface Node {
+  id: ID!
+}
+union Result = Invoice | Node
+scalar Date
+enum Status {
+  OPEN
+}
+"""
+
+
+class TestProtoSymbols:
+    def test_services_rpcs_messages_and_enums_are_symbols(self):
+        result = extract("billing/billing.proto", PROTO_BILLING)
+
+        assert result["status"] == "ok"
+        assert {(d["name"], d["kind"]) for d in result["definitions"]} == {
+            ("BillingService", "interface"),
+            ("ChargeCard", "function"),
+            ("ChargeRequest", "class"),
+            ("Card", "class"),
+            ("Invoice", "class"),
+            ("Status", "enum"),
+        }
+
+    def test_nested_messages_keep_their_own_lines(self):
+        result = extract("billing/billing.proto", PROTO_BILLING)
+
+        lines = {d["name"]: d["line_start"] for d in result["definitions"]}
+        assert lines["Card"] == 7
+        assert lines["Status"] == 12
+
+    def test_import_is_read_as_the_path_it_names(self):
+        result = extract("billing/billing.proto", PROTO_BILLING)
+
+        assert [i["module"] for i in result["imports"]] == ["common/money.proto"]
+
+    def test_import_links_to_the_proto_file_it_names(self):
+        from mimry.core.resolve import resolve_imports
+
+        rel_paths = {"api/billing.proto", "api/common/money.proto", "other/money.proto"}
+
+        results = resolve_imports({"api/billing.proto": ["common/money.proto"]}, rel_paths)
+
+        assert [(r["importer"], r["target"]) for r in results] == [
+            ("api/billing.proto", "api/common/money.proto")
+        ]
+
+    def test_a_syntax_error_keeps_the_symbols_around_it(self):
+        source = (
+            'syntax = "proto3";\nmessage Broken { int32 = ; }\nmessage Invoice { int64 id = 1; }\n'
+        )
+
+        result = extract("billing/broken.proto", source)
+
+        assert result["status"] == "ok"
+        assert "Invoice" in {d["name"] for d in result["definitions"]}
+
+    def test_proto_extension_is_its_own_language(self):
+        assert language_for("api/billing.proto") == "proto"
+
+
+class TestGraphqlSymbols:
+    def test_types_inputs_interfaces_enums_unions_and_scalars_are_symbols(self):
+        result = extract("schema/schema.graphql", GRAPHQL_SCHEMA)
+
+        assert result["status"] == "ok"
+        kinds = {(d["name"], d["kind"]) for d in result["definitions"]}
+        assert {
+            ("Invoice", "type"),
+            ("InvoiceInput", "type"),
+            ("Node", "interface"),
+            ("Result", "type"),
+            ("Date", "type"),
+            ("Status", "enum"),
+        } <= kinds
+
+    def test_only_the_fields_of_the_operation_roots_are_symbols(self):
+        result = extract("schema/schema.graphql", GRAPHQL_SCHEMA)
+
+        fields = {d["name"] for d in result["definitions"] if d["kind"] == "function"}
+        assert fields == {"invoice", "chargeCard", "version"}
+
+    def test_subscription_fields_are_symbols_too(self):
+        result = extract("schema/sub.graphql", "type Subscription {\n  onInvoice: Invoice\n}\n")
+
+        assert {(d["name"], d["kind"]) for d in result["definitions"]} == {
+            ("Subscription", "type"),
+            ("onInvoice", "function"),
+        }
+
+    def test_extend_type_keeps_its_own_line(self):
+        result = extract("schema/schema.graphql", GRAPHQL_SCHEMA)
+
+        extension = [d for d in result["definitions"] if d["name"] == "Query"]
+        assert sorted((d["kind"], d["line_start"]) for d in extension) == [
+            ("type", 1),
+            ("type", 7),
+        ]
+
+    def test_a_syntax_error_keeps_the_types_around_it(self):
+        source = "type Broken {\n  id: \n}\ntype Good {\n  id: ID\n}\n"
+
+        result = extract("schema/broken.graphql", source)
+
+        assert result["status"] == "ok"
+        assert "Good" in {d["name"] for d in result["definitions"]}
+
+    def test_graphql_and_gql_extensions_are_graphql(self):
+        assert language_for("schema.graphql") == "graphql"
+        assert language_for("schema.gql") == "graphql"

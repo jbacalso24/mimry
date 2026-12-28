@@ -279,10 +279,14 @@ def test_whole_folders_are_dropped_last_and_the_first_stays():
     assert len(note) <= LIMIT
 
 
-def test_hook_session_is_in_the_hook_table_for_claude_code_only():
-    claude = installer.hook_table("claude-code")["SessionStart"]
-    codex = installer.hook_table("codex")["SessionStart"]
+def test_session_subagent_and_stop_hooks_are_in_the_table_for_both_agents():
+    claude = installer.hook_table("claude-code")
+    codex = installer.hook_table("codex")
 
-    assert ("startup|resume|clear|compact", "hook-session", False) in claude
-    assert ("compact", "hook-compact", False) in claude
-    assert all(sub != "hook-session" for _, sub, _ in codex)
+    assert ("startup|resume|clear|compact", "hook-session", False) in claude["SessionStart"]
+    assert ("compact", "hook-compact", False) in claude["SessionStart"]
+    assert ("startup|resume|clear|compact|fork", "hook-session", False) in codex["SessionStart"]
+    assert ("compact", "hook-compact", False) in codex["SessionStart"]
+    for table in (claude, codex):
+        assert table["SubagentStart"] == [("", "hook-subagent", False)]
+        assert table["Stop"] == [("", "hook-stop", True)]

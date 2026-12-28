@@ -11,7 +11,7 @@ from test_mimry_cli import _result_paths, copy_fixture, run_cli
 
 from mimry.paths import pointer_file
 from mimry.scanner import scan_stats
-from mimry.settings import IndexSettings, index_settings
+from mimry.settings import IndexSettings, IndexSettingsError, id_pattern, index_settings
 from mimry.storage import load_jsonl
 
 LARGE_TEXT = b"zebrasignal\n" * 125_000  # 1.5 MB, above the 1 MB default
@@ -174,3 +174,50 @@ def test_without_settings_the_candidates_are_unchanged(tmp_path):
     _write_settings(repo, "[future]\nthing = true\n")
     assert index_settings(repo).include is None
     assert index_settings(repo).max_file_bytes is None
+
+
+@pytest.mark.parametrize(
+    "text", ["(a+)+$", "a|b", "C.*", "a+?", "a+b+c+", r"\d{5,2}", "[z-a]", "x" * 65, ""]
+)
+def test_id_pattern_rejects_groups_and_unbounded_repeats(text):
+    with pytest.raises(ValueError):
+        id_pattern(text)
+
+
+def test_markdown_ids_keep_valid_patterns_and_report_the_rest(tmp_path):
+    _write_settings(tmp_path, '[markdown]\nids = ["C\\\\d+", "(a+)+$"]\n')
+
+    settings = index_settings(tmp_path)
+
+    assert settings.markdown_ids == ("C\\d+",)
+    assert len(settings.markdown_ignored) == 1
+    assert "'(a+)+$' ignored" in settings.markdown_ignored[0]
+
+
+def test_unknown_markdown_setting_fails_and_names_it(tmp_path):
+    _write_settings(tmp_path, '[markdown]\nid = ["C\\\\d+"]\n')
+
+    with pytest.raises(IndexSettingsError, match="unknown setting 'id' in .markdown."):
+        index_settings(tmp_path)
+
+
+def test_markdown_id_rows_appear_in_symbol_after_a_settings_edit(tmp_path):
+    repo = tmp_path / "repo"
+    (repo / "src").mkdir(parents=True)
+    (repo / "src" / "auth.py").write_text("def login():\n    pass\n", encoding="utf-8")
+    (repo / "docs").mkdir()
+    (repo / "docs" / "claims.md").write_text(
+        "# Claims\n\n| ID | Text |\n|---|---|\n| C10 | Login is `src/auth.py` |\n",
+        encoding="utf-8",
+    )
+    cache = tmp_path / "cache"
+    _index(repo, cache)
+    assert run_cli(repo, cache, "symbol", "C10").returncode == 1
+
+    _write_settings(repo, '[markdown]\nids = ["C\\\\d+", "(a+)+$"]\n')
+    res = run_cli(repo, cache, "symbol", "C10")
+
+    assert res.returncode == 0, res.stderr
+    assert "Login is `src/auth.py`" in res.stdout
+    assert "links src/auth.py" in res.stdout
+    assert "'(a+)+$' ignored" in res.stdout + res.stderr

@@ -43,7 +43,7 @@ from .feedback import (
     record_feedback,
     show_feedback,
 )
-from .history import history_payload, path_text, plain
+from .history import history_payload, path_text, plain, ref_text
 from .indexer import nested_too_deep_paths, write_index
 from .install_info import embed_command, repair_command
 from .lifecycle import (
@@ -538,6 +538,11 @@ def cmd_stats(a):
     start = Path(a.root)
     root = find_repo(start) or start.resolve()
     session = (getattr(a, "session", None) or os.environ.get("MIMRY_SESSION_ID", "")).strip()
+    if getattr(a, "bar", False):
+        from .bar import bar_report
+
+        print(json.dumps(bar_report(root, session)))
+        return 0
     report = savings_report(root, session)
     if getattr(a, "json", False):
         print(json.dumps(report, indent=2, sort_keys=True))
@@ -974,7 +979,9 @@ HISTORY_PATHS_SHOWN = 8
 HISTORY_SHALLOW_NOTE = "shallow history: only the commits this clone has are searched"
 
 
-def _history_answer(root: Path, query: str, limit: int, *, read_only: bool) -> dict:
+def _history_answer(
+    root: Path, query: str, limit: int, *, read_only: bool, refs: list[str] | None
+) -> dict:
     # Exclusive: the commit tables are written in place when HEAD moved.
     with active_index_pointer(root, exclusive=not read_only) as ptr:
         if not ptr:
@@ -982,7 +989,7 @@ def _history_answer(root: Path, query: str, limit: int, *, read_only: bool) -> d
         idx = Path(ptr["indexPath"])
         con = connect_read_only(idx) if read_only else connect(idx)
         try:
-            return history_payload(con, root, query, limit, read_only=read_only)
+            return history_payload(con, root, query, limit, read_only=read_only, refs=refs)
         finally:
             # Closing without a commit drops half-written commit tables.
             con.close()
@@ -1001,18 +1008,18 @@ def cmd_history(a):
     # the cache refuses falls back to the read-only answer.
     read_only = getattr(a, "cache_read_only", False)
     try:
-        payload = _history_answer(root, query, a.limit, read_only=read_only)
+        payload = _history_answer(root, query, a.limit, read_only=read_only, refs=a.refs)
     except PermissionError as exc:
         if read_only or not cache_write_denied(exc):
             raise
-        payload = _history_answer(root, query, a.limit, read_only=True)
+        payload = _history_answer(root, query, a.limit, read_only=True, refs=a.refs)
     if "error" in payload:
         error = payload["error"]
         if error["code"] == "history_failed":
             ui.fail("Could not read the commit history", error["message"])
         else:
             ui.fail(error["message"])
-        return 1
+        return payload["returncode"]
     commits = payload["commits"]
     shallow = payload["shallow"]
     if a.json:
@@ -1032,6 +1039,8 @@ def cmd_history(a):
         if index:
             print()
         print(f"  {commit['sha'][:7]}  {commit['date']}  {plain(commit['subject'])}")
+        for answer in commit.get("inRefs", []):
+            print(f"      {ref_text(answer)}")
         shown = commit["paths"][:HISTORY_PATHS_SHOWN]
         for line in ui.table_lines(
             [(path["status"], path_text(path)) for path in shown], indent=6
@@ -1202,6 +1211,12 @@ def cmd_symbol(a):
             for m in matches[:SYMBOL_DISPLAY_LIMIT]
         ]
     )
+    for m in matches[:SYMBOL_DISPLAY_LIMIT]:
+        # An ID row shows its text, and the files its code spans name.
+        if m.get("detail"):
+            ui.detail(plain(m["detail"]), indent=6)
+        for linked in m.get("files", []):
+            ui.detail(f"links {linked}", indent=6)
     if len(matches) > SYMBOL_DISPLAY_LIMIT:
         ui.detail(
             ui.faint(

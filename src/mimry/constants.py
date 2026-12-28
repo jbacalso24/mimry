@@ -95,6 +95,7 @@ TEXT_EXTS = {
     # no content hint, so it silently gets weaker search and no secret
     # protection.
     ".cs",
+    ".vb",
     ".go",
     ".rs",
     ".java",
@@ -168,6 +169,9 @@ TEXT_EXTS = {
     ".tf",
     ".tfvars",
     ".hcl",
+    ".proto",
+    ".graphql",
+    ".gql",
     ".jsonc",
     ".sql",
     ".sh",

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -14,6 +15,7 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
+from . import ui
 from .adapters.config_manifest import is_config_manifest
 from .cache_safety import validated_cache_home
 from .constants import SCHEMA_VERSION
@@ -36,10 +38,11 @@ from .core.resolve import (
     resolve_sql_literal_refs,
     resolve_table_refs,
 )
+from .core.route_links import resolve_requests
 from .core.tsconfig import build_ts_paths
 from .embed import build_title_cache
 from .history import update_history
-from .paths import graph_output_dir, idx_path, now, pointer_file
+from .paths import graph_output_dir, idx_path, mdir, now, pointer_file
 from .pieces import (
     PIECES_FTS_CREATE,
     document_body,
@@ -145,23 +148,33 @@ def _seed_database(previous: Path, staging: Path) -> None:
 class _Progress:
     """One self-overwriting status line on stderr.
 
-    Only for an interactive terminal.
+    Only for an interactive terminal. The same line also goes to
+    ``report`` once a second, for the status bar.
     """
 
-    def __init__(self, enabled: bool):
+    def __init__(self, enabled: bool, report: Path | None = None):
         self.enabled = enabled
         self.last = 0.0
+        self.report = report
+        self.reported = float("-inf")
 
     def __call__(self, message: str, *, force: bool = False) -> None:
+        clock = time.monotonic()
+        if self.report is not None and clock - self.reported >= 1:
+            self.reported = clock
+            with contextlib.suppress(OSError):
+                self.report.write_text(message, encoding="utf-8")
         if not self.enabled:
             return
-        clock = time.monotonic()
         if force or clock - self.last >= 0.1:
             self.last = clock
             sys.stderr.write(f"\r\x1b[K{message}")
             sys.stderr.flush()
 
     def done(self) -> None:
+        if self.report is not None:
+            with contextlib.suppress(OSError):
+                self.report.unlink(missing_ok=True)
         if self.enabled:
             sys.stderr.write("\r\x1b[K")
             sys.stderr.flush()
@@ -188,6 +201,8 @@ def _symbol_order(symbol: dict) -> tuple:
     )
 
 
+# The current step of an index run, in .mimry/ while it runs.
+PROGRESS_FILE = "progress"
 SKIPPED = "skipped"
 UNINDEXABLE = "unindexable"
 MISSING_DEPENDENCY = "parse_error:MissingDependency"
@@ -210,6 +225,8 @@ _REFERENCE_KEYS = (
     "go_module",
     "ts_config",
     "groovy_package",
+    "markdown_ids",
+    "http",
     *RECEIVER_KEYS,
 )
 
@@ -794,6 +811,23 @@ def _call_graph_edges(
     return edges
 
 
+def _route_graph_edges(links, file_id_of) -> list[dict]:
+    """Request to route handler. symbol -> symbol is a call; when an end
+    has no symbol, its file references the other end.
+    """
+    edges = []
+    for link in links:
+        source, target = link["source_id"], link["target_id"]
+        if source and target:
+            edge = _edge(f"symbol:{source}", f"symbol:{target}", "calls", "INFERRED")
+            edge["resolved_by"] = "route"
+        else:
+            end = f"symbol:{target}" if target else f"file:{file_id_of[link['target_file']]}"
+            edge = _edge(f"file:{file_id_of[link['source_file']]}", end, "references", "INFERRED")
+        edges.append(edge)
+    return edges
+
+
 def _inheritance_graph_edges(resolved, symbol_ids) -> list[dict]:
     """symbol -> symbol, child to base, from resolve_inheritance."""
     edges = []
@@ -846,6 +880,26 @@ def _doc_link_graph_edges(doc_links, rel_paths, file_id_of) -> list[dict]:
         if source and target:
             edges.append(_edge(f"file:{source}", f"file:{target}", "references", e["confidence"]))
     return edges
+
+
+def _markdown_id_edges(id_refs, rel_paths, file_id_of) -> tuple[list[dict], dict[str, list]]:
+    """symbol -> file for the code-span paths of an ID row that name an
+    indexed file, and those files per symbol id, for `mimry symbol`.
+    """
+    edges, files_of = [], {}
+    for rows in id_refs.values():
+        for row in rows:
+            targets = [posixpath.normpath(path) for path in row["paths"]]
+            linked = [t for t in dict.fromkeys(targets) if t in rel_paths]
+            if not linked:
+                continue
+            files_of[row["symbol_id"]] = linked
+            for target in linked:
+                source = f"symbol:{row['symbol_id']}"
+                edges.append(
+                    _edge(source, f"file:{file_id_of[target]}", "references", "EXTRACTED")
+                )
+    return edges, files_of
 
 
 def _xcode_reference_edges(xcode_refs, rel_paths, file_id_of) -> list[dict]:
@@ -964,8 +1018,17 @@ def _build_core_graph(
         name: {path: sorted(lines) for path, lines in sorted(files.items())}
         for name, files in sorted(unlinked.items())
     }
+    graph["edges"] += _route_graph_edges(
+        resolve_requests(split_refs["http"], symbols_by_file, import_edges, declared["bound"]),
+        file_id_of,
+    )
     graph["edges"] += _inheritance_graph_edges(inheritance, symbol_ids)
     graph["edges"] += _doc_link_graph_edges(split_refs["doc_links"], rel_paths, file_id_of)
+    id_edges, id_files = _markdown_id_edges(split_refs["markdown_ids"], rel_paths, file_id_of)
+    graph["edges"] += id_edges
+    for symbol in symbols:
+        if symbol["symbol_id"] in id_files:
+            symbol["files"] = id_files[symbol["symbol_id"]]
     graph["edges"] += _sql_ref_graph_edges(
         resolve_table_refs(split_refs["table_refs"], _sql_object_symbols(files, symbols)),
         file_id_of,
@@ -1180,7 +1243,7 @@ def write_index(root, ptr, *, full: bool = False, copy_from: Path | None = None)
     # Validate before creating anything: mkdir below would make a
     # refused folder look like a MIMRY cache.
     validated_cache_home(root)
-    progress = _Progress(_stderr_is_tty())
+    progress = _Progress(_stderr_is_tty(), mdir(root) / PROGRESS_FILE)
     base = idx_path(ptr["rootId"])
     generations = base / "generations"
     base.mkdir(parents=True, exist_ok=True)
@@ -1220,6 +1283,8 @@ def write_index(root, ptr, *, full: bool = False, copy_from: Path | None = None)
         # file is read, so the digest recorded below matches what was
         # applied.
         settings = index_settings(root)
+        for message in settings.markdown_ignored:
+            ui.warn(message)
         donor = None if copy_from is None else _adapt_cache_of(copy_from, settings)
         _cleanup_generations(root, base, ptr)
         previous = None if full or not ptr.get("generationId") else Path(ptr["indexPath"])

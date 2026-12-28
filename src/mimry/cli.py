@@ -526,6 +526,13 @@ def build_parser():
         help="Words from the commit message, or a file name or path the commit changed",
     )
     s.add_argument("--limit", type=int, default=10, help="How many commits to show (default 10)")
+    s.add_argument(
+        "--in",
+        dest="refs",
+        action="append",
+        metavar="REF",
+        help="Say whether each commit is in REF (a branch, tag or commit); repeat for more",
+    )
     s.add_argument("--json", action="store_true", help="Print the matching commits as JSON")
     s.set_defaults(func=cmd_history)
     s = sub.add_parser("why", help="Explain why a file or symbol ranked for a task query")
@@ -633,7 +640,8 @@ def build_parser():
         action="store_true",
         help=(
             "Install the hooks. Claude Code gets them by default, at user level and with"
-            " --project; Codex needs this with --project"
+            " --project; Codex gets them by default at user level, and needs this with"
+            " --project"
         ),
     )
     i.add_argument(
@@ -726,6 +734,8 @@ def build_parser():
         action="store_true",
         help="Read Claude Code's status line JSON on stdin and print one line, or nothing",
     )
+    # For the mimry-bar plugin, so it stays out of the help.
+    st.add_argument("--bar", action="store_true", help=argparse.SUPPRESS)
     st.set_defaults(func=cmd_stats)
     # The hooks are internal: a parser without help stays out of
     # `mimry -h`. The installed hooks run them by name.

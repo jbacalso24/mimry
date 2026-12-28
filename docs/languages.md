@@ -11,6 +11,7 @@ Programming languages give symbols, imports, calls and inheritance; markup, styl
 | Go | `.go` |
 | Rust | `.rs` |
 | C# | `.cs` |
+| VB.NET | `.vb` |
 | Java | `.java` |
 | PHP | `.php` |
 | C | `.c`, `.h` |
@@ -46,8 +47,19 @@ Programming languages give symbols, imports, calls and inheritance; markup, styl
 | TOML | `.toml` |
 | XML | `.csproj`, `.fsproj`, `.nuspec`, `.plist`, `.props`, `.resx`, `.targets`, `.vbproj`, `.xaml`, `.xml`, `.xsd` |
 | Terraform (HCL) | `.hcl`, `.tf`, `.tfvars` |
+| Protocol Buffers | `.proto` |
+| GraphQL | `.gql`, `.graphql` |
 
 Fortran is read in free form only. Fixed-form `.f` and `.for` files do not parse with the grammar MIMRY uses, so they get no symbols or edges.
+
+VB.NET gives its classes, modules, structures, interfaces, enums, subs, functions and properties, with their line ranges.
+Imports give import edges, and Inherits and Implements give inheritance edges, read from the type's header lines because the grammar reads those as errors.
+VB names are case-insensitive, so a call to `savecustomer()` finds `Sub SaveCustomer`.
+A constructor (`Sub New`) takes its type's name, as a C# constructor does.
+
+Protocol Buffers give each `service`, `rpc`, `message` (nested ones too) and `enum`.
+An `import` gives an import edge to the `.proto` file it names, by the path after the proto root.
+GraphQL gives each type, input, interface, enum, union, scalar and `extend type`, and the fields of `Query`, `Mutation` and `Subscription`, but not the fields of other types.
 
 `.pp` and `.m` are checked first, because most `.pp` files are Puppet and most `.m` files are MATLAB.
 A `.pp` file is Pascal only when it has a `unit`, `program` or `library` line, and a `.m` file is Objective-C only when it has an `@interface`, `@implementation`, `@protocol` or `#import` line.
@@ -73,6 +85,14 @@ The data formats get the names an agent looks them up by.
 JSON, YAML and TOML give their keys to depth two, named by path, such as `services.web` or `tool.ruff.line-length`, and TOML also gives each table header.
 A YAML document that is a Kubernetes object also gives a `<kind>/<name>` resource, such as `Deployment/web`.
 A GitHub Actions workflow in `.github/workflows` also links each script its `run:` steps call, such as `scripts/release.sh`, so `mimry impact` on that script lists the workflow.
+
+HTTP requests are linked to the route that answers them, so `mimry callers` on a backend handler lists the frontend functions and tests that call it:
+
+- Routes: FastAPI, Flask, Express, Hono and similar JavaScript routers, Next.js `app/**/route.ts` and `pages/api`, ASP.NET controllers and minimal APIs, and Spring.
+- Requests: `fetch`, axios and other clients called as `client.get("/path")`, `useSWR("/path")`, Python test clients and `requests`, C# `HttpClient`, and Spring's `MockMvc`, `RestTemplate` and `WebClient`.
+
+The path must be written in the call: a URL built elsewhere, a request to another host, and a path that fits more than one route equally well are not linked.
+A route set up in a test file answers only requests in that file.
 XML gives each element with an `id` or `name` attribute, and a Maven `pom.xml` gives its `groupId:artifactId`.
 MSBuild project and props files give each property in a `PropertyGroup` and each `Target` name, with each `ProjectReference` as an import, a plist gives the keys of its top-level dict, and XAML gives each `x:Name` and `x:Key`.
 Terraform gives each `resource`, `data`, `module`, `variable`, `output`, `provider` and `locals` entry under the name it is referenced by, such as `aws_s3_bucket.b`, `data.aws_iam_policy_document.p`, `module.bucket`, `var.region` and `local.name`.

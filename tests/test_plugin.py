@@ -45,7 +45,7 @@ def test_no_plugin_file_is_missing_or_extra():
     expected = set(plugin_files())
     committed = {
         path.relative_to(ROOT).as_posix()
-        for base in (PLUGIN, ROOT / ".claude-plugin")
+        for base in (PLUGIN, ROOT / "plugins/mimry-bar/.claude-plugin", ROOT / ".claude-plugin")
         for path in base.rglob("*")
         if path.is_file()
     }

@@ -89,14 +89,16 @@ BUILTIN_ADAPTERS: tuple[AdapterInfo, ...] = (
             "line_ranges",
         ),
         agent_use=(
-            "Backend, systems and web agents find Python, JavaScript, TypeScript, Go, Rust, C#,"
+            "Backend, systems and web agents find Python, JavaScript, TypeScript, Go, Rust,"
+            " C#, VB.NET,"
             " Java, PHP, C, C++, Ruby, Kotlin, Scala, Groovy, Swift, Bash, PowerShell, Lua,"
             " Perl, Dart, Objective-C, Zig, Elixir, Haskell, OCaml, R, Julia, Solidity, Fortran,"
             " and Pascal functions, classes, methods, interfaces, modules, imports, calls,"
             " and inheritance relationships, CSS, SCSS, HTML, Vue, and Svelte selectors,"
             " element ids, components, and imports, SQL tables, views, functions, triggers and"
             " indexes, Groovy and Gradle classes, methods and tasks, and JSON, YAML, TOML, XML"
-            " and Terraform keys, ids and resources without reading every file."
+            " and Terraform keys, ids and resources, Protocol Buffers services, messages"
+            " and RPCs, and GraphQL types and root fields without reading every file."
         ),
         notes=(
             "Extracts definitions (functions, classes, structs, interfaces, traits, enums),"
