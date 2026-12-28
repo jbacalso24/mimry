@@ -216,6 +216,34 @@ export const other = () => axios.post("/memories/search");
     assert links({"routers/note.py": routes, "web/a.ts": client}) == {"right -> note_chats"}
 
 
+def test_a_leading_parameter_does_not_take_a_word(links):
+    found = links(
+        {
+            "api/notes.py": FASTAPI.replace("/{order_id}/refund", "/{note_id}/tags").replace(
+                'prefix="/orders"', "prefix=base()"
+            ),
+            "web/chats.ts": 'export function saveTag() {\n  return api.post("/chats/tags");\n}\n',
+            "web/notes.ts": "export function saveNote(id: string) {\n"
+            "  return api.post(`/notes/${id}/tags`);\n}\n",
+        }
+    )
+    assert found == {"saveNote -> refund_order"}
+
+
+def test_one_word_from_server_code_is_another_service(links):
+    found = links(
+        {
+            "api/memories.py": "from fastapi import APIRouter\n\nrouter = APIRouter()\n\n\n"
+            '@router.post("/search")\ndef search_memories():\n    return []\n',
+            "api/engine.py": "import requests\n\nfrom settings import BASE\n\n\n"
+            'def search_web():\n    return requests.post(f"{BASE}/search")\n',
+            "web/memories.ts": "export function searchMemories() {\n"
+            '  return api.post("/memories/search");\n}\n',
+        }
+    )
+    assert found == {"searchMemories -> search_memories"}
+
+
 def test_two_routes_that_fit_equally_give_no_link(links):
     route = "from fastapi import APIRouter\nrouter = APIRouter()\n\n\n"
     files = {

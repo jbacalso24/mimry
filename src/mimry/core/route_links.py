@@ -106,6 +106,9 @@ def _index_key(parts: list[str]) -> tuple[str, int] | None:
 
 def _best_match(path: str, request: dict, index: dict) -> tuple[str, dict] | None:
     wanted = [part for part in request["path"].split("/") if part]
+    # Python code outside a test is a server itself, so a base it does
+    # not spell out is often another service: one word is not enough.
+    needed = 2 if path.endswith(".py") and not is_test_file(path) else 1
     scored = []
     for after in range(len(wanted)):
         for route_file, route, parts in index.get((wanted[-1 - after], after), ()):
@@ -118,7 +121,7 @@ def _best_match(path: str, request: dict, index: dict) -> tuple[str, dict] | Non
             if route_file != path and is_test_file(route_file):
                 continue
             fixed = _fit(wanted, parts, route_file)
-            if fixed:
+            if fixed >= needed:
                 score = (route_file == path, fixed, -abs(len(wanted) - len(parts)))
                 scored.append((score, route_file, route))
     if not scored:
@@ -143,7 +146,9 @@ def _fit(wanted: list[str], parts: list[str], route_file: str) -> int:
 
     A route whose prefix was not found takes only a request for its own
     subject: `/notes/{}/chats` fits `/{id}/chats` in notes.py, and
-    `/analytics/{}/chats` does not."""
+    `/analytics/{}/chats` does not. For the same reason a route that
+    starts with a parameter does not take a word there: `/chats/tags` is
+    not `/{id}/tags`."""
     shared = min(len(wanted), len(parts))
     asked = wanted[: len(wanted) - shared]
     served = parts[: len(parts) - shared]
@@ -157,6 +162,8 @@ def _fit(wanted: list[str], parts: list[str], route_file: str) -> int:
             return 0
     fixed = 0
     ends = wanted[len(wanted) - shared :], parts[len(parts) - shared :]
+    if not served and parts[0] == "{}" and ends[0][0] != "{}":
+        return 0
     for want, part in zip(*ends, strict=True):
         if part == "{}":
             continue
