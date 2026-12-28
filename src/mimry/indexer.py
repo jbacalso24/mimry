@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import posixpath
@@ -9,7 +10,7 @@ import subprocess
 import sys
 import time
 import uuid
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from pathlib import Path
 
@@ -361,10 +362,45 @@ def _adapt_all(
     return results
 
 
+def _copy_unchanged(
+    root: Path,
+    todo: list[tuple[str, Path]],
+    donor: dict[str, tuple[str, dict]],
+    settings: IndexSettings,
+) -> dict[str, tuple[str, list, str]]:
+    """The ``_adapt_file`` results of the files whose bytes are the same
+    in another checkout, taken from that checkout's adapt cache.
+    """
+
+    def copy(item: tuple[str, Path]) -> tuple[str, list, str] | None:
+        rel_path, path = item
+        if rel_path not in donor or is_config_manifest(path):
+            return None
+        row = donor[rel_path][1]
+        record = row["out"][0]
+        if record.get("parse_status") in (MISSING_DEPENDENCY, GRAMMAR_UNAVAILABLE):
+            return None
+        try:
+            data, st = read_snapshot(path, root=root, settings=settings)
+        except (FileChangedError, OSError, ValueError):
+            return None  # _adapt_file reads it again and says why
+        if hashlib.sha256(data).hexdigest() != record["hash"]:
+            return None
+        # Only these two fields depend on the checkout.
+        record["path"] = sanitize_data(str(path.absolute()))
+        record["mtime"] = st.st_mtime
+        return INDEXED, identity(st), json.dumps(row, sort_keys=True)
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        copies = zip(todo, pool.map(copy, todo), strict=True)
+        return {rel_path: result for (rel_path, _), result in copies if result is not None}
+
+
 def _collect(
     root: Path,
     *,
     previous: Path | None = None,
+    donor: dict[str, tuple[str, dict]] | None = None,
     record: dict | None = None,
     progress=None,
     settings: IndexSettings | None = None,
@@ -372,6 +408,8 @@ def _collect(
     """Adapt every candidate file; reuse ``previous`` output for
     stat-unchanged ones.
 
+    ``donor`` is the adapt cache of another checkout of the repository:
+    a file with the same bytes there is copied instead of parsed.
     ``record``, when given, receives the new generation's stat
     identities and per-file adapter output for the next incremental run.
     ``settings`` defaults to the defaults of an absent ``mimry.toml``.
@@ -445,7 +483,9 @@ def _collect(
             if entry is not None and entry[4] == INDEXED and entry[:4] == identity(live):
                 parser_reparsed += 1
         todo.append((rel_path, path))
-    adapted = dict(
+    copied = _copy_unchanged(root, todo, donor, settings) if donor else {}
+    todo = [item for item in todo if item[0] not in copied]
+    adapted = copied | dict(
         zip(
             (rel for rel, _ in todo),
             _adapt_all(root, todo, progress, len(candidates), settings),
@@ -1111,13 +1151,30 @@ def _changes(ptr: dict, files: list[dict]) -> dict | None:
     }
 
 
-def write_index(root, ptr, *, full: bool = False):
+def _adapt_cache_of(checkout: Path, settings: IndexSettings) -> dict[str, tuple[str, dict]] | None:
+    """The adapt cache of another checkout's index, or None.
+
+    None for an index that is missing, damaged, in use by a writer or
+    built by other code or settings: every file is parsed then.
+    """
+    try:
+        with active_index_pointer(checkout, validate=False, lock_timeout=10) as ptr:
+            if not ptr or not ptr.get("generationId"):
+                return None
+            return load_adapt_cache(Path(ptr["indexPath"]), checkout.resolve(), settings)
+    except (OSError, RuntimeError, ValueError):
+        return None
+
+
+def write_index(root, ptr, *, full: bool = False, copy_from: Path | None = None):
     """Build and publish a new generation.
 
     Files whose lstat still matches the previous generation's recorded
     snapshot reuse its adapter output instead of being read and parsed
-    again; ``full`` re-adapts every file. Either way the published
-    artifacts are identical when the tree is.
+    again; ``full`` re-adapts every file. ``copy_from`` is another
+    checkout of the repository, whose index then supplies the files that
+    hold the same bytes. Either way the published artifacts are
+    identical when the tree is.
     """
     root = Path(root)
     # Validate before creating anything: mkdir below would make a
@@ -1163,6 +1220,7 @@ def write_index(root, ptr, *, full: bool = False):
         # file is read, so the digest recorded below matches what was
         # applied.
         settings = index_settings(root)
+        donor = None if copy_from is None else _adapt_cache_of(copy_from, settings)
         _cleanup_generations(root, base, ptr)
         previous = None if full or not ptr.get("generationId") else Path(ptr["indexPath"])
         record: dict = {}
@@ -1182,7 +1240,12 @@ def write_index(root, ptr, *, full: bool = False):
                 references,
                 unindexable,
             ) = _collect(
-                root, previous=previous, record=record, progress=progress, settings=settings
+                root,
+                previous=previous,
+                donor=donor,
+                record=record,
+                progress=progress,
+                settings=settings,
             )
             changes = _changes(ptr, files)
             # Unrecorded as well as unindexable: report every file kept

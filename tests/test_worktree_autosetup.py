@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -44,6 +45,8 @@ def _repo(tmp_path: Path, cache: Path, *, set_up: bool) -> Path:
     repo = tmp_path / "repo"
     shutil.copytree(FIXTURE, repo)
     _git(repo, "init", "-q")
+    # The worktree gets the same line endings as the copied fixture.
+    _git(repo, "config", "core.autocrlf", "false")
     _git(repo, "config", "user.name", "MIMRY Test")
     _git(repo, "config", "user.email", "test@example.com")
     if set_up:
@@ -201,3 +204,60 @@ def test_submodule_under_a_worktrees_path_uses_the_parent_index(tmp_path):
     assert "worktrees/lib/auth.py" in res.stdout
     assert SETUP_LINE not in res.stdout
     assert not (sub / ".mimry").exists()
+
+
+def _artifacts(checkout: Path) -> dict[str, bytes]:
+    pointer = json.loads((checkout / ".mimry" / "pointer.json").read_text(encoding="utf-8"))
+    index = Path(pointer["indexPath"])
+    names = ("adapt-cache.jsonl", "files.jsonl", "graph.json", "imports.jsonl", "symbols.jsonl")
+    return {name: (index / name).read_bytes() for name in names}
+
+
+def test_a_copied_worktree_index_is_the_one_a_full_build_writes(tmp_path):
+    cache = tmp_path / "cache"
+    repo = _repo(tmp_path, cache, set_up=True)
+    wt = _worktree(repo, tmp_path)
+    (wt / "added.py").write_text("def only_here():\n    return 1\n", encoding="utf-8")
+    changed = next((wt / "src" / "auth").rglob("*.*"))
+    changed.write_bytes(changed.read_bytes() + b"\n")
+
+    assert SETUP_LINE in _mimry(wt, cache, "symbol", "only_here").stdout
+    copied = _artifacts(wt)
+    assert _mimry(wt, cache, "index", "--full").returncode == 0
+
+    assert copied == _artifacts(wt)
+
+
+def test_a_worktree_parses_only_what_the_main_index_does_not_hold(tmp_path, monkeypatch):
+    from mimry import indexer, lifecycle
+
+    cache = tmp_path / "cache"
+    monkeypatch.setenv("MIMRY_CACHE_HOME", str(cache))
+    repo = _repo(tmp_path, cache, set_up=True)
+    wt = _worktree(repo, tmp_path)
+    (wt / "added.py").write_text("def only_here():\n    return 1\n", encoding="utf-8")
+    parsed: list[str] = []
+    adapt_all = indexer._adapt_all
+
+    def spy(root, todo, *args):
+        parsed.extend(rel for rel, path in todo if not indexer.is_config_manifest(path))
+        return adapt_all(root, todo, *args)
+
+    monkeypatch.setattr(indexer, "_adapt_all", spy)
+    lifecycle._set_up_new_worktree(wt)
+
+    assert "added.py" in parsed
+    assert "src/auth/session.py" not in parsed, parsed
+
+
+def test_a_damaged_main_index_still_sets_the_worktree_up(tmp_path):
+    cache = tmp_path / "cache"
+    repo = _repo(tmp_path, cache, set_up=True)
+    for path in cache.rglob("adapt-cache.jsonl"):
+        path.write_text("{not json\n", encoding="utf-8")
+    wt = _worktree(repo, tmp_path)
+
+    res = _mimry(wt, cache, "find", "auth session")
+
+    assert res.returncode == 0, res.stderr
+    assert "src/auth/" in res.stdout

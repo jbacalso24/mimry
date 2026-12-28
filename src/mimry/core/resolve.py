@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import posixpath
 import re
+from bisect import bisect_left
+from collections.abc import Callable
 from pathlib import PurePosixPath
 
 from .data_files import is_ci_workflow
@@ -1271,6 +1273,8 @@ def resolve_calls(
 
         # Many calls share a line; the enclosing symbol depends on the
         # line alone.
+        caller_at = _enclosing_symbol_of(file_symbols)
+        class_at = _enclosing_symbol_of(file_classes)
         caller_by_line: dict[int, dict | None] = {}
         class_by_line: dict[int, dict | None] = {}
 
@@ -1283,11 +1287,11 @@ def resolve_calls(
             on = call.get("on")
             if call_line is not None:
                 if call_line not in caller_by_line:
-                    caller_by_line[call_line] = _enclosing_symbol(file_symbols, call_line)
+                    caller_by_line[call_line] = caller_at(call_line)
                 caller = caller_by_line[call_line]
                 if call.get("receiver") or on:
                     if call_line not in class_by_line:
-                        class_by_line[call_line] = _enclosing_symbol(file_classes, call_line)
+                        class_by_line[call_line] = class_at(call_line)
                     enclosing_class = class_by_line[call_line]
 
             # Step 2: Generate candidates from the callee name. A
@@ -2221,39 +2225,40 @@ def _unique_owner(name: str, caller_file: str, owners_by_name: dict) -> dict | N
     }
 
 
-def _enclosing_symbol(file_symbols: list[dict], line: int) -> dict | None:
-    """The caller of a call on ``line``: the innermost body (see
-    BODY_KINDS) spanning it. When no body does, the innermost symbol of
-    any kind, so a module-level ``const x = f()`` still credits ``x``.
+def _enclosing_symbol_of(file_symbols: list[dict]) -> Callable[[int], dict | None]:
+    """The lookup from a line to the caller of a call on it: the
+    innermost body (see BODY_KINDS) spanning it. When no body does, the
+    innermost symbol of any kind, so a module-level ``const x = f()``
+    still credits ``x``.
     """
-    bodies = [symbol for symbol in file_symbols if symbol.get("kind") in BODY_KINDS]
-    return _innermost_spanning(bodies, line) or _innermost_spanning(file_symbols, line)
+    body_at = _innermost_spanning_of([s for s in file_symbols if s.get("kind") in BODY_KINDS])
+    symbol_at = _innermost_spanning_of(file_symbols)
+    return lambda line: body_at(line) or symbol_at(line)
 
 
-def _innermost_spanning(file_symbols: list[dict], line: int) -> dict | None:
-    """The innermost symbol spanning ``line`` (largest line_start), with
-    total tie-break.
+def _innermost_spanning_of(file_symbols: list[dict]) -> Callable[[int], dict | None]:
+    """The lookup from a line to the innermost symbol spanning it
+    (largest line_start), with total tie-break.
 
     Among the symbols sharing the largest line_start, the first in
     symbol_selection_key order wins.
     """
-    innermost: dict | None = None
-    innermost_start = None
-    for symbol in file_symbols:
-        line_start = symbol.get("line_start")
-        line_end = symbol.get("line_end")
-        # Missing bounds cannot enclose anything.
-        if line_start is None or line_end is None or not line_start <= line <= line_end:
-            continue
-        if (
-            innermost is None
-            or line_start > innermost_start
-            or (
-                line_start == innermost_start
-                and symbol_selection_key(symbol) < symbol_selection_key(innermost)
-            )
-        ):
-            innermost, innermost_start = symbol, line_start
+    # Missing bounds cannot enclose anything.
+    spanning = [
+        symbol
+        for symbol in file_symbols
+        if symbol.get("line_start") is not None and symbol.get("line_end") is not None
+    ]
+    # Innermost first, so the first symbol that reaches a line wins.
+    spanning.sort(key=lambda symbol: (-symbol["line_start"], symbol_selection_key(symbol)))
+    starts = [-symbol["line_start"] for symbol in spanning]
+
+    def innermost(line: int) -> dict | None:
+        for index in range(bisect_left(starts, -line), len(spanning)):
+            if spanning[index]["line_end"] >= line:
+                return spanning[index]
+        return None
+
     return innermost
 
 
