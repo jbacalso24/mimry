@@ -127,3 +127,4 @@ def test_homebrew_and_scoop_packages_name_this_version():
     manifest = json.loads((ROOT / "bucket" / "mimry.json").read_text(encoding="utf-8"))
     assert f'tag: "v{version}"' in formula
     assert manifest["version"] == version
+    assert manifest["url"].endswith(f"/v{version}/mimry-{version}-py3-none-any.whl")

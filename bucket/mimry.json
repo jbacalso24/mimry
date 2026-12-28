@@ -4,11 +4,12 @@
     "homepage": "https://jbacalso24.github.io/mimry/",
     "license": "MIT",
     "depends": "uv",
+    "url": "https://github.com/jbacalso24/mimry/releases/download/v0.10.8/mimry-0.10.8-py3-none-any.whl",
     "installer": {
         "script": [
             "$env:UV_TOOL_DIR = \"$dir\\tools\"",
             "$env:UV_TOOL_BIN_DIR = \"$dir\\bin\"",
-            "uv tool install --python 3.13 \"mimry==$version\"",
+            "uv tool install --python 3.13 \"$dir\\$fname\"",
             "if ($LASTEXITCODE -ne 0) { throw 'uv could not install mimry' }"
         ]
     },
