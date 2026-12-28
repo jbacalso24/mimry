@@ -50,6 +50,7 @@ from .core.languages import (
 )
 from .core.languages import extract as extract_language
 from .core.receiver_types import MAX_CHAIN, named_with_a_type
+from .core.scip import scip_identity
 from .core.tsconfig import is_config_name, parse_tsconfig
 from .intent import CAMEL_BOUNDARY_RE, CJK_RUN_RE, STOPWORDS, TOKEN_RE, cjk_bigrams
 from .notebooks import notebook_source
@@ -631,6 +632,7 @@ def worktree_fingerprint(root: Path) -> str | None:
         digest.update(config.read_bytes() if config.is_file() else b"")
         # Git may ignore mimry.toml, so it never shows in the status.
         digest.update(settings.read_bytes() if settings.is_file() else b"")
+        digest.update((scip_identity(root) or "").encode())
     except OSError:
         return None
     digest.update(head)

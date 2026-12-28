@@ -254,12 +254,18 @@ def _index_freshness(root: Path, ptr: dict[str, Any], verify: bool) -> dict[str,
     # The index was built from other settings. A file that mimry.toml
     # now admits or refuses may not show as changed on disk.
     settings_changed = settings.digest != ptr.get("indexSettings")
+    scip_changed = settings.scip != ptr.get("scipIndex")
     state = (
         "missing"
         if not files_path.exists()
         else (
             "stale"
-            if changed or missing or policy_excluded or outdated_build or settings_changed
+            if changed
+            or missing
+            or policy_excluded
+            or outdated_build
+            or settings_changed
+            or scip_changed
             else "current"
         )
     )
@@ -343,6 +349,7 @@ def _index_freshness(root: Path, ptr: dict[str, Any], verify: bool) -> dict[str,
         "state": state,
         "outdated_build": outdated_build,
         "settings_changed": settings_changed,
+        "scip_changed": scip_changed,
         "graph": visible_graph,
         "generation_id": ptr.get("generationId"),
         "layout": "generation" if ptr.get("generationId") else "legacy",
