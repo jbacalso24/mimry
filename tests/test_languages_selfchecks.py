@@ -3962,6 +3962,26 @@ class TestVbCallEdges:
 
         assert ("Main", "SaveCustomer", "Data/Customers.vb") in edges
 
+    def test_a_member_call_on_a_module_links_to_its_function(self):
+        helpers = (
+            "Public Module Helpers\n"
+            "    Public Function Twice(x As Integer) As Integer\n"
+            "        Return x * 2\n"
+            "    End Function\n"
+            "End Module\n"
+        )
+        caller = (
+            "Public Module Caller\n"
+            "    Public Sub Run()\n"
+            "        Helpers.Twice(3)\n"
+            "    End Sub\n"
+            "End Module\n"
+        )
+
+        edges = _vb_resolved_calls({"App/Helpers.vb": helpers, "App/Caller.vb": caller})
+
+        assert ("Run", "Twice", "App/Helpers.vb") in edges
+
     def test_a_base_type_in_another_file_is_linked(self):
         from mimry.core.resolve import resolve_inheritance
 
