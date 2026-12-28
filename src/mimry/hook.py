@@ -167,8 +167,8 @@ PROMPT_WORD_MIN = 5
 PROMPT_QUERY_CHARS = 1000
 # Past these sizes a search takes over a second, mostly in the graph,
 # so the note prints nothing.
-PROMPT_MAX_FILES = 3000
-PROMPT_GRAPH_MAX_BYTES = 8_000_000
+PROMPT_MAX_FILES = 10_000
+PROMPT_GRAPH_MAX_BYTES = 35_000_000
 PROMPT_FENCE = re.compile(r"```.*?```", re.DOTALL)
 PROMPT_URL = re.compile(r"https?://\S+")
 # A word of three or more characters, as a file or module name has them.
@@ -212,7 +212,7 @@ SYMBOL_CANDIDATE_LIMIT = 20
 # The largest graph.json the hook reads. Above it the hook names the
 # callers command instead of listing callers.
 # ponytail: a call-edge table in the index lists callers at any size.
-HOOK_GRAPH_MAX_BYTES = 8_000_000
+HOOK_GRAPH_MAX_BYTES = 80_000_000
 # A whole-file Read of a long file with enough symbols gets an outline
 # of them. BIG_READ_LINES and BIG_READ_MIN_SYMBOLS say when, and
 # BIG_READ_SYMBOLS caps the list.

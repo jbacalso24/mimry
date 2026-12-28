@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from pathlib import PurePosixPath
 
 from .mentions import EXACT_NAME_REASON, FILE_EXTENSIONS
@@ -511,10 +512,16 @@ def apply_exclusion_adjustment(
     return max(1, int(score * 0.1)), [f"excluded scope downrank: {' '.join(matched)}"]
 
 
+# A search asks these about every indexed path many times over.
+PATH_CACHE = 1 << 17
+
+
+@lru_cache(maxsize=PATH_CACHE)
 def path_parts(rel_path: str) -> tuple[str, ...]:
     return tuple(PurePosixPath(rel_path).parts)
 
 
+@lru_cache(maxsize=PATH_CACHE)
 def is_doc_or_plan(rel_path: str) -> bool:
     p = PurePosixPath(rel_path)
     parts = set(path_parts(rel_path))
@@ -530,22 +537,26 @@ def is_doc_or_plan(rel_path: str) -> bool:
     )
 
 
+@lru_cache(maxsize=PATH_CACHE)
 def is_test_file(rel_path: str) -> bool:
     parts = {part.lower() for part in path_parts(rel_path)[:-1]}
     return bool(parts & TEST_SEGMENTS) or bool(TEST_NAME_RE.search(PurePosixPath(rel_path).name))
 
 
+@lru_cache(maxsize=PATH_CACHE)
 def is_migration(rel_path: str) -> bool:
     parts = set(path_parts(rel_path))
     name = PurePosixPath(rel_path).name.lower()
     return bool(parts & MIGRATION_SEGMENTS) or name.startswith("migration_")
 
 
+@lru_cache(maxsize=PATH_CACHE)
 def is_retired(rel_path: str) -> bool:
     """True when a path is under an archive/legacy/deprecated dir."""
     return bool({part.lower() for part in path_parts(rel_path)} & RETIRED_SEGMENTS)
 
 
+@lru_cache(maxsize=PATH_CACHE)
 def is_supporting_code(rel_path: str) -> bool:
     """Examples, benchmarks and vendored code.
 
@@ -572,6 +583,7 @@ def is_repo_noise(rel_path: str, *, minified: bool = False) -> bool:
     )
 
 
+@lru_cache(maxsize=PATH_CACHE)
 def is_source_file(rel_path: str) -> bool:
     """Product code in any parsed language, wherever it lives."""
     if (

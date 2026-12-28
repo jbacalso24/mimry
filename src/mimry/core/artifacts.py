@@ -104,6 +104,10 @@ def _filtered_graph(graph: dict) -> dict:
     edge_key = "links" if "links" in graph else "edges"
     retained_edges = []
     for edge in graph.get(edge_key) or []:
+        # MIMRY's own edges pass the first check, without the call.
+        if edge.get("source") in retained_ids and edge.get("target") in retained_ids:
+            retained_edges.append(edge)
+            continue
         source, target = _edge_endpoints(edge)
         if source in retained_ids and target in retained_ids:
             retained_edges.append(edge)
@@ -914,23 +918,20 @@ def _expand_along_edges(
     """
     if not matched_scores:
         return
-    adjacency: dict[str, set[str]] = defaultdict(set)
+    ends = [_edge_endpoints(edge) for edge in links]
     relation_by_pair: dict[tuple[str, str], str] = {}
-    for edge in links:
-        source, target = _edge_endpoints(edge)
-        if source and target:
-            adjacency[source].add(target)
-            adjacency[target].add(source)
-            relation_by_pair.setdefault((source, target), _edge_relation(edge))
-    if not adjacency:
-        return
-
-    node_by_id = {str(n.get("id")): n for n in nodes if n.get("id")}
     reached: dict[str, int] = {}
     # The node each reached node came from, for the Why line (#647).
     reached_from: dict[str, str] = {}
     frontier = dict(matched_scores)
     for decay in _EXPANSION_DECAY:
+        # Only the edges at the frontier, a small part of a large graph.
+        adjacency: dict[str, set[str]] = defaultdict(set)
+        for (source, target), edge in zip(ends, links, strict=True):
+            if (source in frontier or target in frontier) and source and target:
+                adjacency[source].add(target)
+                adjacency[target].add(source)
+                relation_by_pair.setdefault((source, target), _edge_relation(edge))
         nxt: dict[str, int] = {}
         for node_id in sorted(frontier):
             carried = int(frontier[node_id] * decay)
@@ -951,7 +952,10 @@ def _expand_along_edges(
         frontier = nxt
         if not frontier:
             break
+    if not reached:
+        return
 
+    node_by_id = {str(n.get("id")): n for n in nodes if n.get("id")}
     # One contribution per file, from its most strongly reached node.
     # Summing every reached node let large hub files, which neighbour
     # everything, top queries they have nothing specific to do with.
@@ -1025,12 +1029,8 @@ def graph_rows(
     intent = intent_terms(query)
 
     by_file: dict[str, dict] = {}
-    degree: dict[str, int] = defaultdict(int)
-    for e in links:
-        if e.get("source"):
-            degree[str(e["source"])] += 1
-        if e.get("target"):
-            degree[str(e["target"])] += 1
+    degree = Counter(str(e["source"]) for e in links if e.get("source"))
+    degree.update(str(e["target"]) for e in links if e.get("target"))
 
     located = location_terms(terms)
     nodes_by_file: dict[str, list[dict]] = defaultdict(list)
@@ -1046,7 +1046,11 @@ def graph_rows(
     }
     matches = matching_tokens(located, set().union(*path_tokens.values(), *label_tokens.values()))
 
+    matched_tokens = frozenset().union(*matches.values())
+
     def hits_in(tokens: frozenset[str]) -> frozenset[str]:
+        if tokens.isdisjoint(matched_tokens):
+            return frozenset()
         return frozenset(term for term in located if not tokens.isdisjoint(matches[term]))
 
     file_hits: dict[str, tuple[frozenset[str], list[tuple[frozenset[str], dict]]]] = {}
