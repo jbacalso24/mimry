@@ -1130,7 +1130,7 @@ _CALLABLE_KINDS = ("function", "method", "class")
 # the function that holds the local.
 BODY_KINDS = frozenset({"function", "method", "component"})
 # Languages where same-module files call each other without imports.
-_IMPLICIT_SCOPE_LANGUAGES = frozenset(("swift", "kotlin", "csharp", "sql"))
+_IMPLICIT_SCOPE_LANGUAGES = frozenset(("swift", "kotlin", "csharp", "vb", "sql"))
 
 
 def _last_name(name: str) -> str:
@@ -1139,6 +1139,15 @@ def _last_name(name: str) -> str:
     the schema, and a schema is not compared.
     """
     return name.rpartition(".")[2]
+
+
+def _case_key(name: str, file_path: str) -> str:
+    """The lookup key for a name in a file.
+
+    VB names are case-insensitive, so `savecustomer()` finds
+    `Sub SaveCustomer`. Other names are exact.
+    """
+    return name.lower() if language_for(file_path) == "vb" else name
 
 
 def _hcl_folder_files(symbols_by_file: dict[str, list[dict]]) -> dict[str, set[str]]:
@@ -1179,11 +1188,14 @@ def _symbols_by_name(symbols_by_file: dict[str, list[dict]]) -> tuple[dict, dict
     for file_path, symbols in symbols_by_file.items():
         in_file = by_file.setdefault(file_path, {})
         is_sql = language_for(file_path) == "sql"
+        folds = language_for(file_path) == "vb"
         for symbol in symbols:
             name = symbol.get("name")
             if not name:
                 continue
             key = _last_name(name) if is_sql else name
+            if folds:
+                key = key.lower()
             in_file.setdefault(key, []).append(symbol)
             if is_sql or symbol.get("kind") in _CALLABLE_KINDS:
                 owners.setdefault(key, []).append((file_path, symbol))
@@ -1257,6 +1269,7 @@ def resolve_calls(
         # Get symbols in this file
         file_symbols = symbols_by_file.get(file_path, [])
         is_sql = language_for(file_path) == "sql"
+        folds = language_for(file_path) == "vb"
         file_classes = [s for s in file_symbols if s.get("kind") in _CONTAINER_KINDS]
         is_go = language_for(file_path) == "go"
 
@@ -1304,6 +1317,8 @@ def resolve_calls(
                 candidates = [_last_name(callee_name)]
             else:
                 candidates = _generate_candidates(callee_name)
+            if folds:
+                candidates = [candidate.lower() for candidate in candidates]
 
             # A call on a receiver goes by what the receiver is, never
             # by a bare name.
@@ -2326,7 +2341,7 @@ def resolve_inheritance(
         for symbol in symbols:
             name = symbol.get("name")
             if name:
-                by_name.setdefault(name, []).append(symbol)
+                by_name.setdefault(_case_key(name, file_path), []).append(symbol)
 
     # Repo-wide index of type names, used only when the import graph
     # cannot answer. C# reaches a base type through `using <namespace>`,
@@ -2346,7 +2361,9 @@ def resolve_inheritance(
             if symbol.get("kind") in ("class", "interface", "enum") or is_perl_package:
                 name = symbol.get("name")
                 if name:
-                    type_owners.setdefault(name, set()).add(file_path)
+                    # The name as written: a folded key is not it.
+                    owner = (file_path, name)
+                    type_owners.setdefault(_case_key(name, file_path), set()).add(owner)
 
     results = []
     for file_path, entries in inherits.items():
@@ -2356,18 +2373,23 @@ def resolve_inheritance(
             base = entry.get("base")
             if not child or not base:
                 continue
+            key = _case_key(base, file_path)
             target_info = _resolve_candidate(
-                base, file_path, imported_targets, symbols_by_file_and_name
+                key, file_path, imported_targets, symbols_by_file_and_name
             )
             if not target_info:
-                owners = type_owners.get(base, ())
+                owners = type_owners.get(key, ())
                 # Exactly one owner is unambiguous. Two or more is a
                 # genuine conflict: picking the lexicographically first
                 # would invent an edge the source never justified, so
                 # decline instead.
                 if len(owners) == 1:
-                    owner = next(iter(sorted(owners)))
-                    target_info = {"file": owner, "symbol": base, "confidence": "INFERRED"}
+                    owner_file, owner_name = next(iter(owners))
+                    target_info = {
+                        "file": owner_file,
+                        "symbol": owner_name,
+                        "confidence": "INFERRED",
+                    }
             if not target_info:
                 continue
             # A type is not its own base; guards a self-edge when a name

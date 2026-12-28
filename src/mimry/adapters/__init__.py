@@ -89,7 +89,8 @@ BUILTIN_ADAPTERS: tuple[AdapterInfo, ...] = (
             "line_ranges",
         ),
         agent_use=(
-            "Backend, systems and web agents find Python, JavaScript, TypeScript, Go, Rust, C#,"
+            "Backend, systems and web agents find Python, JavaScript, TypeScript, Go, Rust,"
+            " C#, VB.NET,"
             " Java, PHP, C, C++, Ruby, Kotlin, Scala, Groovy, Swift, Bash, PowerShell, Lua,"
             " Perl, Dart, Objective-C, Zig, Elixir, Haskell, OCaml, R, Julia, Solidity, Fortran,"
             " and Pascal functions, classes, methods, interfaces, modules, imports, calls,"

@@ -137,7 +137,7 @@ Token savings: [See the tokens MIMRY saved](docs/commands.md#see-the-tokens-mimr
 ## Features
 
 - **Ranked lookup.** Ranks files and names the lines to read first in each.
-- **Code graph.** Parses 41 languages with tree-sitter.
+- **Code graph.** Parses 42 languages with tree-sitter.
 - **Deterministic.** Same code, same results on every machine ([how](docs/determinism.md)).
 - **Documents.** Indexes Markdown, PDF, Word, Excel and PowerPoint.
 - **Incremental.** Re-reads only the files that changed.

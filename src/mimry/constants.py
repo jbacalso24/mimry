@@ -95,6 +95,7 @@ TEXT_EXTS = {
     # no content hint, so it silently gets weaker search and no secret
     # protection.
     ".cs",
+    ".vb",
     ".go",
     ".rs",
     ".java",
