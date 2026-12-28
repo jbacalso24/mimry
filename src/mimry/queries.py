@@ -44,10 +44,11 @@ from .core.artifacts import (
     unlinked_calls,
     unlinked_text,
 )
-from .core.languages import EXTENSION_LANGUAGE
+from .core.languages import EXTENSION_LANGUAGE, language_for
+from .core.languages import extract as extract_language
 from .core.resolve import BODY_KINDS, symbol_selection_key
 from .freshness import index_freshness
-from .history import history_mentions
+from .history import NOT_A_REPO, history_mentions
 from .indexer import write_index
 from .intent import (
     TEST_TERMS,
@@ -79,16 +80,25 @@ from .paths import (
     TASK_PACK_PATTERN,
     canonical_cached_rel_path,
     context_file,
+    indexed_file_filter,
     normalize_file_filter,
     output_dir,
     task_context_file,
 )
 from .routing import project_test_command, verification_commands
-from .scanner import size_limit_text, uncommitted_paths
+from .scanner import (
+    SensitiveContentError,
+    _source_text,
+    indexable_bytes,
+    size_limit,
+    size_limit_text,
+    uncommitted_paths,
+)
 from .search import find_rows
 from .security import filter_index_records, markdown_inline, redact_sensitive_text, sanitize_query
 from .semantic import semantic_health
 from .session import record_query
+from .settings import index_settings
 from .source_snippets import LiveSource
 from .state import (
     atomic_write_text,
@@ -509,7 +519,7 @@ def _named_files(root: Path, values: list[str], fresh: dict) -> tuple[list[str],
     named: list[str] = []
     missing: list[tuple] = []
     for value in values:
-        path = normalize_file_filter(value, root)
+        path = indexed_file_filter(value, root, indexed)
         if path in indexed:
             if path not in named:
                 named.append(path)
@@ -1458,7 +1468,7 @@ def _looks_like_path(text: str) -> bool:
 
 
 def _unindexed_path(root: Path, text: str, indexed: set[str]) -> bool:
-    return _looks_like_path(text) and normalize_file_filter(text, root) not in indexed
+    return _looks_like_path(text) and indexed_file_filter(text, root, indexed) not in indexed
 
 
 def _step_relation(step: dict) -> str:
@@ -1598,14 +1608,23 @@ def calls_payload(
         }
         return payload
     file, line = split_file_line(file, line)
-    wanted = normalize_file_filter(file, root) if file else None
+    owners = method_owners(fresh["files"], fresh["symbols"])
+    name, file, line = _dotted_method(name, file, line, fresh["files"], fresh["symbols"], owners)
+    wanted = _file_filter(file, root, fresh) if file else None
     span_ends = _symbol_ends(_symbols_by_path(fresh)) if line is not None else None
     payload = call_lookup(load_graph(root), name, relation, depth, wanted, line, span_ends)
     if payload["target"] is None and not payload["ambiguous"]:
         payload["error"] = _unindexed_file_error(file, root, fresh) or _missing_target_error(
             name, file, payload, line
         )
+    rows = [payload["target"], *payload["results"], *payload.get("candidates", [])]
+    _mark_methods(rows, owners)
     return payload
+
+
+def _file_filter(file: str, root: Path, fresh: dict) -> str:
+    """A user's --file value as the indexed path it names."""
+    return indexed_file_filter(file, root, [f["rel_path"] for f in fresh["files"]])
 
 
 def _unindexed_file_error(file: str | None, root: Path, fresh: dict) -> dict | None:
@@ -1618,7 +1637,8 @@ def _unindexed_file_error(file: str | None, root: Path, fresh: dict) -> dict | N
         return None
     wanted = normalize_file_filter(file, root)
     paths = sorted(f["rel_path"] for f in fresh["files"])
-    if any(path == wanted or path.endswith("/" + wanted) for path in paths):
+    resolved = indexed_file_filter(file, root, paths)
+    if any(path == resolved or path.endswith("/" + resolved) for path in paths):
         return None
     suggestions = difflib.get_close_matches(wanted, paths, n=3, cutoff=0.6)
     message = f"{file} is not in the index."
@@ -1681,6 +1701,8 @@ def _merge_base(root: Path, ref: str) -> tuple[str, tuple[str, str] | None]:
         root, "rev-parse", "--verify", "--quiet", "--end-of-options", f"{ref}^{{commit}}"
     )
     if commit is None:
+        if _git_stdout(root, "rev-parse", "--is-inside-work-tree") is None:
+            return "", ("not_a_repo", NOT_A_REPO)
         message = f'No commit, branch or tag named "{ref}".'
         if _git_stdout(root, "rev-parse", "--verify", "--quiet", f"origin/{ref}^{{commit}}"):
             message += f" Did you mean origin/{ref}?"
@@ -1778,6 +1800,7 @@ def _impact_summary(
     referencing: list[str],
     tests: list[str],
     depth: int,
+    removed_used: int = 0,
 ) -> str:
     """One line. Caller counts leave out callers in test files."""
     source = [c for c in callers if not c["test"]]
@@ -1790,6 +1813,8 @@ def _impact_summary(
         ui.count(len(referencing), "referencing file"),
         ui.count(len(tests), "test file"),
     ]
+    if removed_used:
+        parts.append(f"{ui.count(removed_used, 'removed symbol')} still used")
     return f"{label}: {', '.join(parts)}."
 
 
@@ -1996,6 +2021,103 @@ def _preflight_test_lines(tests: list[dict]) -> list[str]:
     return [header, *kept, *([more(dropped)] if dropped else []), ""]
 
 
+# Kinds of removed definition that impact names.
+REMOVABLE_KINDS = ("function", "method", "class")
+
+
+def _git_bytes(root: Path, *args: str) -> bytes | None:
+    """Output of a git command in ``root`` as bytes, or None."""
+    try:
+        done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=False)
+    except OSError:
+        return None
+    return done.stdout if done.returncode == 0 else None
+
+
+def _changed_files(root: Path, since: str) -> list[tuple[str, str]]:
+    """(path at ``since``, path now) of each modified, deleted or
+    renamed file. Git's rename detection pairs a renamed file's paths.
+    """
+    out = _git_stdout(root, "diff", since, "--relative", "-M", "--name-status", "--no-color")
+    pairs = []
+    for line in (out or "").splitlines():
+        status, *paths = line.split("\t")
+        if status in ("M", "D"):
+            pairs.append((paths[0], paths[0]))
+        elif status.startswith("R"):
+            pairs.append((paths[0], paths[1]))
+    return pairs
+
+
+def _base_definitions(root: Path, since: str, rel: str, settings) -> list[dict]:
+    """Definitions of ``rel`` at ``since``, read as indexing reads a
+    file. Empty when indexing would skip that version: too large, or
+    secret-bearing.
+    """
+    path = root / rel
+    data = _git_bytes(root, "show", f"{since}:./{rel}")
+    if data is None or len(data) > size_limit(path, settings):
+        return []
+    try:
+        content = indexable_bytes(path, data)
+    except SensitiveContentError:
+        return []
+    found = extract_language(path, _source_text(content))["definitions"]
+    return [d for d in _targetable(found) if d.get("kind") in REMOVABLE_KINDS]
+
+
+def _removed_uses(root: Path, fresh: dict, names: set[str]) -> dict[str, list[dict]]:
+    """Calls to each of ``names`` in the indexed files as they are now.
+
+    A regex picks the files that may call a name, and the parser
+    confirms each call, so a definition or comment does not count. Only
+    indexed files are read, so a file the index skipped is not reported.
+    """
+    if not names:
+        return {}
+    pattern = re.compile(r"\b(" + "|".join(re.escape(n) for n in sorted(names)) + r")\s*\(")
+    uses: dict[str, list[dict]] = defaultdict(list)
+    for rel in sorted({f["rel_path"] for f in fresh["files"]}):
+        if language_for(rel) is None:
+            continue
+        try:
+            text = (root / rel).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        hits = {m.group(1) for m in pattern.finditer(text)}
+        if not hits:
+            continue
+        for call in extract_language(root / rel, text)["calls"]:
+            if call.get("name") in hits:
+                name = call["name"]
+                uses[name].append({"path": rel, "line": call["line"], "name": name})
+    return {
+        name: sorted(found, key=lambda use: (use["path"], use["line"]))
+        for name, found in uses.items()
+    }
+
+
+def _removed_symbols(root: Path, since: str, fresh: dict, symbols_by_path: dict) -> list[dict]:
+    """Definitions a diff removed or renamed, with the calls that still
+    use each name. A name is removed when its file no longer has it.
+    """
+    settings = index_settings(root)
+    removed = []
+    for base_rel, rel in _changed_files(root, since):
+        now = {sym["name"] for sym in symbols_by_path.get(rel, [])}
+        seen: set[str] = set()
+        for d in _base_definitions(root, since, base_rel, settings):
+            if d["name"] in now or d["name"] in seen:
+                continue
+            seen.add(d["name"])
+            line = d.get("line_start")
+            removed.append({"name": d["name"], "path": base_rel, "line": line, "kind": d["kind"]})
+    uses = _removed_uses(root, fresh, {row["name"] for row in removed})
+    for row in removed:
+        row["still_used_by"] = uses.get(row["name"], [])
+    return removed
+
+
 def impact_payload(
     root: Path,
     ptr: dict,
@@ -2040,6 +2162,11 @@ def impact_payload(
         message = f"The graph files are {health['status']}, so impact can't be checked"
         return _impact_error(payload, "graph_not_current", message)
     graph = load_graph(root)
+    owners = method_owners(fresh["files"], fresh["symbols"])
+    if target is not None:
+        target, file, line = _dotted_method(
+            target, file, line, fresh["files"], fresh["symbols"], owners
+        )
     files_by_id = {f["file_id"]: f["rel_path"] for f in fresh["files"]}
     indexed = set(files_by_id.values())
     symbols_by_path = _symbols_by_path(fresh)
@@ -2047,6 +2174,7 @@ def impact_payload(
 
     # Each pick is (path, symbol record) for one target symbol.
     picks: list[tuple[str, dict]] = []
+    removed: list[dict] = []
     if changed or base is not None:
         since = "HEAD"
         if base is not None:
@@ -2077,13 +2205,14 @@ def impact_payload(
                 for sym, start, end in _symbol_spans(syms)
                 if any(start <= hi and lo <= end for lo, hi in ranges)
             ]
+        removed = _removed_symbols(root, since, fresh, symbols_by_path)
         target_files = touched
         label = "The working tree" if base is None else f"Changes since {base}"
-    elif not file and line is None and (rel := normalize_file_filter(target, root)) in indexed:
+    elif not file and line is None and (rel := _file_filter(target, root, fresh)) in indexed:
         picks = _file_picks(symbols_by_path, rel) + _file_sql_objects(fresh, rel)
         target_files, label = {rel}, rel
     else:
-        wanted = normalize_file_filter(file, root) if file else None
+        wanted = _file_filter(file, root, fresh) if file else None
         span_ends = _symbol_ends(symbols_by_path) if line is not None else None
         lookup = call_lookup(graph, target, "callers", depth, wanted, line, span_ends)
         if lookup["target"] is None:
@@ -2091,6 +2220,7 @@ def impact_payload(
             if lookup["ambiguous"]:
                 # Candidates answer until --file or --line picks one.
                 message = ambiguity_message(target, candidates)
+                _mark_methods(candidates, owners)
                 payload.update(summary=message, ambiguous=True, candidates=candidates)
                 return payload
             if lookup.get("line_missed"):
@@ -2150,6 +2280,7 @@ def impact_payload(
             if file_tests:
                 fallback.append(rel)
                 tests = sorted(set(tests) | set(file_tests))
+    _mark_methods([*targets, *callers], owners)
     payload.update(
         targets=targets,
         callers=callers,
@@ -2158,8 +2289,18 @@ def impact_payload(
         tests=tests,
         fallback=fallback,
         unlinked=[u for u in unlinked if u],
-        summary=_impact_summary(label, callers, importers, referencing, tests, depth),
+        summary=_impact_summary(
+            label,
+            callers,
+            importers,
+            referencing,
+            tests,
+            depth,
+            removed_used=sum(1 for r in removed if r["still_used_by"]),
+        ),
     )
+    if removed:
+        payload["removed"] = removed
     return payload
 
 
@@ -2185,6 +2326,23 @@ def _print_unlinked(unlinked: list[dict]) -> None:
     )
 
 
+def _print_removed(removed: list[dict]) -> None:
+    """Symbols the diff removed or renamed, each with the calls that
+    still use its name.
+    """
+    if not removed:
+        return
+    print()
+    ui.title(f"Removed ({len(removed):,})")
+    for row in removed:
+        ui.detail(f"{row['name']} ({_at(row['path'], row['line'])} at base)")
+        uses = [_at(use["path"], use["line"]) for use in row["still_used_by"]]
+        if uses:
+            ui.listing(uses, IMPACT_SHOWN, indent=4)
+        else:
+            ui.detail(ui.faint("no remaining uses found"), indent=4)
+
+
 def _print_impact(payload: dict) -> None:
     error = payload.get("error")
     if error and error["code"] == "graph_not_current":
@@ -2203,7 +2361,7 @@ def _print_impact(payload: dict) -> None:
     if payload.get("ambiguous"):
         print(payload["summary"])
         ui.table(
-            [(_at(c["path"], c["line"]), c["kind"]) for c in payload["candidates"]],
+            [(_at(c["path"], c["line"]), c["kind"], shown_name(c)) for c in payload["candidates"]],
             indent=4,
         )
         return
@@ -2213,7 +2371,10 @@ def _print_impact(payload: dict) -> None:
         suggestions = error.get("suggestions") or []
         if candidates and error["code"] == "unknown_line":
             ui.detail("Candidates:")
-            ui.table([(_at(c["path"], c["line"]), c["kind"]) for c in candidates], indent=4)
+            ui.table(
+                [(_at(c["path"], c["line"]), c["kind"], shown_name(c)) for c in candidates],
+                indent=4,
+            )
         elif candidates:
             ui.detail("Did you mean:")
             ui.table([(c["name"], _at(c["path"], c["line"])) for c in candidates], indent=4)
@@ -2226,7 +2387,7 @@ def _print_impact(payload: dict) -> None:
         print()
         ui.title(f"Targets ({len(payload['targets']):,})")
         ui.listing(
-            [f"{t['name']} ({_at(t['path'], t['line'])})" for t in payload["targets"]],
+            [f"{shown_name(t)} ({_at(t['path'], t['line'])})" for t in payload["targets"]],
             IMPACT_SHOWN,
         )
     by_depth: dict[int, list[dict]] = defaultdict(list)
@@ -2241,13 +2402,14 @@ def _print_impact(payload: dict) -> None:
         ui.title(f"{heading} ({counts})")
         ui.listing(
             [
-                f"{r['name']} ({_at(r['path'], r['line'])})"
+                f"{shown_name(r)} ({_at(r['path'], r['line'])})"
                 f"{inferred_mark(r['confidence'], r.get('resolved_by'))}"
                 for r in source
             ],
             IMPACT_SHOWN,
         )
     _print_unlinked(payload["unlinked"])
+    _print_removed(payload.get("removed", []))
     if payload["importers"]:
         print()
         ui.title(f"Importing files ({len(payload['importers']):,})")
@@ -2314,8 +2476,8 @@ def outline_payload(root: Path, ptr: dict, file: str) -> dict:
     """
     fresh = index_freshness(root, ptr)
     payload: dict = {"path": None, "language": None, "symbols": []}
-    wanted = normalize_file_filter(file, root)
     paths = sorted(f["rel_path"] for f in fresh["files"])
+    wanted = indexed_file_filter(file, root, paths)
     matches = [p for p in paths if p == wanted] or [p for p in paths if p.endswith("/" + wanted)]
     if not matches:
         miss = _unindexed_file_error(file, root, fresh)
@@ -2343,20 +2505,23 @@ def outline_payload(root: Path, ptr: dict, file: str) -> dict:
     for sym in sorted(_targetable(file_syms), key=lambda s: symbol_selection_key(s, rel)):
         chosen.setdefault((sym["name"], sym.get("line_start")), sym)
     spans = sorted(_symbol_spans(list(chosen.values())), key=lambda t: (t[1], -t[2], t[0]["name"]))
-    enclosing: list[int] = []
+    enclosing: list[tuple[int, str]] = []
     for sym, start, end in spans:
-        while enclosing and enclosing[-1] < start:
+        while enclosing and enclosing[-1][0] < start:
             enclosing.pop()
+        kind = sym["kind"]
+        if kind == "function" and enclosing and enclosing[-1][1] in _CLASS_KINDS:
+            kind = "method"
         payload["symbols"].append(
             {
                 "name": sym["name"],
-                "kind": sym["kind"],
+                "kind": kind,
                 "line_start": start,
                 "line_end": None if end == _OPEN_END else end,
                 "depth": len(enclosing),
             }
         )
-        enclosing.append(end)
+        enclosing.append((end, sym["kind"]))
     return payload
 
 
@@ -2598,31 +2763,115 @@ def _joined(items: list[str], total: int) -> str:
     return ", ".join(items) + (f", +{total - len(items):,} more" if total > len(items) else "")
 
 
+_CLASS_KINDS = ("class", "interface")
+
+
+def method_owners(files: list[dict], symbols: list[dict]) -> dict[tuple[str, int], str]:
+    """(path, line) of each function that sits directly in a class span,
+    mapped to the class's name. The nesting is the one outline shows.
+    Only the shown kind changes: the index keeps "function".
+    """
+    paths = {f["file_id"]: f["rel_path"] for f in files}
+    by_file: dict[str, list[dict]] = defaultdict(list)
+    for sym in symbols:
+        if sym.get("file_id") in paths and None not in (
+            sym.get("line_start"),
+            sym.get("line_end"),
+        ):
+            by_file[sym["file_id"]].append(sym)
+    owners: dict[tuple[str, int], str] = {}
+    for file_id, syms in by_file.items():
+        syms.sort(key=lambda s: (s["line_start"], -s["line_end"]))
+        stack: list[dict] = []
+        for sym in syms:
+            while stack and stack[-1]["line_end"] < sym["line_end"]:
+                stack.pop()
+            if sym.get("kind") == "function" and stack and stack[-1].get("kind") in _CLASS_KINDS:
+                owners[(paths[file_id], sym["line_start"])] = stack[-1]["name"]
+            stack.append(sym)
+    return owners
+
+
+def _mark_methods(rows: list, owners: dict, line_key: str = "line") -> None:
+    """Show each method row as kind method, with its owner, in place."""
+    for row in rows:
+        if row is None:
+            continue
+        owner = owners.get((row.get("path"), row.get(line_key)))
+        if owner is not None:
+            row.update(owner=owner, kind="method")
+
+
+def shown_name(row: dict) -> str:
+    """A method's name as Owner.name, else the name."""
+    return f"{row['owner']}.{row['name']}" if row.get("owner") else row["name"]
+
+
+def _dotted_method(name, file, line, files, symbols, owners):
+    """``Store.save`` picks the method ``save`` of class ``Store`` when
+    no symbol has that whole name and exactly one method fits. Otherwise
+    the name, file and line come back as they were.
+    """
+    if not name or "." not in name or any(s["name"] == name for s in symbols):
+        return name, file, line
+    owner_name, _, base = name.rpartition(".")
+    paths = {f["file_id"]: f["rel_path"] for f in files}
+    sites = sorted(
+        {
+            (paths[s["file_id"]], s["line_start"])
+            for s in symbols
+            if s["name"] == base
+            and s.get("file_id") in paths
+            and owners.get((paths[s["file_id"]], s.get("line_start"))) == owner_name
+        }
+    )
+    if len(sites) != 1:
+        return name, file, line
+    path, start = sites[0]
+    return base, file or path, start if line is None else line
+
+
+def _visible_records(ptr: dict) -> tuple[list[dict], list[dict]]:
+    idx = Path(ptr["indexPath"])
+    return filter_index_records(load_jsonl(idx / "files.jsonl"), load_jsonl(idx / "symbols.jsonl"))
+
+
 def symbol_matches(ptr: dict, name: str) -> list[dict]:
     """Symbols whose name contains ``name``; falling back to file
     names.
 
     Agents often ask for a script or module by name, and a file such as
     ``scan_standards.py`` need not define a symbol called that.
+    A dotted name (``Store.save``) also finds the method of that class.
     """
-    idx = Path(ptr["indexPath"])
-    visible_files, visible_symbols = filter_index_records(
-        load_jsonl(idx / "files.jsonl"), load_jsonl(idx / "symbols.jsonl")
-    )
+    visible_files, visible_symbols = _visible_records(ptr)
     files = {f["file_id"]: f for f in visible_files}
-    needle = name.lower()
-    matches = [
-        {
+    owners = method_owners(visible_files, visible_symbols)
+
+    def row(s: dict) -> dict:
+        path = files.get(s["file_id"], {}).get("rel_path", s["file_id"])
+        out = {
             "name": s["name"],
             "kind": s["kind"],
             "language": s["language"],
-            "path": files.get(s["file_id"], {}).get("rel_path", s["file_id"]),
+            "path": path,
             "line_start": s.get("line_start"),
             **{key: s[key] for key in ("detail", "files") if s.get(key)},
         }
-        for s in visible_symbols
-        if needle in s["name"].lower()
-    ]
+        _mark_methods([out], owners, "line_start")
+        return out
+
+    needle = name.lower()
+    matches = [row(s) for s in visible_symbols if needle in s["name"].lower()]
+    if not matches and "." in name:
+        owner_name, _, base = name.rpartition(".")
+        matches = [
+            row(s)
+            for s in visible_symbols
+            if s["name"] == base
+            and owners.get((files.get(s["file_id"], {}).get("rel_path"), s.get("line_start")))
+            == owner_name
+        ]
     if matches:
         return matches
     return [
@@ -2652,10 +2901,14 @@ def symbol_source(
     (from ``calls_payload``, as ``mimry callers`` gives them), or the
     candidates when several share the name.
     """
+    files, symbols = _visible_records(ptr)
+    owners = method_owners(files, symbols)
+    file, line = split_file_line(file, line)
+    name, file, line = _dotted_method(name, file, line, files, symbols, owners)
     everything = _named_definitions(root, ptr, name)
     if not everything:
         return None
-    file, line = split_file_line(file, line)
+    _mark_methods(everything, owners)
     rows = _narrow_definitions(root, everything, file, line)
     answer = {
         "name": name,
@@ -2735,7 +2988,7 @@ def _narrow_definitions(
     one starting there, else the one spanning it), as callers do.
     """
     if file:
-        wanted = normalize_file_filter(file, root)
+        wanted = indexed_file_filter(file, root, sorted({r["path"] for r in rows}))
         rows = [r for r in rows if r["path"] == wanted or r["path"].endswith("/" + wanted)]
     if line is not None:
         starts = [r for r in rows if r["line"] == line]

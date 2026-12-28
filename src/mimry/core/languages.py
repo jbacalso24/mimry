@@ -4012,4 +4012,8 @@ def _call_fact(lang: str, node: Any, source: bytes, name: str) -> dict:
         on = call_receiver(lang, node, source)
         if on:
             call["on"] = on
+    callee = node.child_by_field_name("function")
+    if lang == "rust" and callee is not None and callee.type == "scoped_identifier":
+        # Foo::new() names its type: it is not a bare call.
+        call["qualified"] = True
     return call

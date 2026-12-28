@@ -45,11 +45,27 @@ try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") 
 <p class="breadcrumb"><a href="../">MIMRY</a> / Changelog</p>
 <h1>Changelog</h1>
 <p class="lede">Notable user-facing changes are recorded here. MIMRY is pre-1.0; compatibility changes may still occur, but the supported release floor is tested before a release is tagged.</p>
-<nav class="jump" aria-label="Jump to a release"><span>Jump to</span><a href="#v0.11.1">0.11.1</a><a href="#v0.11.0">0.11.0</a><a href="#v0.10.8">0.10.8</a><a href="#v0.10.4">0.10.4</a><a href="#v0.10.3">0.10.3</a><a href="#v0.10.0">0.10.0</a><a href="#v0.9.0">0.9.0</a><a href="#v0.8.4">0.8.4</a><a href="#v0.8.3">0.8.3</a><a href="#v0.8.2">0.8.2</a><a href="#v0.8.1">0.8.1</a><a href="#v0.8.0">0.8.0</a><a href="#v0.7.0">0.7.0</a><a href="#v0.6.4">0.6.4</a><a href="#v0.6.3">0.6.3</a><a href="#v0.6.2">0.6.2</a><a href="#v0.6.1">0.6.1</a><a href="#v0.6.0">0.6.0</a><a href="#v0.5.0">0.5.0</a><a href="#v0.4.1">0.4.1</a><a href="#v0.4.0">0.4.0</a><a href="#v0.3.4">0.3.4</a><a href="#v0.3.3">0.3.3</a><a href="#v0.3.2">0.3.2</a><a href="#v0.3.1">0.3.1</a><a href="#v0.3.0">0.3.0</a><a href="#v0.2.1">0.2.1</a><a href="#v0.2.0">0.2.0</a><a href="#v0.1.0">0.1.0</a></nav>
+<nav class="jump" aria-label="Jump to a release"><span>Jump to</span><a href="#v0.11.6">0.11.6</a><a href="#v0.11.1">0.11.1</a><a href="#v0.11.0">0.11.0</a><a href="#v0.10.8">0.10.8</a><a href="#v0.10.4">0.10.4</a><a href="#v0.10.3">0.10.3</a><a href="#v0.10.0">0.10.0</a><a href="#v0.9.0">0.9.0</a><a href="#v0.8.4">0.8.4</a><a href="#v0.8.3">0.8.3</a><a href="#v0.8.2">0.8.2</a><a href="#v0.8.1">0.8.1</a><a href="#v0.8.0">0.8.0</a><a href="#v0.7.0">0.7.0</a><a href="#v0.6.4">0.6.4</a><a href="#v0.6.3">0.6.3</a><a href="#v0.6.2">0.6.2</a><a href="#v0.6.1">0.6.1</a><a href="#v0.6.0">0.6.0</a><a href="#v0.5.0">0.5.0</a><a href="#v0.4.1">0.4.1</a><a href="#v0.4.0">0.4.0</a><a href="#v0.3.4">0.3.4</a><a href="#v0.3.3">0.3.3</a><a href="#v0.3.2">0.3.2</a><a href="#v0.3.1">0.3.1</a><a href="#v0.3.0">0.3.0</a><a href="#v0.2.1">0.2.1</a><a href="#v0.2.0">0.2.0</a><a href="#v0.1.0">0.1.0</a></nav>
+<article class="release" id="v0.11.6">
+<header class="release-meta">
+<h2>0.11.6</h2>
+<p class="release-date"><time datetime="2026-12-29">29 Dec 2026</time> <span class="tag">Latest</span></p>
+<ul class="release-links">
+<li><a href="https://github.com/jbacalso24/mimry/releases/tag/v0.11.6">Release notes on GitHub</a></li>
+<li><a href="https://pypi.org/project/mimry/0.11.6/">PyPI</a></li>
+</ul>
+</header>
+<div class="release-notes">
+<h3>Upgrade notes</h3>
+<ul><li>The first query after upgrading rebuilds the links between calls and definitions.</li><li><code>mimry symbol</code>, <code>mimry outline</code> and the MCP tools now report a function inside a class as kind <code>method</code>, with an <code>owner</code> field. Scripts that match on <code>function</code> for those need updating.</li><li>The version goes from 0.11.1 to 0.11.6, one step for each of the five fixes below. The numbers in between were not released.</li></ul>
+<h3>Fixes</h3>
+<ul><li><code>mimry impact --base</code> and <code>--changed</code> list the functions and classes a change removed or renamed, each with the calls that still use its name (<a href="https://github.com/jbacalso24/mimry/issues/724">#724</a>). A request to a removed HTTP route is not listed yet.</li><li>A bare call such as <code>save(x)</code> is no longer linked to a method of a class the caller is not inside, in Python, JavaScript, TypeScript, Go and Rust (<a href="https://github.com/jbacalso24/mimry/issues/725">#725</a>). It is counted with the calls that could not be linked.</li><li>A file path typed in another case is found when exactly one indexed path matches it (<a href="https://github.com/jbacalso24/mimry/issues/726">#726</a>).</li><li><code>mimry symbol</code>, <code>callers</code> and <code>callees</code> ask for a name when given an empty one, as does the <code>mimry_symbol</code> MCP tool, and <code>mimry impact --base</code> outside a git repository says so (<a href="https://github.com/jbacalso24/mimry/issues/727">#727</a>).</li><li>A function inside a class is shown as a <code>method</code> with its class, as in <code>Store.save</code>, and that dotted name picks it in <code>symbol</code>, <code>callers</code>, <code>callees</code> and <code>impact</code> (<a href="https://github.com/jbacalso24/mimry/issues/728">#728</a>).</li></ul>
+</div>
+</article>
 <article class="release" id="v0.11.1">
 <header class="release-meta">
 <h2>0.11.1</h2>
-<p class="release-date"><time datetime="2026-12-28">28 Dec 2026</time> <span class="tag">Latest</span></p>
+<p class="release-date"><time datetime="2026-12-28">28 Dec 2026</time></p>
 <ul class="release-links">
 <li><a href="https://github.com/jbacalso24/mimry/releases/tag/v0.11.1">Release notes on GitHub</a></li>
 <li><a href="https://pypi.org/project/mimry/0.11.1/">PyPI</a></li>

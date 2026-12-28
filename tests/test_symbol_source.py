@@ -237,3 +237,31 @@ def test_mcp_long_symbol_is_cut_at_150_lines_and_8000_chars(repo, cache, monkeyp
     assert len(long_payload["source"]["text"].splitlines()) == 150
     assert wide_payload["source"]["truncated"] is True
     assert len(wide_payload["source"]["text"]) <= 8000
+
+
+def test_symbol_file_typed_in_another_case_is_found(repo, cache):
+    res = _mimry(repo, cache, "symbol", "helper", "--source", "--file", "APP/ONE.PY:1")
+
+    assert res.returncode == 0, res.stderr
+    assert "def helper(x):" in res.stdout
+
+
+def test_symbol_source_picks_a_dotted_method(tmp_path):
+    cache = tmp_path / "cache"
+    repo = tmp_path / "repo"
+    (repo / "app").mkdir(parents=True)
+    (repo / "app" / "store.py").write_text(
+        "class Store:\n    def save(self, o):\n        return o\n", encoding="utf-8"
+    )
+    _git(repo, "init", "-q")
+    _git(repo, "config", "user.name", "MIMRY Test")
+    _git(repo, "config", "user.email", "test@example.com")
+    assert _mimry(repo, cache, "init").returncode == 0
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "Initial commit")
+    assert _mimry(repo, cache, "index").returncode == 0
+
+    res = _mimry(repo, cache, "symbol", "Store.save", "--source")
+
+    assert res.returncode == 0, res.stderr
+    assert "method Store.save (app/store.py:2-3)" in res.stdout

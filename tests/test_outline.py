@@ -6,6 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from mimry import mcp_tools
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -118,8 +120,8 @@ def test_text_output_indents_by_depth_and_ranges(tmp_path):
         "app/orders.py (4 symbols)",
         "",
         "  class OrderService  1-7",
-        "    function load  2-4",
-        "    function save  6-7",
+        "    method load  2-4",
+        "    method save  6-7",
         "  function helper  10-11",
     ]
 
@@ -219,3 +221,39 @@ def test_a_blank_file_is_a_usage_error(tmp_path):
     assert res.returncode == 2
     assert "Give a file path" in res.stdout + res.stderr
     assert mcp_tools.mimry_outline("", root=str(repo))["error"]["code"] == "empty_file"
+
+
+def test_a_path_typed_in_another_case_is_found(tmp_path):
+    repo, cache = _repo(tmp_path, {"app/orders.py": ORDERS, "pyproject.toml": PYPROJECT})
+
+    res = _mimry(repo, cache, "outline", "APP/ORDERS.PY")
+
+    assert res.returncode == 0, res.stderr
+    assert "not in the index" not in res.stdout
+
+
+@pytest.mark.skipif(sys.platform in ("win32", "darwin"), reason="needs a case-sensitive disk")
+def test_two_paths_that_differ_only_in_case_are_not_guessed(tmp_path):
+    repo, cache = _repo(
+        tmp_path, {"app/Orders.py": ORDERS, "app/orders.py": ORDERS, "pyproject.toml": PYPROJECT}
+    )
+
+    res = _mimry(repo, cache, "outline", "APP/ORDERS.PY")
+
+    assert res.returncode == 1
+    assert "APP/ORDERS.PY is not in the index." in res.stdout
+
+
+def test_a_function_inside_a_class_is_outlined_as_a_method(tmp_path):
+    store = (
+        "class Store:\n    def save(self, o):\n        return o\n\n\ndef save(x):\n    return x\n"
+    )
+    repo, cache = _repo(tmp_path, {"app/store.py": store, "pyproject.toml": PYPROJECT})
+
+    symbols = _json(repo, cache, "app/store.py")["symbols"]
+
+    assert [(s["name"], s["kind"]) for s in symbols] == [
+        ("Store", "class"),
+        ("save", "method"),
+        ("save", "function"),
+    ]

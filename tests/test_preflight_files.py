@@ -308,3 +308,14 @@ def test_stale_graph_falls_back_to_the_ranking_without_named_files(tmp_path):
     assert [row["path"] for row in named_rows] == ["a.py"]
     assert [row["path"] for row in relevant] == ["b.py", "c.py"]
     assert all("evidence" not in row for row in relevant)
+
+
+def test_files_flag_accepts_a_path_typed_in_another_case(tmp_path):
+    repo, cache = _repo(tmp_path, FILES)
+
+    res = _mimry(repo, cache, "preflight", "refund flow", "--files", "BILLING/REFUNDS.PY")
+
+    assert res.returncode == 0, res.stdout
+    assert "not in the index" not in res.stdout
+    named = _pack(repo).split("## Files You Named")[1].split("## ")[0]
+    assert "billing/refunds.py" in named

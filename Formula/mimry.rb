@@ -4,7 +4,7 @@
 class Mimry < Formula
   desc "Local repository memory for AI coding agents"
   homepage "https://jbacalso24.github.io/mimry/"
-  url "https://github.com/jbacalso24/mimry.git", tag: "v0.11.1"
+  url "https://github.com/jbacalso24/mimry.git", tag: "v0.11.6"
   license "MIT"
 
   depends_on "python@3.13"

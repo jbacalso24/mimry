@@ -1,6 +1,6 @@
 import sys
 
-__version__ = "0.11.1"
+__version__ = "0.11.6"
 
 
 def configure_console() -> None:

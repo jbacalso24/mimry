@@ -2,6 +2,24 @@
 
 Notable user-facing changes are recorded here. MIMRY is pre-1.0; compatibility changes may still occur, but the supported release floor is tested before a release is tagged.
 
+## 0.11.6 - 2026-12-29
+
+### Upgrade notes
+
+- The first query after upgrading rebuilds the links between calls and definitions.
+- `mimry symbol`, `mimry outline` and the MCP tools now report a function inside a class as kind `method`, with an `owner` field. Scripts that match on `function` for those need updating.
+- The version goes from 0.11.1 to 0.11.6, one step for each of the five fixes below. The numbers in between were not released.
+
+### Fixes
+
+- `mimry impact --base` and `--changed` list the functions and classes a change removed or renamed, each with the calls that still use its name ([#724](https://github.com/jbacalso24/mimry/issues/724)).
+  A request to a removed HTTP route is not listed yet.
+- A bare call such as `save(x)` is no longer linked to a method of a class the caller is not inside, in Python, JavaScript, TypeScript, Go and Rust ([#725](https://github.com/jbacalso24/mimry/issues/725)).
+  It is counted with the calls that could not be linked.
+- A file path typed in another case is found when exactly one indexed path matches it ([#726](https://github.com/jbacalso24/mimry/issues/726)).
+- `mimry symbol`, `callers` and `callees` ask for a name when given an empty one, as does the `mimry_symbol` MCP tool, and `mimry impact --base` outside a git repository says so ([#727](https://github.com/jbacalso24/mimry/issues/727)).
+- A function inside a class is shown as a `method` with its class, as in `Store.save`, and that dotted name picks it in `symbol`, `callers`, `callees` and `impact` ([#728](https://github.com/jbacalso24/mimry/issues/728)).
+
 ## 0.11.1 - 2026-12-28
 
 ### Upgrade notes
