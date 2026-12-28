@@ -507,3 +507,76 @@ def test_comment_like_secret_lines_in_a_commit_body_leave_no_canary_in_the_cache
         for path in root.rglob("*"):
             if path.is_file():
                 assert b"tomato-canary" not in path.read_bytes(), path
+
+
+def test_find_learns_from_a_similar_past_commit(tmp_path):
+    # Nothing in ledger.py says refund, and nothing was recorded (#644).
+    repo = _init_repo(tmp_path / "repo")
+    cache = tmp_path / "cache"
+    (repo / "ledger.py").write_text("def total(rows):\n    return sum(rows)\n", encoding="utf-8")
+    (repo / "refund.md").write_text("# Refund policy\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _commit(repo, "Add the project")
+    (repo / "ledger.py").write_text("def total(rows):\n    return round(sum(rows))\n")
+    (repo / "old.py").write_text("x = 1\n")
+    _git(repo, "add", "-A")
+    _commit(repo, "Fix refund rounding (#12)")
+    _mimry(repo, cache, "init", "--skip-graph")
+    _mimry(repo, cache, "index")
+
+    result = _mimry(repo, cache, "find", "refund rounding is wrong")
+
+    assert "ledger.py" in result.stdout, result.stdout + result.stderr
+    assert "changed in similar past commits" in result.stdout
+
+
+def test_similar_commits_skip_sweeps_and_deleted_files(tmp_path):
+    repo = _init_repo(tmp_path / "repo")
+    cache = tmp_path / "cache"
+    (repo / "gone.py").write_text("x = 1\n")
+    for number in range(history.SIMILAR_COMMIT_FILES + 1):
+        (repo / f"file{number}.py").write_text("x = 1\n")
+    _git(repo, "add", "-A")
+    _commit(repo, "Refund rounding sweep")
+    (repo / "gone.py").unlink()
+    (repo / "ledger.py").write_text("x = 1\n")
+    _git(repo, "add", "-A")
+    _commit(repo, "Fix refund rounding (#12)")
+    _mimry(repo, cache, "init", "--skip-graph")
+    _mimry(repo, cache, "index")
+    pointer = json.loads((repo / ".mimry" / "pointer.json").read_text(encoding="utf-8"))
+    con = sqlite3.connect(Path(pointer["indexPath"]) / "mimry.sqlite")
+    try:
+        found = history.similar_commits(con, "refund rounding")
+    finally:
+        con.close()
+
+    assert [(subject, paths) for _sha, subject, paths in found] == [
+        ("Fix refund rounding", ["ledger.py"])
+    ]
+
+
+def test_a_recorded_commit_is_counted_once(monkeypatch, tmp_path):
+    from mimry import feedback
+
+    sha = "abcdef123456" + "0" * 28
+    record = {
+        "query": "refund rounding",
+        "notes": feedback.COMMIT_NOTE_PREFIX + sha[:12],
+        "outcome": "unknown",
+        "changed_paths": ["ledger.py"],
+        "opened_paths": [],
+        "missed_paths": [],
+        "ignored_paths": [],
+        "suggested_paths": [],
+    }
+    (tmp_path / "mimry.sqlite").touch()
+    monkeypatch.setattr(feedback, "list_feedback", lambda *args, **kwargs: [record])
+    monkeypatch.setattr(
+        feedback, "similar_commits", lambda con, query: [(sha, "refund rounding", ["ledger.py"])]
+    )
+
+    signals = feedback.feedback_rank_signals(tmp_path, "root", "refund rounding")
+
+    assert signals["ledger.py"]["weight"] == 1.0
+    assert signals["ledger.py"]["commits"] == 0

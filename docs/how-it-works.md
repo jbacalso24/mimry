@@ -112,6 +112,10 @@ If a hook manager such as husky owns your hooks, add `mimry refresh` to its post
 `mimry feedback` records which files an agent actually used after a task.
 It is stored in the repo's local cache, is not telemetry, and becomes an explainable ranking signal for similar future queries.
 
+MIMRY also learns from the repository's own commits, with nothing to install or record.
+A past commit whose subject shares words with your query counts the files it changed like a `--changed` file, so `find` and `preflight` say `changed in 2 similar past commits` for such a file.
+Commits over 50 files are sweeps and are left out, and a commit that already has a feedback record counts once.
+
 The hooks also learn from a session without a manual record.
 After a find, preflight or context run, they log the files the agent reads and edits, and the query's window closes into a feedback record when a later query runs or after two hours idle.
 The logs live in `.mimry/` and never leave the machine.
