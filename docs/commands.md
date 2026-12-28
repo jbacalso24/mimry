@@ -270,6 +270,10 @@ The answer starts with a summary line, then the targets, the callers grouped by 
 Referencing files are files that name the target without importing it: code that queries a table or calls a procedure, or a doc that links to the file.
 An edge counts only when it ends on a target symbol or on the target file itself, so a query on one table in a schema file does not list files that use its neighbours.
 Test files are those among the callers, importers or referencing files, and the test command is the project's own (`uv run pytest` runs with the test files appended).
+`--changed` and `--base` also list the functions, methods and classes that the diff removed or renamed, under `Removed`, as `name (path:line at base)`.
+A symbol counts as removed when its file had it at the base and no longer has it, and a deleted file counts the same way.
+Each one lists the calls in the indexed files that still name it, or `no remaining uses found`.
+The summary adds `N removed symbols still used` when a removed symbol has a caller, and `--json` gets a `removed` list (`name`, `path`, `line`, `kind`, `still_used_by`) only when there is one.
 
 ```bash
 mimry impact a

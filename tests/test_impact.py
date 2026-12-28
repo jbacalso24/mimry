@@ -620,3 +620,126 @@ def test_impact_dotted_name_picks_the_method(tmp_path):
     assert [(t["name"], t["kind"], t["owner"]) for t in payload["targets"]] == [
         ("save", "method", "Store")
     ]
+
+
+SHAPES = {
+    "app/shapes.py": "def total(x):\n    return x\n\n\ndef keep(y):\n    return y\n",
+    "app/extra.py": "def helper():\n    return 1\n",
+    "app/user.py": "from app.extra import helper\n\n\ndef use():\n    return helper()\n",
+    "tests/test_shapes.py": (
+        "from app.shapes import total\n\n\ndef test_total():\n    assert total(1) == 1\n"
+    ),
+    "pyproject.toml": PYPROJECT,
+}
+
+
+def test_base_rename_reports_the_removed_name_and_its_stale_caller(tmp_path):
+    repo, cache = _branch_repo(tmp_path, SHAPES)
+    shapes = SHAPES["app/shapes.py"].replace("def total", "def grand_total")
+    (repo / "app" / "shapes.py").write_text(shapes, encoding="utf-8")
+    _git(repo, "commit", "-q", "-am", "Rename total")
+
+    payload = _json(repo, cache, "--base", "main")
+
+    assert payload["removed"] == [
+        {
+            "name": "total",
+            "path": "app/shapes.py",
+            "line": 1,
+            "kind": "function",
+            "still_used_by": [{"path": "tests/test_shapes.py", "line": 5, "name": "total"}],
+        }
+    ]
+    assert payload["summary"].endswith("1 removed symbol still used.")
+    assert "Removed (1)" in _mimry(repo, cache, "impact", "--base", "main").stdout
+
+
+def test_base_deleted_function_with_a_caller_is_reported(tmp_path):
+    repo, cache = _branch_repo(tmp_path, SHAPES)
+    (repo / "app" / "shapes.py").write_text("def total(x):\n    return x\n", encoding="utf-8")
+    (repo / "app" / "user.py").write_text(
+        "from app.shapes import keep\n\n\ndef use():\n    return keep(2)\n", encoding="utf-8"
+    )
+    _git(repo, "commit", "-q", "-am", "Remove keep and leave a caller")
+
+    payload = _json(repo, cache, "--base", "main")
+
+    assert payload["removed"] == [
+        {
+            "name": "keep",
+            "path": "app/shapes.py",
+            "line": 5,
+            "kind": "function",
+            "still_used_by": [{"path": "app/user.py", "line": 5, "name": "keep"}],
+        }
+    ]
+    assert "Removed (1)" in _mimry(repo, cache, "impact", "--base", "main").stdout
+
+
+def test_base_deleted_file_with_a_caller_in_another_file_is_reported(tmp_path):
+    repo, cache = _branch_repo(tmp_path, SHAPES)
+    (repo / "app" / "extra.py").unlink()
+    _git(repo, "commit", "-q", "-am", "Remove extra")
+
+    payload = _json(repo, cache, "--base", "main")
+
+    removed = {row["name"]: row for row in payload["removed"]}
+    assert removed["helper"]["path"] == "app/extra.py"
+    assert removed["helper"]["still_used_by"] == [
+        {"path": "app/user.py", "line": 5, "name": "helper"}
+    ]
+
+
+def test_base_removed_symbol_with_no_uses_says_so(tmp_path):
+    repo, cache = _branch_repo(tmp_path, SHAPES)
+    (repo / "app" / "shapes.py").write_text(
+        SHAPES["app/shapes.py"].replace("def keep", "def unused"), encoding="utf-8"
+    )
+    _git(repo, "commit", "-q", "-am", "Drop keep")
+
+    res = _mimry(repo, cache, "impact", "--base", "main")
+    payload = _json(repo, cache, "--base", "main")
+
+    assert res.returncode == 0, res.stderr
+    assert "keep (app/shapes.py:5 at base)\n    no remaining uses found" in res.stdout
+    assert payload["removed"][0]["still_used_by"] == []
+    assert "removed symbol" not in payload["summary"]
+
+
+def test_changed_reports_an_uncommitted_deletion_and_its_caller(tmp_path):
+    repo, cache = _repo(tmp_path, SHAPES)
+    (repo / "app" / "shapes.py").write_text("def keep(y):\n    return y\n", encoding="utf-8")
+
+    res = _mimry(repo, cache, "impact", "--changed")
+    payload = json.loads(_mimry(repo, cache, "impact", "--changed", "--json").stdout)
+
+    assert res.returncode == 0, res.stderr
+    assert "total (app/shapes.py:1 at base)" in res.stdout
+    assert payload["removed"][0]["still_used_by"] == [
+        {"path": "tests/test_shapes.py", "line": 5, "name": "total"}
+    ]
+
+
+def test_base_renamed_file_keeping_its_functions_removes_nothing(tmp_path):
+    repo, cache = _branch_repo(tmp_path, SHAPES)
+    _git(repo, "mv", "app/extra.py", "app/helpers.py")
+    _git(repo, "commit", "-q", "-am", "Rename extra")
+
+    payload = _json(repo, cache, "--base", "main")
+
+    assert "removed" not in payload
+
+
+def test_base_with_no_removed_symbols_prints_no_removed_section(tmp_path):
+    repo, cache = _branch_repo(tmp_path, SHAPES)
+    (repo / "app" / "shapes.py").write_text(
+        SHAPES["app/shapes.py"].replace("return x", "return x + 1"), encoding="utf-8"
+    )
+    _git(repo, "commit", "-q", "-am", "Tweak total")
+
+    res = _mimry(repo, cache, "impact", "--base", "main")
+    payload = _json(repo, cache, "--base", "main")
+
+    assert res.returncode == 0, res.stderr
+    assert "Removed (" not in res.stdout
+    assert "removed" not in payload

@@ -44,7 +44,8 @@ from .core.artifacts import (
     unlinked_calls,
     unlinked_text,
 )
-from .core.languages import EXTENSION_LANGUAGE
+from .core.languages import EXTENSION_LANGUAGE, language_for
+from .core.languages import extract as extract_language
 from .core.resolve import BODY_KINDS, symbol_selection_key
 from .freshness import index_freshness
 from .history import NOT_A_REPO, history_mentions
@@ -85,11 +86,19 @@ from .paths import (
     task_context_file,
 )
 from .routing import project_test_command, verification_commands
-from .scanner import size_limit_text, uncommitted_paths
+from .scanner import (
+    SensitiveContentError,
+    _source_text,
+    indexable_bytes,
+    size_limit,
+    size_limit_text,
+    uncommitted_paths,
+)
 from .search import find_rows
 from .security import filter_index_records, markdown_inline, redact_sensitive_text, sanitize_query
 from .semantic import semantic_health
 from .session import record_query
+from .settings import index_settings
 from .source_snippets import LiveSource
 from .state import (
     atomic_write_text,
@@ -1791,6 +1800,7 @@ def _impact_summary(
     referencing: list[str],
     tests: list[str],
     depth: int,
+    removed_used: int = 0,
 ) -> str:
     """One line. Caller counts leave out callers in test files."""
     source = [c for c in callers if not c["test"]]
@@ -1803,6 +1813,8 @@ def _impact_summary(
         ui.count(len(referencing), "referencing file"),
         ui.count(len(tests), "test file"),
     ]
+    if removed_used:
+        parts.append(f"{ui.count(removed_used, 'removed symbol')} still used")
     return f"{label}: {', '.join(parts)}."
 
 
@@ -2009,6 +2021,103 @@ def _preflight_test_lines(tests: list[dict]) -> list[str]:
     return [header, *kept, *([more(dropped)] if dropped else []), ""]
 
 
+# Kinds of removed definition that impact names.
+REMOVABLE_KINDS = ("function", "method", "class")
+
+
+def _git_bytes(root: Path, *args: str) -> bytes | None:
+    """Output of a git command in ``root`` as bytes, or None."""
+    try:
+        done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=False)
+    except OSError:
+        return None
+    return done.stdout if done.returncode == 0 else None
+
+
+def _changed_files(root: Path, since: str) -> list[tuple[str, str]]:
+    """(path at ``since``, path now) of each modified, deleted or
+    renamed file. Git's rename detection pairs a renamed file's paths.
+    """
+    out = _git_stdout(root, "diff", since, "--relative", "-M", "--name-status", "--no-color")
+    pairs = []
+    for line in (out or "").splitlines():
+        status, *paths = line.split("\t")
+        if status in ("M", "D"):
+            pairs.append((paths[0], paths[0]))
+        elif status.startswith("R"):
+            pairs.append((paths[0], paths[1]))
+    return pairs
+
+
+def _base_definitions(root: Path, since: str, rel: str, settings) -> list[dict]:
+    """Definitions of ``rel`` at ``since``, read as indexing reads a
+    file. Empty when indexing would skip that version: too large, or
+    secret-bearing.
+    """
+    path = root / rel
+    data = _git_bytes(root, "show", f"{since}:./{rel}")
+    if data is None or len(data) > size_limit(path, settings):
+        return []
+    try:
+        content = indexable_bytes(path, data)
+    except SensitiveContentError:
+        return []
+    found = extract_language(path, _source_text(content))["definitions"]
+    return [d for d in _targetable(found) if d.get("kind") in REMOVABLE_KINDS]
+
+
+def _removed_uses(root: Path, fresh: dict, names: set[str]) -> dict[str, list[dict]]:
+    """Calls to each of ``names`` in the indexed files as they are now.
+
+    A regex picks the files that may call a name, and the parser
+    confirms each call, so a definition or comment does not count. Only
+    indexed files are read, so a file the index skipped is not reported.
+    """
+    if not names:
+        return {}
+    pattern = re.compile(r"\b(" + "|".join(re.escape(n) for n in sorted(names)) + r")\s*\(")
+    uses: dict[str, list[dict]] = defaultdict(list)
+    for rel in sorted({f["rel_path"] for f in fresh["files"]}):
+        if language_for(rel) is None:
+            continue
+        try:
+            text = (root / rel).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        hits = {m.group(1) for m in pattern.finditer(text)}
+        if not hits:
+            continue
+        for call in extract_language(root / rel, text)["calls"]:
+            if call.get("name") in hits:
+                name = call["name"]
+                uses[name].append({"path": rel, "line": call["line"], "name": name})
+    return {
+        name: sorted(found, key=lambda use: (use["path"], use["line"]))
+        for name, found in uses.items()
+    }
+
+
+def _removed_symbols(root: Path, since: str, fresh: dict, symbols_by_path: dict) -> list[dict]:
+    """Definitions a diff removed or renamed, with the calls that still
+    use each name. A name is removed when its file no longer has it.
+    """
+    settings = index_settings(root)
+    removed = []
+    for base_rel, rel in _changed_files(root, since):
+        now = {sym["name"] for sym in symbols_by_path.get(rel, [])}
+        seen: set[str] = set()
+        for d in _base_definitions(root, since, base_rel, settings):
+            if d["name"] in now or d["name"] in seen:
+                continue
+            seen.add(d["name"])
+            line = d.get("line_start")
+            removed.append({"name": d["name"], "path": base_rel, "line": line, "kind": d["kind"]})
+    uses = _removed_uses(root, fresh, {row["name"] for row in removed})
+    for row in removed:
+        row["still_used_by"] = uses.get(row["name"], [])
+    return removed
+
+
 def impact_payload(
     root: Path,
     ptr: dict,
@@ -2065,6 +2174,7 @@ def impact_payload(
 
     # Each pick is (path, symbol record) for one target symbol.
     picks: list[tuple[str, dict]] = []
+    removed: list[dict] = []
     if changed or base is not None:
         since = "HEAD"
         if base is not None:
@@ -2095,6 +2205,7 @@ def impact_payload(
                 for sym, start, end in _symbol_spans(syms)
                 if any(start <= hi and lo <= end for lo, hi in ranges)
             ]
+        removed = _removed_symbols(root, since, fresh, symbols_by_path)
         target_files = touched
         label = "The working tree" if base is None else f"Changes since {base}"
     elif not file and line is None and (rel := _file_filter(target, root, fresh)) in indexed:
@@ -2178,8 +2289,18 @@ def impact_payload(
         tests=tests,
         fallback=fallback,
         unlinked=[u for u in unlinked if u],
-        summary=_impact_summary(label, callers, importers, referencing, tests, depth),
+        summary=_impact_summary(
+            label,
+            callers,
+            importers,
+            referencing,
+            tests,
+            depth,
+            removed_used=sum(1 for r in removed if r["still_used_by"]),
+        ),
     )
+    if removed:
+        payload["removed"] = removed
     return payload
 
 
@@ -2203,6 +2324,23 @@ def _print_unlinked(unlinked: list[dict]) -> None:
         + ", ".join(shown)
         + (f" and {rest} more names" if rest else "")
     )
+
+
+def _print_removed(removed: list[dict]) -> None:
+    """Symbols the diff removed or renamed, each with the calls that
+    still use its name.
+    """
+    if not removed:
+        return
+    print()
+    ui.title(f"Removed ({len(removed):,})")
+    for row in removed:
+        ui.detail(f"{row['name']} ({_at(row['path'], row['line'])} at base)")
+        uses = [_at(use["path"], use["line"]) for use in row["still_used_by"]]
+        if uses:
+            ui.listing(uses, IMPACT_SHOWN, indent=4)
+        else:
+            ui.detail(ui.faint("no remaining uses found"), indent=4)
 
 
 def _print_impact(payload: dict) -> None:
@@ -2271,6 +2409,7 @@ def _print_impact(payload: dict) -> None:
             IMPACT_SHOWN,
         )
     _print_unlinked(payload["unlinked"])
+    _print_removed(payload.get("removed", []))
     if payload["importers"]:
         print()
         ui.title(f"Importing files ({len(payload['importers']):,})")
