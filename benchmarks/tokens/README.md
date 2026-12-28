@@ -139,6 +139,7 @@ Five versions are compared, each developed against the dev set only.
 | holdout2, 44 tasks | 0.10.8 | 50.6% | 28 / 33 | 44.3% | 31.7% (26 tasks) |
 | holdout2, 44 tasks | 0.11.0 | 54.0% | 28 / 34 | 45.4% | 39.5% (26 tasks) |
 | holdout2, 44 tasks | 0.11.1 | 54.0% | 28 / 34 | 45.4% | 39.5% (26 tasks) |
+| holdout2, 44 tasks | 0.11.6 | 53.7% | 28 / 34 | 38.9% | 45.4% (26 tasks) |
 | holdout3, 48 tasks | 0.3.1 | 57.8% | 21 / 32 | 69.6% | 69.4% (19 tasks) |
 
 At the baseline MIMRY read more tokens than grep and fully located fewer tasks.
@@ -290,6 +291,12 @@ Per-task numbers are in [results.holdout2.0.11.0.json](results.holdout2.0.11.0.j
 It reads the same files as 0.11.0 in every task and mode, because it only changes which secrets are redacted.
 Per-task numbers are in [results.holdout2.0.11.1.json](results.holdout2.0.11.1.json), [results.holdout2.sed.0.11.1.json](results.holdout2.sed.0.11.1.json) and [results.holdout2.ranges.0.11.1.json](results.holdout2.ranges.0.11.1.json).
 
+0.11.6 was run once in each read mode at release, on the release branch.
+It locates the same tasks as 0.11.1.
+A bare call no longer links to a method of another class, which moves one file up in typer#1820 and costs about 5,000 tokens there with whole-file and `grep -n` reads.
+Savings go from 54.0% to 53.7% with whole files and from 51.9% to 51.6% with `grep -n`, and stay at 74.8% with line ranges.
+Per-task numbers are in [results.holdout2.0.11.6.json](results.holdout2.0.11.6.json), [results.holdout2.sed.0.11.6.json](results.holdout2.sed.0.11.6.json) and [results.holdout2.ranges.0.11.6.json](results.holdout2.ranges.0.11.6.json).
+
 **Rank before the cut** fixes a bug in how graph and content matches combine.
 The graph's matches were cut to the result limit (8 for a context pack) before each file's content score was added, so a file the graph ranked ninth could never lead, however well its content matched.
 Now every graph match gets its content score first, and the cut comes after.
@@ -341,6 +348,7 @@ With `--reads sed`:
 | holdout2, 44 tasks | 0.10.8 | 48.4% | 27 / 31 | 44.6% | 37.7% (25 tasks) |
 | holdout2, 44 tasks | 0.11.0 | 51.9% | 27 / 32 | 48.0% | 45.2% (25 tasks) |
 | holdout2, 44 tasks | 0.11.1 | 51.9% | 27 / 32 | 48.0% | 45.2% (25 tasks) |
+| holdout2, 44 tasks | 0.11.6 | 51.6% | 27 / 32 | 44.6% | 48.0% (25 tasks) |
 | holdout3, 48 tasks | 0.3.1 | 54.1% | 19 / 30 | 62.4% | 71.7% (17 tasks) |
 
 On holdout2, 0.3.0 still reads 37% fewer tokens than grep, against 40% with whole-file reads, and its per-task median barely moves.
@@ -402,6 +410,7 @@ For the rebase-merged tasks above, a gold file the last commit does not touch co
 | holdout2, 44 tasks | 0.10.8 | 72.4% | 28 / 32 | 78.3% | 63.3% (25 tasks) |
 | holdout2, 44 tasks | 0.11.0 | 74.8% | 28 / 33 | 78.8% | 70.1% (25 tasks) |
 | holdout2, 44 tasks | 0.11.1 | 74.8% | 28 / 33 | 78.8% | 70.1% (25 tasks) |
+| holdout2, 44 tasks | 0.11.6 | 74.8% | 28 / 33 | 70.0% | 78.1% (25 tasks) |
 
 On dev, reading the listed ranges halves what MIMRY reads: 677,799 tokens against 0.3.0's 1,285,495 with whole-file reads, while grep reads 1,894,477.
 It locates one task fewer than with whole-file reads (32 against 33): in ripgrep#3472 the ranges missed the change in several of the four gold files, and the second reads used up the budget.

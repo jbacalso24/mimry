@@ -1398,10 +1398,10 @@ def test_haskell_class_method_is_found_beside_its_instance(tmp_path):
 
     matches = symbol_matches(pointer, "area")
     area = {(m["kind"], m["line_start"]) for m in matches if m["name"] == "area"}
-    assert area == {("function", 4), ("function", 11)}, matches
+    assert area == {("method", 4), ("function", 11)}, matches
     matches = symbol_matches(pointer, "perimeter")
     perimeter = [(m["kind"], m["line_start"]) for m in matches if m["name"] == "perimeter"]
-    assert perimeter == [("function", 5)], matches
+    assert perimeter == [("method", 5)], matches
 
 
 class TestSolidityImports:
