@@ -5,7 +5,8 @@
    "status": "active",
    "kind": "code",
    "extensions": [
-    ".py"
+    ".py",
+    ".ipynb"
    ],
    "parser": "stdlib ast",
    "emits": [
@@ -83,6 +84,7 @@
     ".htm",
     ".html",
     ".hxx",
+    ".ipynb",
     ".java",
     ".jl",
     ".js",
