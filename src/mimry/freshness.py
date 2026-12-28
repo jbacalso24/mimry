@@ -304,25 +304,6 @@ def _index_freshness(root: Path, ptr: dict[str, Any], verify: bool) -> dict[str,
     visible_symbols = [
         record for record in visible_symbols if record.get("file_id") in visible_file_ids
     ]
-    visible_paths = {record.get("rel_path") for record in visible_files}
-    allowed_node_ids = {
-        *(f"file:{record['file_id']}" for record in visible_files),
-        *(f"symbol:{record['symbol_id']}" for record in visible_symbols),
-    }
-    visible_graph = {
-        **graph,
-        "nodes": [node for node in graph.get("nodes", []) if node.get("id") in allowed_node_ids],
-        "edges": [
-            edge
-            for edge in graph.get("edges", [])
-            if edge.get("source") in allowed_node_ids and edge.get("target") in allowed_node_ids
-        ],
-        "clusters": {
-            folder: [path for path in paths if path in visible_paths]
-            for folder, paths in graph.get("clusters", {}).items()
-            if not path_has_ignored_part(folder)
-        },
-    }
     return {
         "index_path": idx,
         "files": visible_files,
@@ -350,7 +331,6 @@ def _index_freshness(root: Path, ptr: dict[str, Any], verify: bool) -> dict[str,
         "outdated_build": outdated_build,
         "settings_changed": settings_changed,
         "scip_changed": scip_changed,
-        "graph": visible_graph,
         "generation_id": ptr.get("generationId"),
         "layout": "generation" if ptr.get("generationId") else "legacy",
         "verified_hashes": verified_hashes,

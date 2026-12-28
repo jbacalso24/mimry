@@ -475,14 +475,14 @@ def test_generation_publish_failure_between_artifacts_keeps_previous_generation(
     repo, cache = _initialized_repo(tmp_path)
     monkeypatch.setenv("MIMRY_CACHE_HOME", str(cache))
     before = load_pointer(repo)
-    original = state.atomic_write_json
+    original = state.atomic_write_text
 
-    def fail_on_graph(path, payload, **kwargs):
+    def fail_on_graph(path, text):
         if Path(path).name == "graph.json":
             raise OSError("injected crash between artifacts")
-        return original(path, payload, **kwargs)
+        return original(path, text)
 
-    monkeypatch.setattr("mimry.indexer.atomic_write_json", fail_on_graph)
+    monkeypatch.setattr("mimry.indexer.atomic_write_text", fail_on_graph)
     with pytest.raises(OSError, match="injected crash"):
         write_index(repo, before, full=True)
 

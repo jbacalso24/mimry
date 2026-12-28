@@ -117,3 +117,13 @@ def test_server_json_passes_mcp_registry_limits():
     assert len(server["description"]) <= 100
     assert server["version"] == version
     assert [package["version"] for package in server["packages"]] == [version]
+
+
+def test_homebrew_and_scoop_packages_name_this_version():
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"][
+        "version"
+    ]
+    formula = (ROOT / "Formula" / "mimry.rb").read_text(encoding="utf-8")
+    manifest = json.loads((ROOT / "bucket" / "mimry.json").read_text(encoding="utf-8"))
+    assert f'tag: "v{version}"' in formula
+    assert manifest["version"] == version

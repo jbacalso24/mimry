@@ -84,6 +84,7 @@ from .state import (
     atomic_write_json,
     atomic_write_text,
     backup_path,
+    compact_json,
     fsync_tree,
     generation_manifest,
     load_json_state,
@@ -1500,7 +1501,8 @@ def write_index(root, ptr, *, full: bool = False, copy_from: Path | None = None)
                 [{"file": key, "exports": value} for key, value in exports.items()],
             )
             atomic_write_json(staging / "dependencies.json", imports)
-            atomic_write_json(staging / "graph.json", graph)
+            graph_json = compact_json(graph)
+            atomic_write_text(staging / "graph.json", graph_json)
             atomic_write_json(staging / UNINDEXABLE_FILE, unindexable)
             atomic_write_json(
                 staging / "file-hashes.json",
@@ -1580,7 +1582,7 @@ def write_index(root, ptr, *, full: bool = False, copy_from: Path | None = None)
             # Write visible graph artifacts after successful publication
             out = graph_output_dir(root)
             out.mkdir(parents=True, exist_ok=True)
-            atomic_write_json(out / "graph.json", graph)
+            atomic_write_text(out / "graph.json", graph_json)
             atomic_write_text(
                 out / "GRAPH_REPORT.md", render_report(graph, commit=_git_commit(root))
             )

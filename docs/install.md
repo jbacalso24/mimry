@@ -20,6 +20,24 @@ Do not use `--break-system-packages`.
 On Arch, `sudo pacman -S uv` also works.
 An AUR package is coming, see [#64](https://github.com/jbacalso24/mimry/issues/64).
 
+### Homebrew and Scoop
+
+Both read their package from this repository.
+
+On macOS and Linux:
+
+```bash
+brew tap jbacalso24/mimry https://github.com/jbacalso24/mimry
+brew install mimry
+```
+
+On Windows:
+
+```powershell
+scoop bucket add mimry https://github.com/jbacalso24/mimry
+scoop install mimry
+```
+
 `mimry upgrade` uses the same tool that installed MIMRY, so run it the same way.
 
 ### Docker
