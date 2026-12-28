@@ -226,7 +226,7 @@ The options and examples are in [docs/configuration.md](docs/configuration.md).
 ## Benchmarks
 
 These numbers come from a scripted retrieval benchmark, not from complete agent sessions.
-Measured with MIMRY 0.11.0 on 44 merged pull requests from 6 open-source projects, the set rerun for every release:
+Measured with MIMRY 0.11.1 on 44 merged pull requests from 6 open-source projects, the set rerun for every release:
 
 | How the agent reads files | Tokens saved with MIMRY | Tasks located, MIMRY / grep |
 |---|---|---|

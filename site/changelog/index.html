@@ -45,11 +45,27 @@ try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") 
 <p class="breadcrumb"><a href="../">MIMRY</a> / Changelog</p>
 <h1>Changelog</h1>
 <p class="lede">Notable user-facing changes are recorded here. MIMRY is pre-1.0; compatibility changes may still occur, but the supported release floor is tested before a release is tagged.</p>
-<nav class="jump" aria-label="Jump to a release"><span>Jump to</span><a href="#v0.11.0">0.11.0</a><a href="#v0.10.8">0.10.8</a><a href="#v0.10.4">0.10.4</a><a href="#v0.10.3">0.10.3</a><a href="#v0.10.0">0.10.0</a><a href="#v0.9.0">0.9.0</a><a href="#v0.8.4">0.8.4</a><a href="#v0.8.3">0.8.3</a><a href="#v0.8.2">0.8.2</a><a href="#v0.8.1">0.8.1</a><a href="#v0.8.0">0.8.0</a><a href="#v0.7.0">0.7.0</a><a href="#v0.6.4">0.6.4</a><a href="#v0.6.3">0.6.3</a><a href="#v0.6.2">0.6.2</a><a href="#v0.6.1">0.6.1</a><a href="#v0.6.0">0.6.0</a><a href="#v0.5.0">0.5.0</a><a href="#v0.4.1">0.4.1</a><a href="#v0.4.0">0.4.0</a><a href="#v0.3.4">0.3.4</a><a href="#v0.3.3">0.3.3</a><a href="#v0.3.2">0.3.2</a><a href="#v0.3.1">0.3.1</a><a href="#v0.3.0">0.3.0</a><a href="#v0.2.1">0.2.1</a><a href="#v0.2.0">0.2.0</a><a href="#v0.1.0">0.1.0</a></nav>
+<nav class="jump" aria-label="Jump to a release"><span>Jump to</span><a href="#v0.11.1">0.11.1</a><a href="#v0.11.0">0.11.0</a><a href="#v0.10.8">0.10.8</a><a href="#v0.10.4">0.10.4</a><a href="#v0.10.3">0.10.3</a><a href="#v0.10.0">0.10.0</a><a href="#v0.9.0">0.9.0</a><a href="#v0.8.4">0.8.4</a><a href="#v0.8.3">0.8.3</a><a href="#v0.8.2">0.8.2</a><a href="#v0.8.1">0.8.1</a><a href="#v0.8.0">0.8.0</a><a href="#v0.7.0">0.7.0</a><a href="#v0.6.4">0.6.4</a><a href="#v0.6.3">0.6.3</a><a href="#v0.6.2">0.6.2</a><a href="#v0.6.1">0.6.1</a><a href="#v0.6.0">0.6.0</a><a href="#v0.5.0">0.5.0</a><a href="#v0.4.1">0.4.1</a><a href="#v0.4.0">0.4.0</a><a href="#v0.3.4">0.3.4</a><a href="#v0.3.3">0.3.3</a><a href="#v0.3.2">0.3.2</a><a href="#v0.3.1">0.3.1</a><a href="#v0.3.0">0.3.0</a><a href="#v0.2.1">0.2.1</a><a href="#v0.2.0">0.2.0</a><a href="#v0.1.0">0.1.0</a></nav>
+<article class="release" id="v0.11.1">
+<header class="release-meta">
+<h2>0.11.1</h2>
+<p class="release-date"><time datetime="2026-12-28">28 Dec 2026</time> <span class="tag">Latest</span></p>
+<ul class="release-links">
+<li><a href="https://github.com/jbacalso24/mimry/releases/tag/v0.11.1">Release notes on GitHub</a></li>
+<li><a href="https://pypi.org/project/mimry/0.11.1/">PyPI</a></li>
+</ul>
+</header>
+<div class="release-notes">
+<h3>Upgrade notes</h3>
+<ul><li>The first query after upgrading rebuilds the index, so a secret an earlier version stored there is removed. Context packs already written to <code>.mimry/</code> stay as they are; delete old ones if they may hold one.</li></ul>
+<h3>Fixes</h3>
+<ul><li>A hardcoded secret is redacted in a TypeScript class field such as <code>private apiKey: string = "..."</code>, a C++ <code>std::string</code> and a protobuf field default too (<a href="https://github.com/jbacalso24/mimry/issues/722">#722</a>).</li></ul>
+</div>
+</article>
 <article class="release" id="v0.11.0">
 <header class="release-meta">
 <h2>0.11.0</h2>
-<p class="release-date"><time datetime="2026-12-28">28 Dec 2026</time> <span class="tag">Latest</span></p>
+<p class="release-date"><time datetime="2026-12-28">28 Dec 2026</time></p>
 <ul class="release-links">
 <li><a href="https://github.com/jbacalso24/mimry/releases/tag/v0.11.0">Release notes on GitHub</a></li>
 <li><a href="https://pypi.org/project/mimry/0.11.0/">PyPI</a></li>

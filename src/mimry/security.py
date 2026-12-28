@@ -490,14 +490,19 @@ HASH_ENTRY_RE = re.compile(
 )
 # What may stand between a name and its ``=``, so ASSIGNMENT_RE does not
 # see an assignment: a VB ``As String`` or ``$``, a Go or SQL type, a C
-# array, a C# property's accessors and Rust's ``&'static str`` (#721).
+# array, a C# property's accessors and Rust's ``&'static str`` (#721), a
+# TypeScript ``: string | null`` and a protobuf field's
+# ``= 1 [default``.
+_TYPE_ATOM = r"[A-Za-z_][\w.$]{0,80}(?:<[^<>=\r\n\"']{0,80}>)?(?:\[\])?\??"
 _TYPED_GAP = (
     r"(?:\$|\[\w*\]|"
     r"(?:\(\w*\))?[ \t]+As[ \t]+(?:New[ \t]+)?[A-Za-z_][\w.]{0,200}"
     r"(?:\([\w \t.]{0,60}\))?\??(?:[ \t]*\*[ \t]*\d+)?|"
     r"[ \t]+\*?(?:string|n?(?:var)?char2?|n?text)(?:[ \t]*\([ \t]*\w+[ \t]*\))?|"
     r"[ \t]*\{[ \t]*get;[^{}\r\n]{0,80}\}|"
-    r"[ \t]*:[ \t]*&'static[ \t]+str)"
+    r"[ \t]*:[ \t]*&'static[ \t]+str|"
+    rf"[ \t]*[?!]?:[ \t]*{_TYPE_ATOM}(?:[ \t]*[|&][ \t]*{_TYPE_ATOM}){{0,8}}|"
+    r"[ \t]*=[ \t]*\d{1,10}[ \t]*\[[^\]\r\n\"']{0,80}\bdefault\)?)"
 )
 # VB and SQL double a quote to escape it, and a backslash is no escape
 # there, so a string that seems to escape its last quote ends at it.
@@ -506,14 +511,18 @@ _TYPED_LITERAL = (
     r"\"[^\"\r\n]*\"|'[^'\r\n]*'|`[^`\r\n]*`)"
 )
 _TYPED_LITERAL_RE = re.compile(_TYPED_LITERAL)
-# A quoted value under a name with a type, or with a sigil that
-# ASSIGNMENT_RE does not read: ``@password`` in SQL and Ruby,
-# ``*password`` in C, ``.Password`` in an initializer and PowerShell's
-# ``[string]$password``. Only quoted text counts as a value.
+# A quoted value under a name with a type, wherever it stands on the
+# line: ASSIGNMENT_RE reads a name only where a statement can start, so
+# it misses one after ``private``. Or under a name with a sigil:
+# ``@password`` in SQL and Ruby, ``*password`` in C, ``.Password`` in an
+# initializer and PowerShell's ``[string]$password``. Or after C++'s
+# ``std::string``, which also takes ``password("...")`` and ``{"..."}``.
+# Only quoted text counts as a value.
 TYPED_ASSIGNMENT_RE = re.compile(
-    r"(?i)(?P<prefix>(?:(?P<sigil>(?<![\w$@*.])[@*.]|(?<=\])\$)|(?<![\w$@*.-]))"
-    rf"(?P<label>[A-Za-z_]\w*)(?(sigil){_TYPED_GAP}?|{_TYPED_GAP})[ \t]*=(?!=)[ \t]*"
-    r"(?:_?[ \t]*\r?\n[ \t]*)?(?:[{\[(][ \t]*(?:\r?\n[ \t]*)?)?N?)"
+    r"(?i)(?P<prefix>(?:(?P<sigil>(?<![\w$@*.])[@*.]|(?<=\])\$)|(?P<cpp>(?<=string[ ]))"
+    r"|(?<![\w$@*.-]))(?P<label>[A-Za-z_]\w*)"
+    rf"(?:(?:{_TYPED_GAP}|(?(sigil)|(?(cpp)|(?!))))[ \t]*=(?!=)[ \t]*|(?(cpp)(?=[({{])|(?!)))"
+    r"(?:_?[ \t]*\r?\n[ \t]*)?(?:[{\[(][ \t]*(?:\r?\n[ \t]*)?)?(?:u8|[NLU])?)"
     # Joined and listed strings are one value.
     rf"(?P<value>{_TYPED_LITERAL}(?:[ \t]*[&+,][ \t]*(?:_?[ \t]*\r?\n[ \t]*)?"
     rf"(?:[\w.]+[ \t]*[&+][ \t]*)*{_TYPED_LITERAL}|[ \t]*{_TYPED_LITERAL})*)"
