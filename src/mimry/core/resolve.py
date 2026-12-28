@@ -1142,6 +1142,8 @@ _CALLABLE_KINDS = ("function", "method", "class")
 BODY_KINDS = frozenset({"function", "method", "component"})
 # Languages where same-module files call each other without imports.
 _IMPLICIT_SCOPE_LANGUAGES = frozenset(("swift", "kotlin", "csharp", "vb", "sql"))
+# A bare call here cannot reach a method of a class it is not inside.
+_EXPLICIT_SCOPE_LANGUAGES = frozenset(("python", "javascript", "typescript", "go", "rust"))
 
 
 def _last_name(name: str) -> str:
@@ -1294,6 +1296,7 @@ def resolve_calls(
         folds = language_for(file_path) == "vb"
         file_classes = [s for s in file_symbols if s.get("kind") in _CONTAINER_KINDS]
         is_go = language_for(file_path) == "go"
+        is_explicit = language_for(file_path) in _EXPLICIT_SCOPE_LANGUAGES
 
         # Get imports from this file
         imported_targets = imports_by_importer.get(file_path, set())
@@ -1324,10 +1327,9 @@ def resolve_calls(
                 if call_line not in caller_by_line:
                     caller_by_line[call_line] = caller_at(call_line)
                 caller = caller_by_line[call_line]
-                if call.get("receiver") or on:
-                    if call_line not in class_by_line:
-                        class_by_line[call_line] = class_at(call_line)
-                    enclosing_class = class_by_line[call_line]
+                if call_line not in class_by_line:
+                    class_by_line[call_line] = class_at(call_line)
+                enclosing_class = class_by_line[call_line]
 
             # Step 2: Generate candidates from the callee name. A
             # Terraform reference is one name, such as var.region, and a
@@ -1376,6 +1378,8 @@ def resolve_calls(
                     methods,
                     receivers,
                     exact_targets=exact_targets,
+                    caller_class=enclosing_class,
+                    explicit_scope=is_explicit and not call.get("qualified"),
                 )
                 if target_info:
                     if call.get("receiver"):
@@ -1641,6 +1645,9 @@ class _Receivers:
             return self.is_method_name(name, file)
         if language_for(file) == "go":
             return len(self.go_functions(file, name)) > 1
+        if language_for(file) in _EXPLICIT_SCOPE_LANGUAGES and not call.get("qualified"):
+            # Only an imported class method is left: it is unlinked.
+            return any(self._symbols_named(path, name) for path in imported)
         return sum(bool(self.functions(path, name)) for path in imported) > 1
 
     def _one_type(self, path: str, name: str) -> dict | None:
@@ -2167,6 +2174,8 @@ def _resolve_call_candidate(
     methods: set[int],
     receivers: _Receivers,
     exact_targets: set | frozenset = frozenset(),
+    caller_class: dict | None = None,
+    explicit_scope: bool = False,
 ) -> dict | None:
     """Resolve a bare name used at a call site, by scope.
 
@@ -2184,6 +2193,8 @@ def _resolve_call_candidate(
     4. A method of exactly one imported file. INFERRED.
 
     A tier that finds names in two files declines rather than pick one.
+    With explicit_scope, tiers 3 and 4 take only a method of
+    caller_class, the class the call sits in.
     """
 
     def named(path: str) -> list[dict]:
@@ -2195,6 +2206,8 @@ def _resolve_call_candidate(
     local = named(caller_file)
     if module_level(caller_file):
         return _found(caller_file, module_level(caller_file), "EXTRACTED", "scope")
+    if explicit_scope:
+        local = [s for s in local if caller_class is not None and _contains(caller_class, s)]
 
     definers = {path for path in imported_targets if module_level(path)}
     direct = bool(definers)
@@ -2208,6 +2221,8 @@ def _resolve_call_candidate(
 
     if local:
         return _found(caller_file, local, "EXTRACTED", "scope")
+    if explicit_scope:
+        return None
     method_files = {path for path in imported_targets if named(path)}
     if len(method_files) == 1:
         path = next(iter(method_files))

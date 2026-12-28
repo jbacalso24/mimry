@@ -524,7 +524,7 @@ class TestCallConfidence:
             ("app/one.py", "INFERRED")
         ]
 
-    def test_method_of_an_imported_file_is_inferred(self):
+    def test_bare_call_does_not_reach_a_method_of_an_imported_class(self):
         calls = {"app/two.py": [{"name": "run", "line": 4}]}
         symbols = {
             "app/two.py": [self._sym("helper2", "function", 3, 4, "s2")],
@@ -535,9 +535,7 @@ class TestCallConfidence:
         }
         imports = [self._imp("app/two.py", "app/one.py", "EXTRACTED")]
 
-        result = self._resolve(calls, symbols, imports)
-
-        assert [(r["target_symbol"], r["confidence"]) for r in result] == [("run", "INFERRED")]
+        assert self._resolve(calls, symbols, imports) == []
 
     def test_two_imports_defining_the_name_decline(self):
         calls = {"app/main.py": [{"name": "create", "line": 4}]}

@@ -686,6 +686,81 @@ def test_direct_exact_import_is_extracted_and_reexport_is_inferred(tmp_path):
     assert "direct (inferred)" not in text and "helper2 (inferred)" in text
 
 
+STORE_PY = """class Store:
+    def save(self, o):
+        return o
+"""
+
+REFUND_PY = """from .store import save
+
+
+async def refund(order_id):
+    return save(order_id)
+"""
+
+INSIDE_PY = """class Store:
+    def save(self, o):
+        return o
+
+    def twice(self, o):
+        return self.save(o)
+"""
+
+
+def test_bare_call_never_links_to_a_method_of_an_imported_class(tmp_path):
+    cache = tmp_path / "cache"
+    repo = _indexed_repo(tmp_path, cache, {"app/store.py": STORE_PY, "app/orders.py": REFUND_PY})
+
+    payload = json.loads(
+        _mimry(repo, cache, "callers", "save", "--file", "app/store.py:2", "--json").stdout
+    )
+
+    assert payload["results"] == []
+    expected = {"name": "save", "count": 1, "calls": [{"path": "app/orders.py", "line": 5}]}
+    assert payload["unlinked"] == expected
+
+
+RUBY_STORE = """class Store
+  def save(o)
+    o
+  end
+end
+"""
+
+RUBY_REFUND = """require_relative "store"
+
+class Orders
+  def refund(order_id)
+    save(order_id)
+  end
+end
+"""
+
+
+def test_implicit_receiver_language_still_links_a_bare_call_to_a_method(tmp_path):
+    cache = tmp_path / "cache"
+    repo = _indexed_repo(
+        tmp_path, cache, {"app/store.rb": RUBY_STORE, "app/orders.rb": RUBY_REFUND}
+    )
+
+    payload = json.loads(
+        _mimry(repo, cache, "callers", "save", "--file", "app/store.rb:2", "--json").stdout
+    )
+
+    assert [r["name"] for r in payload["results"]] == ["refund"]
+
+
+def test_bare_call_inside_the_same_class_still_links_to_its_method(tmp_path):
+    cache = tmp_path / "cache"
+    repo = _indexed_repo(tmp_path, cache, {"app/inside.py": INSIDE_PY})
+
+    payload = json.loads(
+        _mimry(repo, cache, "callers", "save", "--file", "app/inside.py:2", "--json").stdout
+    )
+
+    assert [r["name"] for r in payload["results"]] == ["twice"]
+
+
 def test_path_marks_an_inferred_step_and_json_carries_confidence(tmp_path):
     cache = tmp_path / "cache"
     repo = _repo(tmp_path, cache)
