@@ -6,6 +6,7 @@ from typing import Any
 
 from .freshness import index_freshness
 from .intent import query_terms, term_matches_token, text_terms
+from .notebooks import notebook_source
 from .paths import canonical_cached_rel_path
 from .scanner import read_snapshot
 from .security import has_sensitive_content, is_sensitive, is_text
@@ -77,10 +78,16 @@ class LiveSource:
             if not is_text(path):
                 raise ValueError("not text")
             data, _ = read_snapshot(path, root=self.root, settings=self.settings)
+            digest = hashlib.sha256(data).hexdigest()
+            if path.suffix.lower() == ".ipynb":
+                # The Python text the index holds, never the JSON.
+                data = notebook_source(data)
+                if data is None:
+                    return "source_unavailable", ""
             if has_sensitive_content(path, data=data):
                 return "sensitive", ""
             expected = self.freshness["verified_hashes"].get(rel) or self.allowed[rel].get("hash")
-            if not expected or hashlib.sha256(data).hexdigest() != expected:
+            if not expected or digest != expected:
                 return "source_changed", ""
             return "ok", data.decode("utf-8")
         except (OSError, UnicodeError, ValueError):

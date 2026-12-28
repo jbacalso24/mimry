@@ -80,6 +80,7 @@ SENSITIVE_PATTERNS = [
 ]
 TEXT_EXTS = {
     ".py",
+    ".ipynb",
     ".js",
     ".jsx",
     ".mjs",

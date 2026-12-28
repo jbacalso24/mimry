@@ -61,7 +61,7 @@ Indexing parses each file once and derives these edges from what it read:
 Markdown, text, `.docx`, `.pptx`, `.xlsx`, `.pdf`, and `.svg` are indexed for content and can carry `references` edges.
 Documents up to 20 MiB are read whole: up to 2,000 pages, sections, sheets or slides and 2,000,000 characters per file.
 Results name the page, section, sheet or slide they match (`read first: pages 12-14`, `section "3.2 Retention"`).
-Scanned PDFs with no text layer are not searchable; other files stop at 1 MB.
+Scanned PDFs with no text layer are not searchable; notebooks stop at 20 MiB and other files at 1 MB.
 Raster images (PNG, JPG) require OCR or vision models and are out of scope.
 
 Resolution never guesses.

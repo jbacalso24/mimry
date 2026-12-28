@@ -5,7 +5,7 @@ Programming languages give symbols, imports, calls and inheritance; markup, styl
 
 | Language | Extensions |
 |---|---|
-| Python | `.py` |
+| Python | `.ipynb`, `.py` |
 | JavaScript | `.cjs`, `.js`, `.jsx`, `.mjs` |
 | TypeScript | `.cts`, `.mts`, `.ts`, `.tsx` |
 | Go | `.go` |
@@ -62,6 +62,9 @@ MIMRY also indexes Markdown (headings, links, frontmatter), plain text, PDF, Wor
 
 Some files get more structure than their text:
 
+- Notebooks: `.ipynb` files give the symbols, imports and calls of their Python code cells, with the line numbers of the notebook file.
+  Markdown cells are indexed as comments, and cell outputs are never indexed.
+  A notebook whose cells cannot be read safely keeps only its name.
 - SQL: `.sql` files give their schema objects and the tables they touch, see below. Python string literals keep their `CREATE TABLE` names, and Alembic migrations keep their revision lineage.
 - Groovy and Gradle: `.groovy`, `.gradle` and `.gvy` files give their classes, interfaces, traits, enums, methods and functions, and the `task` entries of a Gradle build, see below.
 - Manifests: `package.json`, `pyproject.toml`, `tsconfig.json`, `vite.config.*`, `next.config.*`, `app.json`, `app.config.*`, `.env.example`, `CLAUDE.md`, `AGENTS.md` and `README.md` give their commands, frameworks, entry points and env variable names, never values.

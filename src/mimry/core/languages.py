@@ -32,6 +32,8 @@ from .sql_files import (
 
 EXTENSION_LANGUAGE = {
     ".py": "python",
+    # Its Python code cells are read (notebooks.py), not its JSON.
+    ".ipynb": "python",
     ".js": "javascript",
     ".jsx": "javascript",
     ".mjs": "javascript",
